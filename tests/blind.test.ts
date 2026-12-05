@@ -53,6 +53,18 @@ describe('a path alias', () => {
     );
   });
 
+  it('is counted in the plural beside another blind spot', async () => {
+    const [result] = await results(['<!-- @assert-import-absence module="src/db/**" target="src" -->'], {
+      ...ALIASED,
+      'src/db/pool.py': 'x = 1\n',
+      'src/domain/report.py': 'from db.pool import x\n',
+    });
+
+    expect(result!.ok).toBe(false);
+    expect(result!.blindSpots?.map((spot) => spot.rule).sort()).toEqual(['module-path-pattern', 'unresolved-alias']);
+    expect(result!.message).toMatch(/; 2 blind spots, named in the warnings, left imports unchecked$/);
+  });
+
   it('is said, and fails nothing, without --strict', async () => {
     const [imports, layers] = await results(
       ['<!-- @assert-import-absence module="src/db/**" target="src/domain" -->', '<!-- @assert-layers order="src/domain/**, src/db/**" target="src" -->'],

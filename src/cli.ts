@@ -468,7 +468,9 @@ const NOT_WITH_WATCH: ReadonlyArray<[option: string, reason: string]> = [
 ];
 
 /** The long name of an option, whichever way it was spelled. */
-const LONG_NAMES: Readonly<Record<string, string>> = { '-v': '--version', '-r': '--root', '-h': '--help' };
+// No `-v`: it is read only alone on the line, where its long name decides
+// nothing, as no other option is there to clash with it or not apply.
+const LONG_NAMES: Readonly<Record<string, string>> = { '-r': '--root', '-h': '--help' };
 
 /**
  * Why `-v` with anything else on the line is refused. It is `--version`, as

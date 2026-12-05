@@ -128,6 +128,43 @@ describe('a file over the size limit in a directory scope', () => {
     expect(report.results[0]!.message).toMatch(/; 1 file is larger than 20 MiB, so its imports were not read: leave it out with exclude$/);
   });
 
+  it('is counted in the plural when there are two', async () => {
+    const report = await run('<!-- @assert-import-absence module="src/db" target="src" -->', {
+      'src/generated.ts': huge(false),
+      'src/schema.ts': huge(false),
+      'src/a.ts': "import './b';\n",
+      'src/b.ts': '',
+    });
+
+    expect(report.results[0]!.message).toBe(
+      'expected no matches, found 0; 2 files are larger than 20 MiB, so their imports were not read: leave them out with exclude',
+    );
+  });
+
+  it('fails an import rule under --strict in any language whose imports are read, not only those a cycle rule graphs', async () => {
+    const report = await run('<!-- @assert-import-absence module="db" target="src" -->', { 'src/generated.py': huge(false), 'src/a.py': 'import os\n' });
+
+    expect(report.results[0]!.ok).toBe(false);
+    expect(report.results[0]!.message).toMatch(/; 1 file is larger than 20 MiB, so its imports were not read: leave it out with exclude$/);
+  });
+
+  it('fails a layer rule under --strict', async () => {
+    const report = await run('<!-- @assert-layers order="src/db/**, src/domain/**" target="src" -->', {
+      'src/domain/generated.ts': huge(false),
+      'src/domain/order.ts': "import '../db/client';\n",
+      'src/db/client.ts': '',
+    });
+    const [lenient] = (await run('<!-- @assert-layers order="src/db/**, src/domain/**" target="src" -->', {
+      'src/domain/generated.ts': huge(false),
+      'src/domain/order.ts': "import '../db/client';\n",
+      'src/db/client.ts': '',
+    }, false)).results;
+
+    expect(report.results[0]!.ok).toBe(false);
+    expect(report.results[0]!.message).toMatch(/; 1 file is larger than 20 MiB, so its imports were not read: leave it out with exclude$/);
+    expect(lenient!.ok).toBe(true);
+  });
+
   it('is not named at the limit itself, which is read', async () => {
     const report = await run(`<!-- @assert-absence symbol="${TOKEN}" target="data" -->`, { 'data/edge.sql': Buffer.alloc(MAX_FILE_SIZE, 32) });
 
@@ -195,6 +232,31 @@ describe('ripgrep and a file over the size limit', () => {
       { path: 'single.sql', reason: 'too-large' },
       { path: 'z/big.sql', reason: 'too-large' },
     ]);
+  });
+
+  it.skipIf(!rgPath)('names a target that is a file over the limit, by its own path', async () => {
+    const root = await makeTempRepo({ 'data/dump.sql': huge(true), 'data/a.sql': `${TOKEN}\n` });
+    temporary.push(root);
+    process.env.SPEC_GUARD_RG = rgPath as string;
+    const ripgrep = await resolveEngine('ripgrep');
+
+    const searched = await ripgrep.search({ root, symbol: TOKEN, targets: ['data/dump.sql'], options: searchOptions() });
+    expect(searched.scope.skipped).toEqual([{ path: 'data/dump.sql', reason: 'too-large' }]);
+  });
+
+  // The listing reads a `.git` directory's top files, for a work tree's
+  // `HEAD`, and in a large repository its `index` is over the limit. It is no
+  // file of the walk's, which skips `.git` whole, so it is named nowhere.
+  it.skipIf(!rgPath)("names no file of a .git directory, whatever its size", async () => {
+    const root = await makeTempRepo({ '.git/HEAD': 'ref: refs/heads/main\n', '.git/index': huge(false), 'a.sql': `${TOKEN}\n` });
+    temporary.push(root);
+    process.env.SPEC_GUARD_RG = rgPath as string;
+    const ripgrep = await resolveEngine('ripgrep');
+    const request: SearchRequest = { root, symbol: TOKEN, targets: ['.'], options: searchOptions() };
+
+    const [searched, walked] = await Promise.all([ripgrep.search(request), javascriptEngine.search(request)]);
+    expect(searched.scope.skipped).toEqual([]);
+    expect(searched.scope.skipped).toEqual(walked.scope.skipped);
   });
 
   // A target can go between being listed and its size being read. Not

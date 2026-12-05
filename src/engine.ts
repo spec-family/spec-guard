@@ -743,6 +743,8 @@ class RipgrepEngine implements Engine {
     return listed.map(({ trees: { start }, whole, capped, size }) => {
       const entries = size === null ? overLimit(whole, capped, root, options.scope) : withinSizeLimit(size) ? [] : [start];
       const candidates = parseRipgrepFiles(entries.map((entry) => `${entry}\0`).join(''), root, options.excludeFiles).filter((file) => inScope(file.relativePath));
+      // Only the files come back: what is unreadable here is never read, so
+      // that list filled is an equivalent mutant.
       return setAsideWorkTrees(trees, root, { files: candidates, unreadable: [] }).files.map((file) => file.relativePath);
     });
   }
