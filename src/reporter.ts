@@ -1009,6 +1009,7 @@ const PROVE_WORDS: Readonly<Record<ProveOutcome, string>> = {
   killed: 'seen to fail',
   survived: 'passed with a violation in place',
   unprovable: 'no violation could be made',
+  skipped: 'unchanged since the base, not proved',
 };
 
 /** The claim a probe crossed, as a report names it. */
@@ -1024,7 +1025,9 @@ function formatProveResult(
       ? paint(glyphs.pass, 'green')
       : result.outcome === 'survived'
         ? paint(glyphs.fail, 'red', 'bold')
-        : paint(glyphs.skip, 'yellow');
+        : result.outcome === 'unprovable'
+          ? paint(glyphs.skip, 'yellow')
+          : paint(glyphs.skip, 'dim');
   const lines = [
     `${glyph} ${paint(formatLocation(result), 'bold')}  ${paint(`@${result.kind}`, 'magenta')}  ${PROVE_WORDS[result.outcome]}`,
     `    ${result.description}`,
@@ -1055,8 +1058,9 @@ export function formatProve(report: ProveReport, options: ReporterOptions): stri
     '',
   ];
 
-  for (const outcome of ['survived', 'unprovable', 'killed'] satisfies ProveOutcome[]) {
-    if (outcome === 'killed' && !options.verbose) continue;
+  // A rule seen to fail, and one unchanged since the base, only under --verbose.
+  for (const outcome of ['survived', 'unprovable', 'killed', 'skipped'] satisfies ProveOutcome[]) {
+    if ((outcome === 'killed' || outcome === 'skipped') && !options.verbose) continue;
     for (const result of report.results.filter((entry) => entry.outcome === outcome)) {
       lines.push(...formatProveResult(result, paint, glyphs), '');
     }
@@ -1078,6 +1082,7 @@ export function formatProve(report: ProveReport, options: ReporterOptions): stri
     paint(`${summary.killed} seen to fail`, 'green'),
     summary.survived > 0 ? paint(`${summary.survived} survived`, 'red', 'bold') : null,
     summary.unprovable > 0 ? paint(`${summary.unprovable} unprovable`, 'yellow') : null,
+    summary.unchanged > 0 ? paint(`${summary.unchanged} unchanged since the base`, 'dim') : null,
     report.errors.length > 0 ? paint(`${report.errors.length} invalid`, 'yellow') : null,
     summary.inactive > 0 ? paint(`${summary.inactive} not in force`, 'dim') : null,
     paint(formatDuration(report.durationMs), 'dim'),
@@ -1093,6 +1098,14 @@ export function formatProve(report: ProveReport, options: ReporterOptions): stri
     lines.push(paint(`${glyphs.warn} ${NOTHING_PROVED}`, 'yellow'));
   } else if (summary.killed === summary.total) {
     lines.push(paint(`${glyphs.pass} every rule in force was seen to fail`, 'green'));
+  } else if (summary.killed + summary.unchanged === summary.total) {
+    // Not proved against the code as it is now: the base's proof proved them
+    // against the code as it was there (ADR-0016, amended 2026-12-06).
+    lines.push(
+      summary.killed === 0
+        ? paint(`${glyphs.skip} no rule changed since the base, so none was proved`, 'dim')
+        : paint(`${glyphs.pass} every rule changed since the base was seen to fail`, 'green'),
+    );
   }
   return lines.join('\n');
 }
@@ -1153,6 +1166,7 @@ export function formatProveJson(report: ProveReport, options: { version?: string
         description: result.description,
         reason: result.reason,
         unprovable: result.unprovable,
+        skipped: result.skipped,
         probes: result.probes,
         durationMs: Math.round(result.durationMs * 1000) / 1000,
         // As its annotation says it: a rule seen to fail is no finding.
@@ -1192,7 +1206,7 @@ const PROVE_RULES: ReadonlyArray<{ id: string; text: string }> = [
  */
 export function formatProveSarif(report: ProveReport, options: { version?: string } = {}): string {
   const results = report.results
-    .filter((result) => result.outcome !== 'killed')
+    .filter((result) => result.outcome === 'survived' || result.outcome === 'unprovable')
     .map((result) => {
       const survived = result.outcome === 'survived';
       return {
@@ -1494,7 +1508,7 @@ export function runAnnotations(report: RunResult): Annotation[] {
  */
 export function proveAnnotations(report: ProveReport): Annotation[] {
   const results = report.results
-    .filter((result) => result.outcome !== 'killed')
+    .filter((result) => result.outcome === 'survived' || result.outcome === 'unprovable')
     .map((result): Annotation => {
       const survived = result.outcome === 'survived';
       return {

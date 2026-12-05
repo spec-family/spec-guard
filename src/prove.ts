@@ -23,6 +23,9 @@ import { buildJsRegExp, createJavaScriptEngine, enumerateCandidates } from './en
 import { createExcludeMatcher, createPathMatcher, moduleWitness } from './glob.js';
 import { isGraphFile } from './graph.js';
 import { ANALYSABLE_EXTENSIONS, createImportIndex, JS_EXTENSIONS } from './imports.js';
+import type { BaseDirective } from './base.js';
+import { directiveKey } from './base.js';
+import { locationKey } from './grammar.js';
 import { nodeIo, readText, type Io } from './io.js';
 import { createMemo, type Memo } from './memo.js';
 import { layerMatcher } from './layers.js';
@@ -42,7 +45,14 @@ import type {
   TreeChange,
 } from './types.js';
 
-export type ProveOptions = Pick<
+export type ProveOptions = {
+  /**
+   * The directives a run at the base read and passed (`--base`): a rule whose
+   * directive is one of them, written the same in the same spec, is not
+   * proved again. ADR-0016, amended 2026-12-06.
+   */
+  base?: readonly BaseDirective[];
+} & Pick<
   RunOptions,
   | 'patterns'
   | 'root'
@@ -650,14 +660,41 @@ export async function proveSpecGuard(options: ProveOptions): Promise<ProveReport
   const plan = planRun(await readSpecs(options.patterns, root, io, undefined, options.ignoreStatus), root, options);
   const context: Context = { root, io, options };
 
+  // A rule unchanged since the base takes one of the base's passed directives
+  // written the same, so of two alike where the base had one, one is proved.
+  const unchanged = new Map<string, number>();
+  for (const directive of options.base ?? []) unchanged.set(directiveKey(directive), (unchanged.get(directiveKey(directive)) ?? 0) + 1);
+  const written = new Map(plan.comments.map((comment) => [locationKey(comment.location), comment]));
+  const results: ProveResult[] = [];
+  const pending: number[] = [];
+  plan.assertions.forEach((assertion, at) => {
+    const comment = written.get(locationKey(assertion.location))!;
+    const key = directiveKey({ file: assertion.location.relativeFile, kind: comment.kind, attributes: comment.attributes });
+    const left = unchanged.get(key) ?? 0;
+    if (left === 0) {
+      pending.push(at);
+      return;
+    }
+    unchanged.set(key, left - 1);
+    results[at] = {
+      kind: assertion.kind,
+      location: assertion.location,
+      description: assertion.description,
+      reason: assertion.reason,
+      outcome: 'skipped',
+      skipped: 'unchanged since the base',
+      probes: [],
+      durationMs: 0,
+    };
+  });
+
   // Each result in its rule's place, whichever finishes first: a place a
   // worker skipped is a hole the report would show, and one it took twice a
   // rule proved twice, the same.
-  const results: ProveResult[] = [];
   let next = 0;
   const worker = async (): Promise<void> => {
-    while (next < plan.assertions.length) {
-      const at = next++;
+    while (next < pending.length) {
+      const at = pending[next++]!;
       results[at] = await proveAssertion(plan.assertions[at]!, context);
     }
   };
@@ -676,6 +713,7 @@ export async function proveSpecGuard(options: ProveOptions): Promise<ProveReport
       killed: count('killed'),
       survived: count('survived'),
       unprovable: count('unprovable'),
+      unchanged: count('skipped'),
       inactive: plan.withheld,
     },
     results,

@@ -116,6 +116,16 @@ is deprecated before it goes, is spec-core's
 
 ### Added
 
+- **`prove --base <report.json>` proves only the rules changed since a
+  base.** Given the report a run's `--json` wrote at the commit a change
+  starts from, a rule whose directive that run read and passed, written the
+  same in the same spec, is skipped as unchanged: listed under `--verbose`,
+  counted in `summary.unchanged`, and written in JSON with the outcome
+  `skipped`. A skipped rule is not proved against code changed since. A base
+  from another release or grammar has every rule proved, with a line saying
+  why; one with no `directives` is exit 2. `proveSpecGuard` takes the same
+  as `base`, and `readBase` reads a report for it (ADR-0016, amended
+  2026-12-06).
 - **Lean 4 imports** are read, the sixth language of the import rules: the
   header alone, `module` and `prelude` then each `[public | private] [meta]
   import [all] A.B`, stopping at the first token that begins no import. A

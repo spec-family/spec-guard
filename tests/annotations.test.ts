@@ -150,7 +150,7 @@ describe('a proof\'s findings', () => {
       ok: false,
       root: '/r',
       durationMs: 1,
-      summary: { specs: 1, total: 1, killed: 0, survived: 1, unprovable: 0, inactive: 0 },
+      summary: { specs: 1, total: 1, killed: 0, survived: 1, unprovable: 0, unchanged: 0, inactive: 0 },
       results: [
         {
           kind: 'assert-count',
