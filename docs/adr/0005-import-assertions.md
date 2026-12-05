@@ -443,3 +443,25 @@ a line, and after its colon on the same line; a line no deeper than the `if`
 ends the block, an `else:` among them, and `if not TYPE_CHECKING:` opens none.
 The default counts them as before, since a type-only dependency is still a
 coupling.
+
+## Amended 2026-12-05: a blind spot fails `--strict`
+
+The format freeze ended with round 29, and with it the reason the two blind
+spots above failed nothing. Round 30 makes each fail its rule under
+`--strict`, and only there: a path alias that reaches no pattern or layer of
+the rule, and a pattern written as a path held to files whose language names
+a module otherwise. A blind spot is a reference the rule could not check,
+which is what an unresolved reference is, and `--strict` is where the family
+fails what could not be verified (spec-core's ADR-0005). Failing every run
+on one was weighed and not taken: a rule over a tree with one `@/` alias may
+well be true, and a run without `--strict` asks for what was read, not for
+everything that was meant.
+
+The message gains `; 1 blind spot, named in the warnings, left imports
+unchecked`, as it gains `; 2 references could not be resolved`; the warnings
+and `blindSpots` in JSON stay as they were. A file in scope over 20 MiB, in a
+language whose imports are read, fails `--strict` the same way, `; 1 file is
+larger than 20 MiB, so its imports were not read: leave it out with
+exclude` (ADR-0007, amended 2026-12-05); a cycle rule fails on one its graph
+would hold. One in a language that holds no import, a large `.csv` beside
+the code, is no gap here, as a translation file is none.

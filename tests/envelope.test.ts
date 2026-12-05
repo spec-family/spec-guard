@@ -12,7 +12,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { main, parseArgs, version, V_DEPRECATED, type CliIO } from '../src/cli.js';
+import { main, parseArgs, version, V_NOT_ALONE, type CliIO } from '../src/cli.js';
 import { formatJson } from '../src/reporter.js';
 import { runSpecGuard } from '../src/runner.js';
 import { DEMO_REPO, memoryIo } from './helpers.js';
@@ -91,16 +91,30 @@ describe('the command line', () => {
     }
   });
 
-  it('says on stderr that -v becomes --version, and reads it as --verbose meanwhile', async () => {
-    const short = await cli(['docs/adr/0001-passing.md', '-v', '--engine', 'js']);
-    const long = await cli(['docs/adr/0001-passing.md', '--verbose', '--engine', 'js']);
+  it('prints the version for -v alone, as --version does', async () => {
+    const short = await cli(['-v']);
+    const long = await cli(['--version']);
 
-    expect(short.err).toEqual([V_DEPRECATED]);
-    expect(long.err).toEqual([]);
-    // The same report, but for how long each took.
-    const timeless = (lines: string[]): string[] => lines.map((line) => line.replace(/[0-9.]+ms/g, 'ms'));
-    expect([short.code, timeless(short.out)]).toEqual([long.code, timeless(long.out)]);
-    expect(V_DEPRECATED).toMatch(/^spec-guard: -v is --verbose here .* write --verbose$/);
+    expect(short).toEqual(long);
+    expect(short).toMatchObject({ code: 0, out: [version()], err: [] });
+  });
+
+  // A script that wrote -v for --verbose must not pass on a printed version:
+  // a run that would have checked something refuses, exit 2, naming --verbose.
+  it.each([
+    [['docs/adr/0001-passing.md', '-v']],
+    [['-v', 'docs/adr/0001-passing.md']],
+    [['check', '-v']],
+    [['-v', '--engine', 'js']],
+    [['query', 'src', '-v']],
+    [['-v', '-v']],
+  ])('refuses -v beside anything else, exit 2, naming --verbose: %j', async (argv) => {
+    const { code, out, err } = await cli(argv);
+
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err).toEqual([`spec-guard: ${V_NOT_ALONE}`]);
+    expect(V_NOT_ALONE).toContain('--verbose');
   });
 
   it('reads pretty as human', () => {
