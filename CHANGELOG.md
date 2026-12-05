@@ -14,6 +14,16 @@ is deprecated before it goes, is spec-core's
 
 ### Breaking
 
+- **A target a link leads out of the root fails its rule.** A rule's target,
+  or a file `@assert-present` names, whose real path is outside the root's,
+  as `src/vendor` linked to a folder elsewhere, was read where the link led;
+  the rule fails now, exit 1, naming where, whatever
+  `allow-missing-targets` says, and `query`, `impact` and the MCP server
+  refuse such a path as they refuse one written outside the root. A link
+  that stays inside the root is read as before (ADR-0007 and ADR-0012,
+  amended 2026-12-06).
+  Upgrading: point the target at the files inside the root, or leave the
+  link out of the rule's targets.
 - **A blind spot fails its rule under `--strict`.** A path alias that
   reaches no pattern or layer of an import or layer rule, and a pattern
   written as a path held to files that import by module name, were warnings
