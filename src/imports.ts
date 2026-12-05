@@ -666,7 +666,11 @@ function lakeOf(io: Io, root: string, folder: string, lakes: Map<string, Promise
       for (const name of LAKEFILES) {
         const file = path.resolve(root, folder, name);
         if ((await io.stat(file))?.isFile() === true) {
-          const text = await io.readFile(file).then((bytes) => bytes.toString('utf8'), () => '');
+          const text = await io.readFile(file).then(
+            (bytes) => bytes.toString('utf8'),
+            // Stryker disable next-line StringLiteral: a lakefile that cannot be read sets no srcDir, as any text without the word does
+            () => '',
+          );
           return { folder, srcDir: text.includes('srcDir') };
         }
       }

@@ -235,6 +235,15 @@ describe('the other readers of a Lean package', () => {
     const result = (await session.run()).report.results[0]!;
     expect(result.actual).toBe(1);
     expect(result.warnings.some((line) => line.includes('srcDir'))).toBe(false);
+
+    const rootless = createSession({
+      root: ROOT,
+      io: memoryIo(ROOT, MOVED),
+      settings: () => Promise.resolve({ patterns: ['docs/adr.md'], run: { strictTargets: true } }),
+    });
+    const unread = (await rootless.run()).report.results[0]!;
+    expect(unread.ok).toBe(false);
+    expect(unread.warnings.some((line) => line.includes('sets srcDir, which spec-guard does not read'))).toBe(true);
   });
 
   it('impact counts a Lean import as one it does not follow, and says why it shows no dependent of a Lean file', async () => {
