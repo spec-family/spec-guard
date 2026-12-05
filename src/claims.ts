@@ -99,6 +99,8 @@ export interface ClaimFinding {
   readonly label: string;
   readonly message: string;
   readonly hint: string;
+  /** Every finding fails the check, which is the family's `error`, here so the CLI, the MCP server and SARIF read one value. */
+  readonly severity: 'error';
 }
 
 /**
@@ -296,6 +298,7 @@ export async function findClaimsReport(options: ClaimsOptions): Promise<ClaimsRe
           column,
           message: `the claim says ${claim.labels.map((label) => `\`${label}\``).join(' and ')}, and a claim holds one label`,
           hint: 'split it into one item per label, each with what shows it holds',
+          severity: 'error',
         });
       }
       const rule = config.labels[claim.label]!;
@@ -339,6 +342,7 @@ export async function findClaimsReport(options: ClaimsOptions): Promise<ClaimsRe
             ? `\`${entry.label}\` needs a test, and no directive under the claim names one (${config.testPrefixes!.join(', ')})`
             : `\`${entry.label}\` needs a test, and the directive naming one at line ${first.location.line} is no evidence: ${whyNot(proofOf(first))}`,
         hint: `write a directive under the claim that counts the test, as <!-- @assert-count target="..." symbol="${attributeText(config.testPrefixes![0]!)}..." min="1" -->, or lower the label`,
+        severity: 'error',
       });
     }
     if (rule.criterion !== undefined && !text.includes(rule.criterion)) {
@@ -348,6 +352,7 @@ export async function findClaimsReport(options: ClaimsOptions): Promise<ClaimsRe
         column,
         message: `\`${entry.label}\` says how it will be judged, and the claim holds no "${rule.criterion}"`,
         hint: `say what would settle it, after "${rule.criterion}"`,
+        severity: 'error',
       });
     }
   }
