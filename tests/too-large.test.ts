@@ -148,6 +148,19 @@ describe('a file over the size limit in a directory scope', () => {
     expect(report.results[0]!.message).toMatch(/; 1 file is larger than 20 MiB, so its imports were not read: leave it out with exclude$/);
   });
 
+  it('counts as large only a file over the limit, not one left out for another reason', async () => {
+    const report = await run('<!-- @assert-import-absence module="src/db" target="src" -->', {
+      // Another work tree, in a folder whose name a language would read.
+      'src/vendored.ts/.git/HEAD': 'ref: refs/heads/main\n',
+      'src/vendored.ts/index.ts': '',
+      'src/a.ts': "import './b';\n",
+      'src/b.ts': '',
+    });
+
+    expect(report.results[0]!.scope.skipped).toEqual([{ path: 'src/vendored.ts', reason: 'worktree' }]);
+    expect(report.results[0]!.message).not.toContain('larger than 20 MiB');
+  });
+
   it('fails a layer rule under --strict', async () => {
     const report = await run('<!-- @assert-layers order="src/db/**, src/domain/**" target="src" -->', {
       'src/domain/generated.ts': huge(false),
