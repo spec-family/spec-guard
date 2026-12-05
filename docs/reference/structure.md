@@ -76,7 +76,8 @@ That lookup finds `Readme.md` on Windows and macOS and does not find it on Linux
 and the same rule would pass on a laptop and fail in CI.
 
 A structure rule reads names, never contents. It walks with the run's usual
-skips, follows no symbolic link, and counts the spec files - which every other
+skips, follows no symbolic link it meets (a target that is a link inside the
+root is read as the folder it leads to, with a warning), and counts the spec files - which every other
 rule leaves out, and which a naming rule about `docs/adr` is about. `max`,
 `baseline` and `ratchet` work as they do on `@assert-absence`, and a baseline
 lists files or directories. `spec-guard query` shows what a rule asks of a file

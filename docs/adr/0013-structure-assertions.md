@@ -459,3 +459,23 @@ again without them, and no longer writes the braces again alone.
 
 `tests/structure.test.ts` holds a run on a real tree to the first three rows,
 and each group of braces to its description.
+
+## Amended 2026-12-06: a target that is a link inside the root
+
+"A target that is a link is not found" was a false red: `target="src/alias"`,
+a link to `src/real` inside the root, failed with "target path does not
+exist" while a text rule over the same target read through it, and so did
+`spec-guard query`. A structure rule now reads such a target as the folder
+the link leads to, by its real path from the root, names its files where they
+are, and warns `target src/alias is a link, read as src/real, where it
+leads`, so the names in its report are explained.
+
+- A link that leaves the root fails the rule before anything is read, as for
+  every rule (ADR-0007, amended 2026-12-06).
+- A link met inside the tree is still not followed, as an entry in scope, a
+  required entry or a partner: only the link a target names, or one on its
+  way, is read through. The rule answers the same whichever question reaches
+  a link inside the tree.
+- A target whose real path differs from it only in case is no link: it is
+  looked up by name as before, and is missing where Linux would find it
+  missing.
