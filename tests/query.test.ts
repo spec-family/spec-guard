@@ -565,7 +565,7 @@ describe('parseArgs for the commands', () => {
   });
 
   it('refuses the options that mean nothing to a query', () => {
-    for (const option of ['--verbose', '-v', '--fail-fast', '--engine=js', '--strict', '--allow-missing-targets', '--allow-empty-scope', '--print-baseline', '--allow-empty', '--max-snippets=1', '--concurrency=1', '--color']) {
+    for (const option of ['--verbose', '--fail-fast', '--engine=js', '--strict', '--allow-missing-targets', '--allow-empty-scope', '--print-baseline', '--allow-empty', '--max-snippets=1', '--concurrency=1', '--color']) {
       const name = option.split('=')[0] as string;
       expect(() => parseArgs(['query', 'src', option], root), option).toThrow(new UsageError(`Option ${name} does not apply to spec-guard query.`));
     }
@@ -589,7 +589,7 @@ describe('parseArgs for the commands', () => {
   });
 
   it('refuses the options that mean nothing to a server, and any argument', () => {
-    for (const option of ['--verbose', '-v', '--fail-fast', '--json', '--format=json', '--print-baseline', '--allow-empty', '--color', '--no-color']) {
+    for (const option of ['--verbose', '--fail-fast', '--json', '--format=json', '--print-baseline', '--allow-empty', '--color', '--no-color']) {
       const name = option.split('=')[0] as string;
       expect(() => parseArgs(['mcp', option], root), option).toThrow(new UsageError(`Option ${name} does not apply to spec-guard mcp.`));
     }

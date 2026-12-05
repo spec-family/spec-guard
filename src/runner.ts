@@ -964,30 +964,38 @@ async function pathExists(io: Io, candidate: string): Promise<boolean> {
  * Returned rather than recorded on the assertion, which is what execution used
  * to do: the second execution of a rule then named each missing target twice.
  * A watch session executes its rules again and again (ADR-0014).
+ *
+ * A target found only because the filesystem ignores case is missing, with
+ * the spelling the disk has: on a filesystem that does not ignore case, as
+ * Linux's in CI, it names nothing, and a rule must not pass on one host and
+ * fail on another (ADR-0007, amended 2026-12-05).
  */
 async function partitionTargets(
   targets: readonly string[],
   options: { root: string; io: Io },
-): Promise<{ existing: string[]; missing: string[]; miscased: string[] }> {
+): Promise<{ existing: string[]; missing: string[] }> {
   const existing: string[] = [];
   const missing: string[] = [];
-  const miscased: string[] = [];
   for (const target of targets) {
-    const found = await pathExists(options.io, path.resolve(options.root, target));
-    (found ? existing : missing).push(target);
-    // A missing target has no real path, so it is said nothing of here.
-    const warning = await miscasedTarget(target, options);
-    if (warning !== null) miscased.push(warning);
+    if (!(await pathExists(options.io, path.resolve(options.root, target)))) {
+      missing.push(target);
+      continue;
+    }
+    const spelled = await miscasedTarget(target, options);
+    if (spelled === null) existing.push(target);
+    else missing.push(miscased(target, spelled));
   }
-  return { existing, missing, miscased };
+  return { existing, missing };
+}
+
+/** A target found only because the filesystem ignores case, as a missing one is named. */
+function miscased(target: string, spelled: string): string {
+  return `${target} (spelled "${spelled}" on disk, and found only because this filesystem ignores case: on one that does not, as Linux's in CI, it names nothing)`;
 }
 
 /**
- * What to say of a target that is found only because the filesystem ignores
- * case, or null when it is spelled as the disk spells it. Said and not
- * corrected: the run would pass here and the same rule fail in CI on Linux,
- * where `target="SRC/APP.JS"` names nothing. A warning, which fails nothing
- * during the format freeze.
+ * The spelling the disk has for a target that is found only because the
+ * filesystem ignores case, or null when it is spelled as the disk spells it.
  */
 async function miscasedTarget(target: string, options: { root: string; io: Io }): Promise<string | null> {
   const written = toPosix(path.relative(options.root, path.resolve(options.root, target)));
@@ -1005,8 +1013,7 @@ async function miscasedTarget(target: string, options: { root: string; io: Io })
   } catch {
     return null;
   }
-  if (spelled === written || spelled.toLowerCase() !== written.toLowerCase()) return null;
-  return `"${target}" is spelled "${spelled}" on disk, and found only because this filesystem ignores case: on one that does not, as Linux's in CI, it names nothing (write it as the disk spells it)`;
+  return spelled === written || spelled.toLowerCase() !== written.toLowerCase() ? null : spelled;
 }
 
 export interface ExecuteOptions {
@@ -1077,8 +1084,8 @@ async function prepareAssertion(
         missing.push(file);
         continue;
       }
-      const warning = await miscasedTarget(file, options);
-      if (warning !== null) warnings.push(warning);
+      const spelled = await miscasedTarget(file, options);
+      if (spelled !== null) missing.push(miscased(file, spelled));
     }
     const actual = assertion.files.length - missing.length;
     return {
@@ -1108,8 +1115,7 @@ async function prepareAssertion(
     return executeStructureAssertion(assertion, assertion.structure, options, base, warnings, startedAt);
   }
 
-  const { existing: existingTargets, missing, miscased } = await partitionTargets(assertion.targets, options);
-  warnings.push(...miscased);
+  const { existing: existingTargets, missing } = await partitionTargets(assertion.targets, options);
   const notFound = missingTargets(missing);
   // Said beside the rule only where it does not fail it: failing, the
   // message says it, and the same thing printed twice in two wordings.
@@ -1332,8 +1338,7 @@ async function executeImportAssertion(
   startedAt: number,
 ): Promise<AssertionResult> {
   const query = assertion.imports as NonNullable<Assertion["imports"]>;
-  const { existing: existingTargets, missing: absent, miscased } = await partitionTargets(assertion.targets, options);
-  warnings.push(...miscased);
+  const { existing: existingTargets, missing: absent } = await partitionTargets(assertion.targets, options);
   const notFound = missingTargets(absent);
   if (absent.length > 0 && options.allowMissingTargets) warnings.push(notFound.warning);
 
@@ -1382,6 +1387,12 @@ async function executeImportAssertion(
   // in no count here: a directory of translations beside the code says nothing
   // about the code (ADR-0005). One by one, as the analysis below reads them.
   const inAnalysis = new Set(analysable);
+  // A file too large to read in a language whose imports are read: what it
+  // imports went unseen, a gap `--strict` fails on (ADR-0007, amended
+  // 2026-12-05). One in a language that holds no import is no gap here.
+  const large = enumeration.skipped.filter(
+    (entry) => entry.reason === "too-large" && (cycles ? isGraphFile(entry.path) : ANALYSABLE_EXTENSIONS.has(path.posix.extname(entry.path))),
+  ).length;
   const unread: Enumeration["files"] = [];
   for (const file of enumeration.files) {
     if (!inAnalysis.has(file) && !(await options.imports.holdsNoImport(file.absolutePath, file.relativePath))) unread.push(file);
@@ -1445,6 +1456,7 @@ async function executeImportAssertion(
     targets: existingTargets,
     unresolved: unresolved.length,
     unread: analysable.length > 0 ? unread.length : 0,
+    large,
     missing,
   };
 
@@ -1504,8 +1516,11 @@ async function executeImportAssertion(
   const staleFailure = assertion.ratchet === "two-sided" && stale.length > 0;
   const actual = matches.length - excluded;
 
+  // A blind spot is a reference the rule could not check, as an unresolved
+  // one is, so it fails `--strict` and only `--strict` (ADR-0005, amended
+  // 2026-12-05): without it, a warning.
   const strictFailure =
-    read.missing !== null || (options.strictTargets && (unresolved.length > 0 || read.unread > 0));
+    read.missing !== null || (options.strictTargets && (unresolved.length > 0 || read.unread > 0 || read.large > 0 || blindSpots.length > 0));
   const ok = satisfies(actual, assertion.bounds) && !strictFailure && !staleFailure;
 
   return {
@@ -1518,7 +1533,7 @@ async function executeImportAssertion(
         excluded,
         stale: staleFailure ? stale : [],
         gaps: 0,
-      }) + strictSuffix(options, unresolved.length, read.unread),
+      }) + strictSuffix(options, { unresolved: unresolved.length, unread: read.unread, large: read.large, blind: blindSpots.length }),
     ...blindSpotsField(blindSpots),
     baselinedMatches: excluded,
     staleBaseline: stale,
@@ -1568,6 +1583,8 @@ interface ImportRead {
    * the count is 0 there.
    */
   unread: number;
+  /** Files too large to read, in a language whose imports are read. */
+  large: number;
   /** Why a missing target fails the assertion, or null when it does not. */
   missing: string | null;
 }
@@ -1578,19 +1595,28 @@ type ImportBase = Omit<
 >;
 
 /**
- * What `--strict` adds to a message when references went unresolved, or files
- * in scope went unread: each is something the rule could not verify, which is
- * what `--strict` fails (ADR-0005), and an unread file is mended by leaving it
- * out of the scope.
+ * What `--strict` adds to a message when references went unresolved, files in
+ * scope went unread or were too large to read, or a blind spot left imports
+ * unchecked: each is something the rule could not verify, which is what
+ * `--strict` fails (ADR-0005), and an unread file is mended by leaving it out
+ * of the scope.
  */
-function strictSuffix(options: { strictTargets: boolean }, unresolved: number, unread = 0): string {
+function strictSuffix(
+  options: { strictTargets: boolean },
+  { unresolved = 0, unread = 0, large = 0, blind = 0 }: { unresolved?: number; unread?: number; large?: number; blind?: number },
+): string {
   if (!options.strictTargets) return "";
   const resolved = unresolved > 0 ? `; ${unresolved} reference${unresolved === 1 ? "" : "s"} could not be resolved` : "";
   const read =
     unread > 0
       ? `; ${unread} file${unread === 1 ? " is" : "s are"} in a language whose imports spec-guard cannot read: leave ${unread === 1 ? "it" : "them"} out with exclude`
       : "";
-  return resolved + read;
+  const sized =
+    large > 0
+      ? `; ${large} file${large === 1 ? " is" : "s are"} larger than 20 MiB, so ${large === 1 ? "its" : "their"} imports were not read: leave ${large === 1 ? "it" : "them"} out with exclude`
+      : "";
+  const unseen = blind > 0 ? `; ${blind} blind spot${blind === 1 ? "" : "s"}, named in the warnings, left imports unchecked` : "";
+  return resolved + read + sized + unseen;
 }
 
 /**
@@ -1637,11 +1663,12 @@ function finishCycles(
   }
 
   const gaps = read.unresolved + graph.unresolved.length;
+  const strictFailure = options.strictTargets && (gaps > 0 || read.large > 0);
   const actual = loops.length;
   const ok =
     satisfies(actual, assertion.bounds) &&
     read.missing === null &&
-    !(options.strictTargets && gaps > 0);
+    !strictFailure;
 
   const matches = loops.map((loop): MatchLocation => {
     const hop = (at: number): ModuleReference =>
@@ -1664,7 +1691,7 @@ function finishCycles(
     message:
       read.missing ??
       describeOutcome(assertion.bounds, actual, { excluded: 0, stale: [], gaps: 0 }, CYCLES) +
-        strictSuffix(options, gaps),
+        strictSuffix(options, { unresolved: gaps, large: read.large }),
     matches: matches.slice(0, options.maxSnippets),
     durationMs: elapsed(startedAt),
   };
@@ -1744,7 +1771,7 @@ async function finishLayers(
     report.ambiguous.length === 0 &&
     !blindFailure &&
     !uncrossedFailure &&
-    !(options.strictTargets && (read.unresolved > 0 || read.unread > 0));
+    !(options.strictTargets && (read.unresolved > 0 || read.unread > 0 || read.large > 0 || blindSpots.length > 0));
 
   const message =
     read.missing ??
@@ -1764,7 +1791,7 @@ async function finishLayers(
                 actual,
                 { excluded, stale: staleFailure ? stale : [], gaps: 0 },
                 VIOLATING_FILES,
-              ) + strictSuffix(options, read.unresolved, read.unread));
+              ) + strictSuffix(options, { unresolved: read.unresolved, unread: read.unread, large: read.large, blind: blindSpots.length }));
 
   return {
     ...base,

@@ -6,7 +6,8 @@
  * `target="SRC/APP.JS"` passed locally and named nothing in CI on Linux
  * (round 29). A path asked about is now spelled as the disk spells it, as
  * spec-harness spells one, and a target or a path a rule names in another
- * case is said.
+ * case is missing, as it is on Linux, with the spelling the disk has
+ * (ADR-0007, amended 2026-12-05).
  */
 
 import path from 'node:path';
@@ -115,31 +116,38 @@ describe('a path asked about in another case', () => {
 });
 
 describe('a target or a path a rule names in another case', () => {
-  async function run(directives: string) {
+  async function run(directives: string, allowMissingTargets = false) {
     return runSpecGuard({
       patterns: ['docs/rules.md'],
       root: ROOT,
       io: ignoringCase({ ...TREE, 'docs/rules.md': `# Rules\n\n${directives}\n` }),
       engine: 'javascript',
+      allowMissingTargets,
     });
   }
 
-  it('is said, and fails nothing', async () => {
+  it('is missing, as it is where case is read, and fails the rule', async () => {
     const report = await run('<!-- @assert-absence symbol="Legacy" target="SRC/LOANS.JS" -->\n<!-- @assert-present file="Src/money.js" -->');
 
-    expect(report.results.map((result) => result.ok)).toEqual([true, true]);
-    expect(report.results[0]!.warnings).toContain(
-      '"SRC/LOANS.JS" is spelled "src/loans.js" on disk, and found only because this filesystem ignores case: on one that does not, as Linux\'s in CI, it names nothing (write it as the disk spells it)',
+    expect(report.results.map((result) => result.ok)).toEqual([false, false]);
+    expect(report.results[0]!.message).toBe(
+      'target path does not exist: SRC/LOANS.JS (spelled "src/loans.js" on disk, and found only because this filesystem ignores case: on one that does not, as Linux\'s in CI, it names nothing)',
     );
-    expect(report.results[1]!.warnings).toEqual([expect.stringMatching(/^"Src\/money\.js" is spelled "src\/money\.js" on disk/)]);
+    expect(report.results[1]!.message).toMatch(/^missing: Src\/money\.js \(spelled "src\/money\.js" on disk/);
   });
 
-  it('is said beside an import rule too', async () => {
+  it('is missing beside an import rule too', async () => {
     const report = await run('<!-- @assert-import-absence module="src/db" target="Src" -->');
 
-    expect(report.results[0]!.warnings).toContain(
-      '"Src" is spelled "src" on disk, and found only because this filesystem ignores case: on one that does not, as Linux\'s in CI, it names nothing (write it as the disk spells it)',
-    );
+    expect(report.results[0]!.ok).toBe(false);
+    expect(report.results[0]!.message).toMatch(/^target path does not exist: Src \(spelled "src" on disk/);
+  });
+
+  it('is a warning where missing targets are allowed, and is not searched', async () => {
+    const report = await run('<!-- @assert-count symbol="Legacy" target="SRC/LOANS.JS, src" min="0" -->', true);
+
+    expect(report.results[0]!.ok).toBe(true);
+    expect(report.results[0]!.warnings).toEqual([expect.stringMatching(/^target path not found: SRC\/LOANS\.JS \(spelled "src\/loans\.js" on disk/)]);
   });
 
   it('is not said of a root given in another case', async () => {

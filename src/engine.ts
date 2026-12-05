@@ -37,7 +37,7 @@ import {
 } from './glob.js';
 import { nodeIo, type Io } from './io.js';
 import { NO_MEMO, type Memo } from './memo.js';
-import { isBinary, LedgerBuilder, NAMED_REASONS, type ScopePolicy, type SkippedPath } from './scope.js';
+import { isBinary, LedgerBuilder, UNCERTAIN_REASONS, type ScopePolicy, type SkippedPath } from './scope.js';
 import { CUT_MARK, lineStarts, locate, MAX_SNIPPET_LENGTH } from './text.js';
 import type { EngineName, MatchLocation, SearchOptions, SearchResult } from './types.js';
 
@@ -512,25 +512,52 @@ function namesWorkTree(options: SearchOptions): (top: string) => boolean {
 }
 
 /**
- * The argv that has ripgrep list where the other work trees below a target
+ * The argv that has ripgrep list every file below a target the walk would
+ * meet, or, `capped`, every one of them it would read whole: those no larger
+ * than `MAX_FILE_SIZE`. The files of the first list missing from the second
+ * are the target's large files, which the walk names `too-large` and the
+ * search, handed no limit, would name only where one held a symbol (ADR-0007,
+ * amended 2026-12-05). The first list is also where the other work trees
  * start: each `.git` file, and each `HEAD` in a `.git` directory, the two
- * names `isWorkTreeTop` reads. A `.git` directory is entered for its
- * `HEAD` alone, and the scope's other names are left out, as the walk leaves
- * them. A target that is a file is listed as named, and named no top.
+ * names `isWorkTreeTop` reads. One listing for both, rather than a third.
  *
- * The globs that leave out a `.git` directory's own directories and the
- * scope's names save ripgrep a walk and change no answer:
- * `parseWorkTreeTops` drops a top under any of those names. With any of them
- * emptied or left out, the loop that adds the names emptied, or the
- * `!== '.git'` below always false, the tops are the same: each such mutant
- * is equivalent.
+ * A `.git` directory the scope skips is entered for the files at its top
+ * alone, its `HEAD` among them, and the scope's other names are left out, as
+ * the walk leaves them. A target that is a file is listed as named, whatever
+ * its size: ripgrep holds a path it was handed to no limit, so its size is
+ * read where it is listed (`largeFiles`).
+ *
+ * The globs that leave out the scope's names save ripgrep a walk and change no
+ * answer: `parseWorkTreeTops` drops a top under any of those names, and
+ * `largeFiles` a file. With any of them emptied or left out, or the loop that
+ * adds the names emptied, the answers are the same: each such mutant is
+ * equivalent.
  */
-export function buildWorkTreeArgs(scope: ScopePolicy, target: string): string[] {
-  const args = ['--files', '--null', '--no-config', '--hidden', '--no-ignore', '--glob', '**/.git', '--glob', '**/.git/HEAD', '--glob', '!**/.git/*/'];
-  for (const name of scope.skippedDirectories.keys()) {
-    if (name !== '.git') args.push('--glob', `!${name}/`);
-  }
+export function buildListingArgs(scope: ScopePolicy, target: string, capped: boolean): string[] {
+  const args = ['--files', '--null', '--no-config', '--hidden', '--no-ignore'];
+  if (capped) args.push('--max-filesize', String(MAX_FILE_SIZE));
+  for (const name of scope.skippedDirectories.keys()) args.push('--glob', name === '.git' ? '!**/.git/*/' : `!${name}/`);
   return [...args, '--', target];
+}
+
+/**
+ * The files over the size limit among a target's two listings, root-relative:
+ * listed whole and not capped, outside every name the scope skips. A `.git`
+ * directory's top files are listed for its `HEAD`, and a skipped one is no
+ * file of the walk's, whatever its size.
+ */
+export function overLimit(whole: string, capped: string, root: string, scope: ScopePolicy): string[] {
+  const relative = (entry: string): string => toPosix(path.relative(root, path.resolve(root, entry)));
+  const read = new Set(capped.split('\0').map(relative));
+  const large = new Set<string>();
+  // The empty entry after the last NUL is the root itself, which the capped
+  // listing names as well.
+  for (const entry of whole.split('\0')) {
+    const listed = relative(entry);
+    if (read.has(listed) || listed.split('/').some((name) => scope.skippedDirectories.has(name))) continue;
+    large.add(listed);
+  }
+  return [...large];
 }
 
 /** Whether a root-relative path is a directory's or lies below it; `''` is the root. */
@@ -587,6 +614,14 @@ export interface TargetTrees {
   tops: string[];
 }
 
+/** A target's two listings as ripgrep printed them, and its size where it is a file. */
+interface TargetListing {
+  trees: TargetTrees;
+  whole: string;
+  capped: string;
+  size: number | null;
+}
+
 /**
  * What a search found, less what lies in a work tree a target's walk leaves
  * out. A file is read where a target reaches it outside every such work tree,
@@ -630,7 +665,7 @@ export function setAsideWorkTrees(
  */
 class RipgrepEngine implements Engine {
   readonly name: EngineName = 'ripgrep';
-  private readonly listings = new Map<string, Promise<string[]>>();
+  private readonly listings = new Map<string, Promise<string>>();
 
   constructor(private readonly binary: string) {}
 
@@ -650,17 +685,27 @@ class RipgrepEngine implements Engine {
     // file's contents. A walk of spec-guard's own to find them first took
     // 882 ms over 40,000 files where this listing took 139 and the search
     // 1,389 (ADR-0007, amended 2026-10-19).
-    const [found, trees] = await Promise.all([this.filesWithMatches(first, patterns), this.workTreesBelow(first)]);
+    const [found, listed] = await Promise.all([this.filesWithMatches(first, patterns), this.listTargets(first)]);
+    const trees = listed.map(({ trees }) => trees);
     const { files: matched, unreadable } = setAsideWorkTrees(trees, first.root, found);
     const names = namesWorkTree(first.options);
-    const left: SkippedPath[] = trees.flatMap(({ tops }) => tops.filter(names).map((top): SkippedPath => ({ path: top, reason: 'worktree' })));
-    // Only the files ripgrep named are measured: a few, where the walk that
-    // measures every file is what ripgrep is here to spare. What it searched
-    // and found nothing in needs no saying, so the ledger names fewer files
-    // here than the scanner's walk does, and none that was read.
-    const sizes = await Promise.all(matched.map((file) => nodeIo.stat(file.absolutePath)));
-    const files = matched.filter((_, index) => withinSizeLimit(sizes[index]?.size ?? 0));
-    left.push(...matched.flatMap((file, index): SkippedPath[] => (withinSizeLimit(sizes[index]?.size ?? 0) ? [] : [{ path: file.relativePath, reason: 'too-large' }])));
+    // Every large file in scope, as the walk names every one it meets, and not
+    // only those that held a symbol: a large file is a gap `--strict` fails
+    // on, and the two engines must name the same ones (ADR-0007, amended
+    // 2026-12-05). No file is measured but a target: the two listings say
+    // which are large, where measuring every file is what ripgrep is here to
+    // spare.
+    const large = this.largeFiles(first, listed, trees);
+    const oversized = new Set(large.flat());
+    const files = matched.filter((file) => !oversized.has(file.relativePath));
+    // In the order the walk meets them, which is the order its ledger has: a
+    // target at a time, in the order they were given, and below each by name.
+    const left: SkippedPath[] = trees.flatMap(({ tops }, index) =>
+      [
+        ...tops.filter(names).map((top): SkippedPath => ({ path: top, reason: 'worktree' })),
+        ...large[index]!.map((file): SkippedPath => ({ path: file, reason: 'too-large' })),
+      ].sort((a, b) => compareWalkOrder(a.path, b.path)),
+    );
     const results = await javascriptEngine.searchFiles(files, requests, unreadable, left);
     // The result names ripgrep because ripgrep is what searched the tree; the
     // scanner is a shared post-step, not a different engine.
@@ -668,39 +713,67 @@ class RipgrepEngine implements Engine {
   }
 
   /**
-   * The other work trees below each target, listed once a run for each: a
-   * target's walk reaches only those below it, and many rules share one.
+   * Each target's two listings, with the other work trees below it and its
+   * size where it is a file. A target's walk reaches only what is below it.
    */
-  private workTreesBelow(request: SearchRequest): Promise<TargetTrees[]> {
-    const { scope } = request.options;
+  private listTargets(request: SearchRequest): Promise<TargetListing[]> {
+    const { root, options } = request;
+    const { scope } = options;
     return Promise.all(
-      targetsOf(request).map(async (target) => {
-        const start = toPosix(path.relative(request.root, path.resolve(request.root, target)));
-        if (scope.otherWorkTrees === 'walk') return { start, tops: [] };
-        const key = JSON.stringify([request.root, target, [...scope.skippedDirectories.keys()]]);
-        // Kept for the run, since a listing is a process: listed again each
-        // time, the tops are the same, so `if (true)` and the `set` left out
-        // are equivalent mutants. A run has one scope, so the names in the key
-        // tell no two of its listings apart: emptied, they are one too.
-        let listing = this.listings.get(key);
-        if (!listing) {
-          listing = this.list(request.root, target, scope);
-          this.listings.set(key, listing);
-        }
-        return { start, tops: await listing };
+      targetsOf(request).map(async (target): Promise<TargetListing> => {
+        const start = toPosix(path.relative(root, path.resolve(root, target)));
+        const [whole, capped, stats] = await Promise.all([
+          this.listing(root, target, scope, false),
+          this.listing(root, target, scope, true),
+          nodeIo.stat(path.resolve(root, target)),
+        ]);
+        const tops = scope.otherWorkTrees === 'walk' ? [] : parseWorkTreeTops(whole, root, target, scope);
+        return { trees: { start, tops }, whole, capped, size: stats?.isFile() ? stats.size : null };
       }),
     );
   }
 
-  /** What `buildWorkTreeArgs` has ripgrep list, read as tops. */
-  private list(root: string, target: string, scope: ScopePolicy): Promise<string[]> {
+  /**
+   * The large files each of a search's targets reaches, held to the request's
+   * own filters as the files it found are, and outside the other work trees.
+   */
+  private largeFiles(request: SearchRequest, listed: readonly TargetListing[], trees: readonly TargetTrees[]): string[][] {
+    const { root, options } = request;
+    const inScope = scopeFilter(options);
+    return listed.map(({ trees: { start }, whole, capped, size }) => {
+      const entries = size === null ? overLimit(whole, capped, root, options.scope) : withinSizeLimit(size) ? [] : [start];
+      const candidates = parseRipgrepFiles(entries.map((entry) => `${entry}\0`).join(''), root, options.excludeFiles).filter((file) => inScope(file.relativePath));
+      return setAsideWorkTrees(trees, root, { files: candidates, unreadable: [] }).files.map((file) => file.relativePath);
+    });
+  }
+
+  /**
+   * What `buildListingArgs` has ripgrep list below a target, once a run for
+   * each: many rules share one target.
+   */
+  private listing(root: string, target: string, scope: ScopePolicy, capped: boolean): Promise<string> {
+    const key = JSON.stringify([root, target, [...scope.skippedDirectories.keys()], capped]);
+    // Kept for the run, since a listing is a process: listed again each time,
+    // it is the same, so `if (true)` and the `set` left out are equivalent
+    // mutants. A run has one scope, so the names in the key tell no two of
+    // its listings apart: emptied, they are one too.
+    let listing = this.listings.get(key);
+    if (!listing) {
+      listing = this.list(root, target, scope, capped);
+      this.listings.set(key, listing);
+    }
+    return listing;
+  }
+
+  /** What `buildListingArgs` has ripgrep list, as it printed it. */
+  private list(root: string, target: string, scope: ScopePolicy, capped: boolean): Promise<string> {
     return new Promise((resolve, reject) => {
       // Its errors are not read, so they go nowhere: a pipe nobody empties
       // stops a process that writes enough to it, and a listing that met many
       // directories it could not read would not end. `windowsHide` made false
       // and `stdio` emptied change nothing a test can see, as ADR-0003 records
       // for every spawn here; emptied, this one's errors would fill a pipe.
-      const child = spawn(this.binary, buildWorkTreeArgs(scope, target), { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      const child = spawn(this.binary, buildListingArgs(scope, target, capped), { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
       const stdout: Buffer[] = [];
       child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
       // Without a listener, a listing ripgrep could not start throws from the
@@ -711,7 +784,7 @@ class RipgrepEngine implements Engine {
       // a directory it could not read: a `.git` whose `HEAD` the walk cannot
       // stat is no work tree to it either, and what the search could not read
       // the search names itself.
-      child.once('close', () => resolve(parseWorkTreeTops(Buffer.concat(stdout).toString('utf8'), root, target, scope)));
+      child.once('close', () => resolve(Buffer.concat(stdout).toString('utf8')));
     });
   }
 
@@ -1134,7 +1207,7 @@ export async function enumerateCandidates(
     // each time would bury the entries that do mean something. It also keeps
     // the two engines' ledgers identical, since ripgrep is only ever asked
     // about files it did not skip, and lists the work trees for itself.
-    if (reason === 'worktree' ? !names(relativePath) : !NAMED_REASONS.has(reason)) return;
+    if (reason === 'worktree' ? !names(relativePath) : !UNCERTAIN_REASONS.has(reason)) return;
     ledger.add(relativePath, reason);
   };
   let bytes = 0;
