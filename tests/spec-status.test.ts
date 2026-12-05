@@ -93,6 +93,42 @@ describe('where a status is read from', () => {
     expect(parseStatus('##  Status\n\nDraft\n')?.value).toBe('draft');
   });
 
+  it('reads a label that opens a bullet list item, as MADR 2 writes it', () => {
+    // MADR 2 lists its metadata, `* Status: accepted` above `* Deciders:`.
+    // Read as prose, the marker stood before the key and no status was found,
+    // so a superseded MADR 2 record kept enforcing its rules.
+    const madr = (line: string): string => `# Use Postgres
+
+${line}
+* Deciders: the team
+* Date: 2020-01-01
+
+## Context
+`;
+    expect(parseStatus(madr('* Status: accepted'))).toMatchObject({ value: 'accepted', source: 'label', active: true });
+    expect(parseStatus(madr('- Status: superseded by [ADR-0005](0005-x.md)'))).toMatchObject({ value: 'superseded', active: false });
+    expect(parseStatus(madr('+ **Status:** proposed'))).toMatchObject({ value: 'proposed', label: 'proposed' });
+    expect(parseStatus(madr('* **Status**: accepted'))?.value).toBe('accepted');
+    expect(parseStatus(madr('   *\tStatus: deprecated'))?.value).toBe('deprecated');
+    // A marker may be followed by more than one space, as CommonMark's list item allows.
+    expect(parseStatus(madr('-   Status: superseded'))?.value).toBe('superseded');
+  });
+
+  it('reads no ordered, nested or unspaced item as the label', () => {
+    const madr = (line: string): string => `# Use Postgres
+
+${line}
+
+## Context
+`;
+    expect(parseStatus(madr('1. Status: superseded'))).toBeUndefined();
+    expect(parseStatus(madr('1) Status: superseded'))).toBeUndefined();
+    expect(parseStatus(madr('* Context\n    * Status: superseded'))).toBeUndefined();
+    expect(parseStatus(madr('*Status: superseded'))).toBeUndefined();
+    expect(parseStatus(madr('** Status: superseded'))).toBeUndefined();
+    expect(parseStatus(madr('* * Status: superseded'))).toBeUndefined();
+  });
+
   it("reads MADR's quoted front-matter", () => {
     // MADR's own template writes `status: "{proposed | rejected | ...}"`. Quotes
     // left in leave no first word to read, so a document written from the
