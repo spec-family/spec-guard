@@ -36,6 +36,7 @@ describe('a .php file', () => {
     ['a # in a string', '<?php\n$s = "# NEEDLE"; # NEEDLE\n', [false, true]],
     ['a single-quoted string over two lines', "<?php\n$s = 'a\n// NEEDLE'; NEEDLE();\n", [false, false]],
     ['a backtick command', '<?php\n$o = `ls # NEEDLE`; # NEEDLE\n', [false, true]],
+    ['an escaped backtick in a command', '<?php\n$o = `echo \\` # NEEDLE`;\n', [false]],
   ])('reads %s', (_, source, expected) => {
     expect(classify(source)).toEqual(expected);
   });
