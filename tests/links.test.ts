@@ -71,14 +71,16 @@ describe('a rule whose target leaves the root through a link', () => {
     const structure = await run(root, '<!-- @assert-structure target="src/vendor" pattern="*.ts" -->');
     expect(structure.ok).toBe(false);
     expect(structure.message).toContain('outside the root through a link, which no rule reads: src/vendor (to ');
+    // Nothing of the other tree is listed as a violation.
+    expect(structure.matches).toEqual([]);
   });
 
   it('fails @assert-present on a file reached through the link, beside one that is missing', async () => {
     const { root } = await linked();
-    const result = await run(root, '<!-- @assert-present file="src/vendor/x.ts, src/real/y.ts, src/gone.ts" -->');
+    const result = await run(root, '<!-- @assert-present file="src/vendor/x.ts, src/real/y.ts, src/gone.ts, src/vendor, src/lost.ts" -->');
     expect(result.ok).toBe(false);
     expect(result.actual).toBe(1);
-    expect(result.message).toMatch(/^missing: src\/gone\.ts; outside the root through a link: src\/vendor\/x\.ts \(to .+\)$/);
+    expect(result.message).toMatch(/^missing: src\/gone\.ts, src\/lost\.ts; outside the root through a link: src\/vendor\/x\.ts \(to [^)]+\), src\/vendor \(to [^)]+\)$/);
   });
 
   it('fails a link to the folder that holds the root', async () => {
@@ -115,5 +117,8 @@ describe('a query through a link that leaves the root', () => {
     expect(await resolveQueryPath('src/alias/y.ts', root)).toMatchObject({ path: 'src/alias/y.ts', exists: true });
     expect(await resolveQueryPath('src/real/new.ts', root)).toMatchObject({ path: 'src/real/new.ts', exists: false });
     expect(await resolveQueryPath('nowhere/new.ts', root)).toMatchObject({ path: 'nowhere/new.ts', exists: false });
+    // A root that is not there holds nothing to follow, and the search for the
+    // nearest folder that is ends at it.
+    expect(await resolveQueryPath('a/b.ts', path.join(root, 'no-such-root'))).toMatchObject({ path: 'a/b.ts', exists: false });
   });
 });
