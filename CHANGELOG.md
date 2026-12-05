@@ -47,8 +47,9 @@ is deprecated before it goes, is spec-core's
   `--ignore-status`, or give it another status.
 - A `.lean` file is read for comments, as Lean 4 reads them: `--` lines, nested
   `/- -/` blocks with the doc comments `/--` and `/-!`, strings, raw strings,
-  character literals and `«…»` names, and a quote after a name, `h'`, is part
-  of it. A match that stood only in a Lean comment no longer counts, so an
+  character literals and `«…»` names; a quote after a name, `h'`, is part
+  of it, and one that is no whole character, as in `xs[i]'h`, is code. A
+  match that stood only in a Lean comment no longer counts, so an
   `@assert-count` that a doc comment or a commented-out line satisfied now
   fails (ADR-0006, amended 2026-12-05).
   Upgrading: declare what the rule was after, or give the rule

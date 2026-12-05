@@ -85,7 +85,9 @@ export interface CommentSyntax {
    * an identifier character: there it belongs to the word, as in Lean, whose
    * identifiers take `'`, so `x'`, `h''` and `Nat.rec'` are names, and whose
    * raw string's `r` opens one only at a token's start, so `bar"x"` is a name
-   * and a string.
+   * and a string. And a quote that does not close a character at once opens
+   * none: Lean reads one only as a whole `'a'` or `'\n'`, so the quote of a
+   * token that ends in one, `xs[i]'h` or `α ×' β`, is code.
    */
   primes: boolean;
   /**
@@ -799,6 +801,9 @@ function startsWord(source: string, at: number): boolean {
  * carry quotes between its digits, so a quote after a word that begins with a
  * digit is still that number, where `u8'a'` is a character.
  */
+/** A whole Lean character literal: one code point or one escape, between quotes. */
+const LEAN_CHARACTER = /'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[^\n])|[^\\'\n])'/uy;
+
 function codeAfterQuote(source: string, at: number, syntax: CommentSyntax): number {
   // YAML: a scalar is quoted only when the quote is where its value starts, so
   // an apostrophe inside a word is part of a sentence.
@@ -809,6 +814,15 @@ function codeAfterQuote(source: string, at: number, syntax: CommentSyntax): numb
   // counts. Asked only here, where a literal would open, never per character.
   if (syntax.primes && /[\p{L}\p{N}_'!?]$/u.test(source.slice(Math.max(0, at - 2), at)) && (source[at] === "'" || /\p{L}/u.test(source[at]!))) {
     return at + 1;
+  }
+  // Lean: a quote that is no whole character is a token's, `]'` of
+  // `xs[i]'h` or `×'`, which Lean's longest-token rule reads before any
+  // character. Lean's notation adds such tokens (`∑'`), so they are told
+  // by what a character literal is, not listed. Valid Lean has no quote
+  // that opens a character and leaves it open.
+  if (syntax.primes && source[at] === "'") {
+    LEAN_CHARACTER.lastIndex = at;
+    if (!LEAN_CHARACTER.test(source)) return at + 1;
   }
   if (source[at] !== "'") return at;
   if (syntax.lifetimes) {

@@ -14,9 +14,10 @@
  *
  * With `--lean`, it reads the `.lean` files under the roots through the new
  * build alone and checks what Lean's own tokenizer guarantees of them
- * (ADR-0006, amended for Lean): no literal or comment left open, no comment
- * that opens in the middle of an identifier, and how many interpolated
- * strings hold a quote inside their braces, which the lexer pairs wrongly.
+ * (ADR-0006, amended for Lean): no literal or comment left open, and how
+ * many interpolated strings hold a quote inside their braces, which the lexer
+ * pairs wrongly. A comment straight after a name is no fault: a Lean name
+ * ends before `-` and `/`, so `List/-Π-/` is `List` and a comment.
  *
  *   node scripts/lexer-differential.mjs --lean --new <dist> <dir>...
  *
@@ -130,7 +131,6 @@ if (syntax === null) {
 // Lean's `isIdRest` (src/Init/Meta/Defs.lean): letters, digits, `_`, `'`,
 // `!`, `?`, its letter-like blocks and subscripts. \p{L} and \p{N} hold the
 // last two.
-const idRest = /[\p{L}\p{N}_'!?]/u;
 const broken = [];
 let files = 0;
 let bytes = 0;
@@ -184,9 +184,6 @@ for (const root of roots) {
     const result = after.lexRanges(source, syntax);
     comments += result.comments.length;
     if (result.unterminated) broken.push(`${file}: a literal or comment is left open`);
-    for (const [start] of result.comments) {
-      if (start > 0 && idRest.test(source[start - 1])) broken.push(`${file}:${position(source, start)}: a comment opens after an identifier character, ${JSON.stringify(source.slice(Math.max(0, start - 10), start + 10))}`);
-    }
     const inComment = (offset) => result.comments.some(([start, end]) => offset >= start && offset < end);
     for (const [start] of result.strings) {
       if (source[start] !== '"' || source[start - 1] !== '!' || inComment(start)) continue;
