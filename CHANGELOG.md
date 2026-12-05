@@ -20,7 +20,7 @@ is deprecated before it goes, is spec-core's
   2026-12-05). A MADR 2 record that says it is superseded, deprecated, proposed,
   draft, rejected or archived stops running its rules, as spec-graph reads it.
   Upgrading: a record whose rules should keep running says `accepted`, or is
-  named in `includeSpecs`.
+  run with `--ignore-status`.
 
 ## 0.35.0
 
