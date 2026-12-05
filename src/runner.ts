@@ -985,23 +985,60 @@ async function pathExists(io: Io, candidate: string): Promise<boolean> {
  * the spelling the disk has: on a filesystem that does not ignore case, as
  * Linux's in CI, it names nothing, and a rule must not pass on one host and
  * fail on another (ADR-0007, amended 2026-12-05).
+ *
+ * A target a link leads out of the root is neither: it is there, and no rule
+ * reads it (ADR-0007, amended 2026-12-06).
  */
 async function partitionTargets(
   targets: readonly string[],
   options: { root: string; io: Io },
-): Promise<{ existing: string[]; missing: string[] }> {
+): Promise<{ existing: string[]; missing: string[]; outside: string[] }> {
   const existing: string[] = [];
   const missing: string[] = [];
+  const outside: string[] = [];
   for (const target of targets) {
     if (!(await pathExists(options.io, path.resolve(options.root, target)))) {
       missing.push(target);
       continue;
     }
     const spelled = await miscasedTarget(target, options);
-    if (spelled === null) existing.push(target);
-    else missing.push(miscased(target, spelled));
+    if (spelled !== null) {
+      missing.push(miscased(target, spelled));
+      continue;
+    }
+    const real = await linkedOutside(target, options);
+    if (real === null) existing.push(target);
+    else outside.push(`${target} (to ${real})`);
   }
-  return { existing, missing };
+  return { existing, missing, outside };
+}
+
+/**
+ * Where a path that exists leads when a link on its way leaves the root, or
+ * null when its real path is under the root's. A rule that read another tree
+ * through a link would pass or fail on files the repository does not hold,
+ * which is a false green (ADR-0007, amended 2026-12-06). A link met in a walk
+ * is not followed; this is the link a target or a query names, or one on its
+ * way.
+ */
+export async function linkedOutside(target: string, options: { root: string; io: Io }): Promise<string | null> {
+  let root: string;
+  let real: string;
+  try {
+    [root, real] = await Promise.all([options.io.realpath(options.root), options.io.realpath(path.resolve(options.root, target))]);
+  } catch {
+    return null;
+  }
+  const relative = toPosix(path.relative(root, real));
+  // Stryker disable next-line ConditionalExpression: on Linux, where the sweep runs, a path relative between two absolute paths is never absolute; only another Windows drive makes one.
+  if (path.isAbsolute(relative)) return toPosix(real);
+  return relative === ".." || relative.startsWith("../") ? toPosix(real) : null;
+}
+
+/** A rule's targets that a link leads out of the root, as its failure. */
+function outsideTargets(outside: readonly string[]): string {
+  const one = outside.length === 1;
+  return `target path${one ? " leads" : "s lead"} outside the root through a link, which no rule reads: ${outside.join(", ")}`;
 }
 
 /** A target found only because the filesystem ignores case, as a missing one is named. */
@@ -1094,24 +1131,17 @@ async function prepareAssertion(
   };
 
   if (assertion.kind === "assert-present") {
-    const missing: string[] = [];
-    for (const file of assertion.files) {
-      if (!(await pathExists(options.io, path.resolve(options.root, file)))) {
-        missing.push(file);
-        continue;
-      }
-      const spelled = await miscasedTarget(file, options);
-      if (spelled !== null) missing.push(miscased(file, spelled));
-    }
-    const actual = assertion.files.length - missing.length;
+    const { missing, outside } = await partitionTargets(assertion.files, options);
+    const actual = assertion.files.length - missing.length - outside.length;
+    const said = [...(missing.length > 0 ? [`missing: ${missing.join(", ")}`] : []), ...(outside.length > 0 ? [`outside the root through a link: ${outside.join(", ")}`] : [])];
     return {
       ...base,
-      ok: missing.length === 0,
+      ok: said.length === 0,
       actual,
       message:
-        missing.length === 0
+        said.length === 0
           ? `all ${assertion.files.length} referenced ${assertion.files.length === 1 ? "path exists" : "paths exist"}`
-          : `missing: ${missing.join(", ")}`,
+          : said.join("; "),
       matches: [],
       durationMs: elapsed(startedAt),
     };
@@ -1131,18 +1161,21 @@ async function prepareAssertion(
     return executeStructureAssertion(assertion, assertion.structure, options, base, warnings, startedAt);
   }
 
-  const { existing: existingTargets, missing } = await partitionTargets(assertion.targets, options);
+  const { existing: existingTargets, missing, outside } = await partitionTargets(assertion.targets, options);
   const notFound = missingTargets(missing);
   // Said beside the rule only where it does not fail it: failing, the
   // message says it, and the same thing printed twice in two wordings.
   if (missing.length > 0 && options.allowMissingTargets) warnings.push(notFound.warning);
 
-  if (!options.allowMissingTargets && missing.length > 0) {
+  // A target outside the root fails whatever allows a missing one: it is no
+  // missing path, and reading it would answer for another tree.
+  const unread = outside.length > 0 ? outsideTargets(outside) : !options.allowMissingTargets && missing.length > 0 ? notFound.failure : null;
+  if (unread !== null) {
     return {
       ...base,
       ok: false,
       actual: 0,
-      message: notFound.failure,
+      message: unread,
       matches: [],
       durationMs: elapsed(startedAt),
     };
@@ -1249,6 +1282,12 @@ async function executeStructureAssertion(
   startedAt: number,
 ): Promise<AssertionResult> {
   const search = assertion.search as SearchOptions;
+  // A target a link leads out of the root fails before the tree is read, so
+  // no entry of another tree is listed as a violation.
+  const { outside } = await partitionTargets(assertion.targets, options);
+  if (outside.length > 0) {
+    return { ...base, ok: false, actual: 0, message: outsideTargets(outside), matches: [], durationMs: elapsed(startedAt) };
+  }
   const check = await checkStructure(
     query,
     {
@@ -1354,7 +1393,7 @@ async function executeImportAssertion(
   startedAt: number,
 ): Promise<AssertionResult> {
   const query = assertion.imports as NonNullable<Assertion["imports"]>;
-  const { existing: existingTargets, missing: absent } = await partitionTargets(assertion.targets, options);
+  const { existing: existingTargets, missing: absent, outside } = await partitionTargets(assertion.targets, options);
   const notFound = missingTargets(absent);
   if (absent.length > 0 && options.allowMissingTargets) warnings.push(notFound.warning);
 
@@ -1385,9 +1424,11 @@ async function executeImportAssertion(
   // before scope, so a rule whose only target is gone says so rather than that
   // its scope is empty - which is true, and not the thing to fix.
   const missing =
-    !options.allowMissingTargets && absent.length > 0
-      ? notFound.failure
-      : null;
+    outside.length > 0
+      ? outsideTargets(outside)
+      : !options.allowMissingTargets && absent.length > 0
+        ? notFound.failure
+        : null;
 
   // A cycle needs files the resolver can name, which today means JavaScript
   // and TypeScript; every other import rule reads any language spec-guard

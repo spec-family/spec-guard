@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { claimsConfigError, ClaimsError, findClaimsReport, whyNot, type ClaimsConfig } from '../src/claims.js';
 import { parseAttributes } from '../src/parser.js';
+import { formatClaimsJson } from '../src/reporter.js';
 import type { ProveResult } from '../src/types.js';
 import { nodeIo } from '../src/io.js';
 import { makeTempRepo, removeTempRepo } from './helpers.js';
@@ -255,6 +256,18 @@ describe('what else a label asks', () => {
       ['spec/b.md', 2, 'unevidenced-claim'],
     ]);
     expect(report.findings.find((f) => f.rule === 'mixed-labels')?.hint).toBe('split it into one item per label, each with what shows it holds');
+  });
+
+  it('gives every finding the family\'s error, which the JSON writes after the hint, as it always has', async () => {
+    const root = await repo({ 'spec/a.md': '- `Implemented`: no test.\n- `Specified`; and `Target`.\n- `Hypothesis`: none.\n' });
+    const report = await findClaimsReport({ root, config: CONFIG });
+    expect(report.findings.map((f) => [f.rule, f.severity])).toEqual([
+      ['unevidenced-claim', 'error'],
+      ['mixed-labels', 'error'],
+      ['missing-criterion', 'error'],
+    ]);
+    const written = (JSON.parse(formatClaimsJson(report)) as { findings: object[] }).findings;
+    for (const finding of written) expect(Object.keys(finding)).toEqual(['file', 'line', 'label', 'rule', 'column', 'message', 'hint', 'severity']);
   });
 
   it('runs no proof where no claim needs one, and reads every document the files name', async () => {

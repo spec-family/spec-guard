@@ -787,3 +787,24 @@ ignores case: ...)`. On Linux it named nothing already and failed as a
 missing target, so the change is that Windows and macOS give Linux's answer;
 `--strict` has no part in it. `allow-missing-targets` makes it the warning
 any missing target is, and it is not searched.
+
+## Amended 2026-12-06: a target a link leads out of the root
+
+A walk does not follow a link it meets (`followSymlinks` is off), but a
+target was held to the root by its spelling alone. With `src/vendor` a link
+to a folder outside the repository, `target="src/vendor"` read that folder:
+the scanner stats through the link, and ripgrep follows a link named on its
+command line. A rule passed or failed on files the repository does not hold,
+which is a false green when it passes.
+
+A target, and a file `@assert-present` names, is held to the root by its real
+path now: where the real path of the target is not under the real path of
+the root, the rule fails, exit 1, `target path leads outside the root through
+a link, which no rule reads: src/vendor (to /elsewhere/lib)`, and the target is
+not read. `allow-missing-targets` does not relax it: the target is there, and
+reading it would answer for another tree. A rule and not the run, since the
+rest of the run still says something true, as it does beside a missing
+target. A link that stays inside the root is read as before.
+
+<!-- @assert-count target="src/runner.ts" symbol="export async function linkedOutside(" expected="1" reason="a target is held to the root by its real path" -->
+<!-- @assert-present file="tests/links.test.ts" reason="real links, made as junctions so they run on every host" -->

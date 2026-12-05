@@ -642,7 +642,7 @@ export interface ModuleLayout {
 /** The files that make a folder a Lake package's root. */
 const LAKEFILES = ['lakefile.toml', 'lakefile.lean'];
 
-/** A Lake package's folder, root-relative, and whether its lakefile says where its source is. */
+/** A Lake package's folder, root-relative and `.` for the root, and whether its lakefile says where its source is. */
 interface Lake {
   folder: string;
   srcDir: boolean;
@@ -660,19 +660,24 @@ interface Lake {
  */
 function lakeOf(io: Io, root: string, folder: string, lakes: Map<string, Promise<Lake | null>>): Promise<Lake | null> {
   let lake = lakes.get(folder);
+  // Stryker disable next-line ConditionalExpression: a cache, which answers as the lookup it saves would
   if (lake === undefined) {
     lake = (async (): Promise<Lake | null> => {
       for (const name of LAKEFILES) {
         const file = path.resolve(root, folder, name);
         if ((await io.stat(file))?.isFile() === true) {
-          const text = await io.readFile(file).then((bytes) => bytes.toString('utf8'), () => '');
+          const text = await io.readFile(file).then(
+            (bytes) => bytes.toString('utf8'),
+            // Stryker disable next-line StringLiteral: a lakefile that cannot be read sets no srcDir, as any text without the word does
+            () => '',
+          );
           return { folder, srcDir: text.includes('srcDir') };
         }
       }
-      if (folder === '') return null;
-      const parent = path.posix.dirname(folder);
-      return lakeOf(io, root, parent === '.' ? '' : parent, lakes);
+      if (folder === '.') return null;
+      return lakeOf(io, root, path.posix.dirname(folder), lakes);
     })();
+    // Stryker disable next-line all: a cache, which answers as the lookup it saves would
     lakes.set(folder, lake);
   }
   return lake;
@@ -697,14 +702,14 @@ async function resolveRoots(
   lakes: Map<string, Promise<Lake | null>>,
   held: Map<string, Promise<boolean>>,
 ): Promise<FileImports> {
-  const folder = path.posix.dirname(toPosix(relativePath));
-  const lake = await lakeOf(io, layout.root, folder === '.' ? '' : folder, lakes);
-  const written = [...layout.roots, ...(lake === null ? [] : [lake.folder])];
+  const lake = await lakeOf(io, layout.root, path.posix.dirname(toPosix(relativePath)), lakes);
+  const written = lake === null ? layout.roots : [...layout.roots, lake.folder];
   const candidates = written.filter((candidate, index) => written.indexOf(candidate) === index);
   const notes = [...analysis.notes];
   if (lake?.srcDir === true && layout.roots.length === 0) {
     const lakefile = path.posix.join(lake.folder, 'lakefile');
     notes.push({
+      // Stryker disable next-line StringLiteral: a note's kind is read only where it is 'dynamic' (impact.ts)
       kind: 'refused',
       file: relativePath,
       line: 1,
@@ -714,21 +719,26 @@ async function resolveRoots(
   }
   const holds = (file: string): Promise<boolean> => {
     let pending = held.get(file);
+    // Stryker disable next-line ConditionalExpression: a cache, which answers as the lookup it saves would
     if (pending === undefined) {
       pending = io.stat(path.resolve(layout.root, file)).then((stats) => stats?.isFile() === true);
+      // Stryker disable next-line all: a cache, which answers as the lookup it saves would
       held.set(file, pending);
     }
     return pending;
   };
   const references = await Promise.all(
     analysis.references.map(async (reference) => {
+      // Stryker disable next-line StringLiteral: normalizeModule reads a Lean name by its general case, which any language but Go's and Rust's takes
       const module = normalizeModule(reference.specifier, relativePath, 'lean');
       const paths = candidates.map((candidate) => path.posix.join(candidate, module));
       const found = (await Promise.all(paths.map((candidate) => holds(`${candidate}.lean`)))).flatMap((yes, index) => (yes ? [paths[index]!] : []));
       const [first, second] = found;
+      // Stryker disable next-line ConditionalExpression: a reference resolved to nothing has the names of one not resolved (moduleNames)
       if (first === undefined) return reference;
       if (second !== undefined) {
         notes.push({
+          // Stryker disable next-line StringLiteral: a note's kind is read only where it is 'dynamic' (impact.ts)
           kind: 'refused',
           file: relativePath,
           line: reference.line,

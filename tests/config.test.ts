@@ -503,8 +503,15 @@ describe('applyConfig', () => {
       defaultSkips: false,
       maxSnippets: 9,
       concurrency: 3,
+      roots: ['formal'],
       grammar: { mode: 'strict', allow: [] },
     });
+  });
+
+  it('gives a proof the roots, which decide where a Lean module is', () => {
+    const options = parseArgs(['prove'], cwd);
+    expect(applyConfig(options, { roots: ['formal'] })?.applied).toEqual(['roots']);
+    expect(options.roots).toEqual(['formal']);
   });
 
   it('leaves every option the command line set, either way, and names it as overridden', () => {

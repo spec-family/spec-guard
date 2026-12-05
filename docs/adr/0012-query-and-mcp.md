@@ -769,3 +769,14 @@ the server would have to send a request of its own and wait for the answer,
 which spec-core's `jsonrpc` module, which this server is built on, does not
 yet do. The root is the one the server was started in, or `--root`, as
 before.
+
+## Amended 2026-12-06: a path through a link out of the root
+
+A query, `impact` and the MCP server's tools refused a path written outside
+the root, and answered for one inside it by spelling that a link took
+elsewhere: which rules govern a file the repository does not hold. Such a
+path is refused as the written one is, exit 2 for `query` and `impact`, a
+tool error for the MCP server: `"src/vendor/x.ts" leads outside the root
+/repo through a link, to /elsewhere/lib/x.ts.` A path that is not there yet
+is held to the nearest folder that is, so a file about to be made under the
+link is refused too (ADR-0007, amended 2026-12-06).

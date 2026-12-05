@@ -14,7 +14,7 @@ import { comparePaths } from './engine.js';
 import { createExcludeMatcher, toPosix } from './glob.js';
 import { nodeIo, spelling, type Io } from './io.js';
 import { envelope, formatOptionLines } from './reporter.js';
-import { checkProjectExcludes, elapsed, resolveDirective, specExclusions } from './runner.js';
+import { checkProjectExcludes, elapsed, linkedOutside, resolveDirective, specExclusions } from './runner.js';
 import { createScope } from './scope.js';
 import { governs, leftOutByOwnExclude, viewRule, within, type DocumentView, type QueryPath, type RuleView } from './rules.js';
 import { readSpecs, specPath, unmatchedSpecs, type DocumentMemo, type IgnoreStatus, type SpecDocument } from './specs.js';
@@ -148,6 +148,17 @@ export async function resolveQueryPath(input: string, root: string, io: Io = nod
   const posix = await spelling(io, root, written);
   const absolutePath = path.resolve(root, posix);
   const stats = await io.stat(absolutePath);
+  // Inside the root as written, and outside it through a link: refused, as a
+  // path written outside it is, since an answer would be about another tree
+  // (ADR-0012, amended 2026-12-06). A path that is not there yet is held to
+  // the nearest folder that is.
+  let there = posix;
+  if (stats === null) {
+    do there = path.posix.dirname(there);
+    while (there !== '.' && (await io.stat(path.resolve(root, there))) === null);
+  }
+  const real = await linkedOutside(there, { root, io });
+  if (real !== null) throw new QueryPathError(`"${input}" leads outside the root ${toPosix(root)} through a link, to ${real}.`);
   const shape = stats ? (stats.isDirectory() ? 'directory' : 'file') : /[\\/]$/.test(input) ? 'directory' : 'file';
   return { path: posix || '.', shape, absolutePath, exists: stats !== null };
 }

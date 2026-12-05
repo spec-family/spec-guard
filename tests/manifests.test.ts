@@ -84,6 +84,15 @@ describe('a manifest beside the code, under --strict', () => {
     expect(result.message).toContain('1 file is in a language whose imports spec-guard cannot read');
   });
 
+  it('still fails on a source file of a language not read beside the manifest', async () => {
+    const { result } = await run('<!-- @assert-import-count module="std::fmt" target="crates/core" expected="1" -->', {
+      ...RUST,
+      'crates/core/src/shim.c': '#include <stdio.h>\n',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('1 file is in a language whose imports spec-guard cannot read');
+  });
+
   it('reads a name only as a whole basename, so a lookalike stays unread', async () => {
     const { result } = await run('<!-- @assert-import-count module="std::fmt" target="crates/core" expected="1" -->', {
       ...RUST,

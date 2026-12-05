@@ -490,6 +490,14 @@ that take in no other file.
 - **Unchanged.** YAML, XML, Markdown and CSS stay reported, for the include
   forms above; an MSBuild project's `<Import>` is one. A manifest names
   dependencies, as `package.json` does, and a text rule holds it.
+- **What the list is about: a file taken into another.** A manifest does
+  declare packages, a Cargo `path =` dependency, a lake `require`, a go.mod
+  `replace`, and none of them is an import a rule could miss. The code uses
+  such a package through its own imports, a Rust `use`, a Lean `import`, a Go
+  `import`, in files of a language whose imports are read, and a rule holds
+  those. So leaving the manifest out of the count adds nothing unseen, and a
+  source file of a language not read beside it, `src/shim.c` in a crate,
+  still fails `--strict`.
 
 <!-- @assert-count target="src/imports.ts" symbol="const MANIFEST_NAMES" expected="1" reason="a manifest, lock or toolchain file is known by its whole name" -->
 <!-- @assert-present file="tests/manifests.test.ts" reason="a package's manifest under --strict" -->

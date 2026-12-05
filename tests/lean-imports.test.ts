@@ -70,6 +70,12 @@ describe("Lean's header", () => {
     expect(specifiers('prelude')).toEqual([]);
   });
 
+  it('reads a modifier the file ends on as the end of the header', () => {
+    expect(specifiers('import A\npublic')).toEqual(['A']);
+    expect(specifiers('import A\nprivate meta')).toEqual(['A']);
+    expect(specifiers('meta')).toEqual([]);
+  });
+
   it('reads module only first, and prelude only before the imports', () => {
     expect(specifiers('import A\nmodule\nimport B\n')).toEqual(['A']);
     expect(specifiers('prelude\nmodule\nimport B\n')).toEqual([]);
