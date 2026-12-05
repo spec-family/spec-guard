@@ -744,7 +744,7 @@ export function compareDirents(a: { name: string }, b: { name: string }): number
  * as a linked worktree and a submodule do, or a `.git` directory with a
  * `HEAD` in it, as a clone does. A `.git` directory without one is no
  * repository to git, and a link named `.git` is followed by neither engine.
- * ripgrep finds the same tops by those two names (`buildWorkTreeArgs`), and
+ * ripgrep finds the same tops by those two names (`buildListingArgs`), and
  * it lists a file and never an empty directory. ADR-0007, amended 2026-10-19.
  */
 export async function isWorkTreeTop(directory: string, entries: Awaited<ReturnType<Io['readDirectory']>>, io: Io): Promise<boolean> {

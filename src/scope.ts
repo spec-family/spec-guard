@@ -46,18 +46,12 @@ export type SkipReason = 'vcs' | 'dependencies' | 'unreadable' | 'binary' | 'wor
 
 /**
  * Reasons that represent a gap in the analysis rather than a deliberate
- * omission. These are what `--strict` refuses to pass over.
+ * omission. These are what `--strict` refuses to pass over. A file too large
+ * to read among them since round 30: round 29 found a rule passing `--strict`
+ * over one, named it, and left the failing to the release after the format
+ * freeze (ADR-0007, amended 2026-12-05).
  */
-export const UNCERTAIN_REASONS: ReadonlySet<SkipReason> = new Set<SkipReason>(['unreadable', 'binary', 'timed-out']);
-
-/**
- * Reasons a ledger names a path for, beyond the gaps: a file too large to
- * read, which went unsaid until round 29 found a rule passing `--strict` over
- * one. Named and not yet failed: spec-core's ADR-0009 holds what fails
- * `--strict` while the format is frozen, and the release after it moves
- * `too-large` into `UNCERTAIN_REASONS`.
- */
-export const NAMED_REASONS: ReadonlySet<SkipReason> = new Set<SkipReason>([...UNCERTAIN_REASONS, 'too-large']);
+export const UNCERTAIN_REASONS: ReadonlySet<SkipReason> = new Set<SkipReason>(['unreadable', 'binary', 'timed-out', 'too-large']);
 
 /**
  * The entries of a ledger that are gaps in the answer, which is what

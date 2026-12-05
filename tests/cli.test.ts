@@ -73,11 +73,12 @@ describe('parseArgs', () => {
   });
 
   it('supports short flags', () => {
-    expect(parseArgs(['-v', '-r', 'sub'], DEMO_REPO)).toMatchObject({
+    expect(parseArgs(['--verbose', '-r', 'sub'], DEMO_REPO)).toMatchObject({
       verbose: true,
       root: path.resolve(DEMO_REPO, 'sub'),
     });
     expect(parseArgs(['-h'], DEMO_REPO).help).toBe(true);
+    expect(parseArgs(['-v'], DEMO_REPO).version).toBe(true);
   });
 
   it('accepts --flag=value as well as --flag value', () => {

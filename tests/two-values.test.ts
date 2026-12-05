@@ -228,7 +228,7 @@ describe('a list, and an option that takes no value, given twice', () => {
     for (const option of ['--verbose', '--fail-fast', '--allow-empty', '--print-baseline', '--watch', '--help', '--version']) {
       expect(parseArgs([option, option], DEMO_REPO), option).toEqual(parseArgs([option], DEMO_REPO));
     }
-    expect(parseArgs(['-v', '--verbose'], DEMO_REPO)).toEqual(parseArgs(['--verbose'], DEMO_REPO));
+    expect(parseArgs(['-v'], DEMO_REPO)).toEqual(parseArgs(['--version'], DEMO_REPO));
     expect(parseArgs(['-h', '--help'], DEMO_REPO)).toEqual(parseArgs(['--help'], DEMO_REPO));
   });
 });

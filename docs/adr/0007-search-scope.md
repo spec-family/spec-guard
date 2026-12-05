@@ -380,7 +380,7 @@ What this leaves as it was:
   both engines.
 
 <!-- @assert-present file="tests/work-trees.test.ts" reason="the kinds of work tree, the walk and ripgrep leaving out the same ones, and what a run and cites say of them" -->
-<!-- @assert-count target="src/engine.ts" symbol="buildWorkTreeArgs(" min="2" reason="ripgrep lists the other work trees itself, so the two engines leave out the same ones" -->
+<!-- @assert-count target="src/engine.ts" symbol="buildListingArgs(" min="2" reason="ripgrep lists the other work trees itself, so the two engines leave out the same ones" -->
 
 ## Amended 2026-10-24: one dialect for a regex rule, and what ripgrep reads of a file
 
@@ -742,3 +742,48 @@ and a file it found no match in is read and clean. The budget's test runs
 on Node 22, 24 and 26 in CI.
 
 <!-- @assert-count target="src/engine.ts" symbol="withinBudget(() => scanContent(" expected="1" reason="a regex rule's match on a file runs within a time budget" -->
+
+## Amended 2026-12-05: a file over the size limit fails `--strict`
+
+The release after the format freeze was to move `too-large` into
+`UNCERTAIN_REASONS`, once the walk's ledger and ripgrep's agreed on a large
+file that held no match. They now agree by ripgrep naming every large file
+in scope, as the walk does, rather than only those that held a symbol, and
+`too-large` is a gap `--strict` fails on: a rule whose scope holds a file
+neither engine's scanner reads whole could not verify what that file says.
+`NAMED_REASONS` is gone, being the same set. Without `--strict` a large file
+is named and fails nothing, as before.
+
+ripgrep measures no file to find them, which is what it is there to spare.
+It lists each target twice, `--files` whole and `--files --max-filesize
+20971520`, and a file in the first listing and not in the second is over
+the limit. The whole listing replaces the one that found the other work
+trees below a target, which listed every file's name as it walked and
+printed only the `.git` ones: it now prints them all, and the tops are read
+from it as before, so a run makes one listing more per target, not two. A
+target that is a file is measured, since ripgrep holds a path it was handed
+to no limit. Each listing is kept for the run, as the work-tree listing was.
+Both are held to what the walk reads: the scope's skipped names, the rule's
+`glob` and `exclude`, and outside the other work trees; a skipped `.git`
+directory is entered for its top files alone, for `HEAD`, and none of them
+is a large file of the walk's. The ledger lists a target's work trees and
+large files in the order the walk meets them, a target at a time.
+
+Reading a large file in pieces, so that one holding no match is clean under
+the scanner as it is under ripgrep, was weighed and not made: a second way
+of reading a file, over files nobody tests at that size, and a pattern that
+crosses a piece's edge. The remedy for a file named is `exclude`.
+
+<!-- @assert-count target="src/scope.ts" symbol="'timed-out', 'too-large'" expected="1" reason="a file over the size limit is a gap --strict fails on" -->
+
+## Amended 2026-12-05: a target in another case is missing
+
+ADR-0012's amendment of 2026-11-12 said a rule's `target`, and an
+`@assert-present` path, found only because the filesystem ignores case, and
+failed nothing during the format freeze. It is now missing, on every host,
+with the spelling the disk has: `target path does not exist: SRC/APP.JS
+(spelled "src/app.js" on disk, and found only because this filesystem
+ignores case: ...)`. On Linux it named nothing already and failed as a
+missing target, so the change is that Windows and macOS give Linux's answer;
+`--strict` has no part in it. `allow-missing-targets` makes it the warning
+any missing target is, and it is not searched.

@@ -262,7 +262,7 @@ describe('the citations inside comments', () => {
 
 describe('which statuses are stale', () => {
   it('are the words that retire a document, not the ones that mean not yet', () => {
-    expect(['superseded', 'deprecated', 'rejected', 'archived'].map(isStale)).toEqual([true, true, true, true]);
+    expect(['superseded', 'deprecated', 'rejected', 'archived', 'deferred'].map(isStale)).toEqual([true, true, true, true, true]);
     expect(['draft', 'proposed', 'accepted', 'done', undefined].map(isStale)).toEqual([false, false, false, false, false]);
   });
 });
@@ -1582,7 +1582,6 @@ describe('spec-guard cites', () => {
     // And each one's negation, for the same reason: accepted, it would read as a setting cites has.
     for (const option of [
       '--verbose',
-      '-v',
       '--watch',
       '--fail-fast',
       '--engine=js',

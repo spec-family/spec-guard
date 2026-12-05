@@ -207,7 +207,7 @@ Patterns
 Options
   -r, --root <path>       Codebase root that assertions are resolved against, a directory (default: cwd)
       --spec <pattern>    A spec glob or path; repeatable (default: "docs/**/*.md")
-  -v, --verbose           Print passing assertions too
+      --verbose           Print passing assertions too
       --watch             Run again as the tree changes, until Ctrl+C (human output only)
       --fail-fast         Stop at the first failing assertion
       --json              Emit a machine-readable JSON report (same as --format json)
@@ -237,7 +237,7 @@ Options
                           forms, on any platform. Without either, SPEC_GUARD_ASCII asks for
                           ASCII unless it is empty, 0 or false
   -h, --help              Show this help
-      --version           Print the version
+  -v, --version           Print the version; -v only alone on the line
 
   An option that is set and names nothing is refused, exit 2, never read as if
   it were not there: an empty --root or spec pattern, --exclude "," (--exclude=
@@ -291,8 +291,9 @@ Directives
 
   Matches inside comments do not count; add comments="include" to count them.
   An assertion whose scope holds no files fails; add allow-empty="true" to allow it.
-  A document whose status is draft, proposed, rejected, deprecated, superseded
-  or archived is reported and not executed; --ignore-status runs it anyway.
+  A document whose status is draft, proposed, rejected, deprecated, superseded,
+  archived or deferred is reported and not executed; --ignore-status runs it
+  anyway.
   "ignoreStatus": ["specs/**/*.md"] in the configuration reads the documents it
   matches with no status, so they are in force: for Spec Kit's specifications,
   which are all Draft.
@@ -307,11 +308,12 @@ unprovable, and exits 1 under --strict.
 cites reads comment text only - not strings, not Markdown - for ids such as
 ADR-0007, ADR-7 and ADR-007, which are one document. A ghost citation names no
 document, and exits 1; a stale one names a document superseded, deprecated,
-rejected or archived, and exits 1 under --strict. A family whose files match no
-document exits 2. A spec pattern that matches no file beside others that do is
-named on stderr. Without "cites" in the configuration the families are read off
-the specs, so one kept under that pattern was not read and no citation of it
-was looked for: exit 1 under --strict. Families "cites" names lose nothing.
+rejected, archived or deferred, and exits 1 under --strict. A family whose
+files match no document exits 2. A spec pattern that matches no file beside
+others that do is named on stderr. Without "cites" in the configuration the
+families are read off the specs, so one kept under that pattern was not read
+and no citation of it was looked for: exit 1 under --strict. Families "cites"
+names lose nothing.
 
 impact follows the import graph backwards: relative JavaScript, TypeScript and
 Python imports that name a file. Go, Rust, C# and absolute Python imports name
@@ -466,10 +468,17 @@ const NOT_WITH_WATCH: ReadonlyArray<[option: string, reason: string]> = [
 ];
 
 /** The long name of an option, whichever way it was spelled. */
-const LONG_NAMES: Readonly<Record<string, string>> = { '-v': '--verbose', '-r': '--root', '-h': '--help' };
+// No `-v`: it is read only alone on the line, where its long name decides
+// nothing, as no other option is there to clash with it or not apply.
+const LONG_NAMES: Readonly<Record<string, string>> = { '-r': '--root', '-h': '--help' };
 
-/** What `-v` says while it is still `--verbose`. */
-export const V_DEPRECATED = 'spec-guard: -v is --verbose here and --version in the family\'s other tools, and the release after the format freeze reads it as --version: write --verbose';
+/**
+ * Why `-v` with anything else on the line is refused. It is `--version`, as
+ * in the family's other tools, since round 30; until then it was `--verbose`,
+ * and a script that still writes it so, `spec-guard check -v`, must stop with
+ * exit 2 rather than print a version and pass (spec-core's ADR-0005).
+ */
+export const V_NOT_ALONE = '-v is --version, and is read only alone on the line; for passing assertions too, write --verbose';
 
 /**
  * A resolved root as two of them are compared. On Windows a drive letter
@@ -557,6 +566,7 @@ export function parseArgs(argv: readonly string[], cwd: string): CliOptions {
       return requireValue(name, argv[index]);
     };
 
+    if (name === '-v' && argv.length !== 1) throw new UsageError(V_NOT_ALONE);
     const long = LONG_NAMES[name] ?? name;
     if (command !== 'check' && NOT_FOR[command].has(long)) {
       throw new UsageError(`Option ${name} does not apply to spec-guard ${command}.`);
@@ -581,11 +591,11 @@ export function parseArgs(argv: readonly string[], cwd: string): CliOptions {
         options.help = true;
         asks(long, undefined, 'an answer');
         break;
+      case '-v':
       case '--version':
         options.version = true;
         asks(long, undefined, 'an answer');
         break;
-      case '-v':
       case '--verbose':
         options.verbose = true;
         break;
@@ -1424,11 +1434,6 @@ async function run(argv: readonly string[], io: CliIO): Promise<number> {
     io.stderr(`spec-guard: ${error instanceof UsageError ? error.message : String(error)}`);
     return EXIT_ERROR;
   }
-
-  // `-v` is `--version` in the family's other tools, and becomes it here
-  // once the format freeze ends: said each time it is read as `--verbose`,
-  // on stderr, where no report a script reads is written.
-  if (argv.includes('-v')) io.stderr(V_DEPRECATED);
 
   if (options.help) {
     io.stdout(HELP);
