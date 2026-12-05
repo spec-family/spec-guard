@@ -701,7 +701,6 @@ describe('the report', () => {
       'toolVersion',
       'command',
       'schemaVersion',
-      'formatVersion',
       'root',
       'specFiles',
       'exclude',
@@ -717,7 +716,7 @@ describe('the report', () => {
       'scanned',
       'durationMs',
     ]);
-    expect(json['formatVersion']).toBe(1);
+    expect(json['schemaVersion']).toBe(2);
     expect(json['durationMs']).toBe(2.346);
   });
 
@@ -763,8 +762,8 @@ describe('spec-guard impact', () => {
     expect(human.out[0]).toMatch(/^src\/graph\.ts\n {2}\d+ files depend on it, \d+ directly\n/);
     expect(human.out[0]).toContain('    1  src/rules.ts');
     const json = await run(['impact', 'src/graph.ts', '--json', '--depth=1']);
-    const parsed = JSON.parse(json.out[0] as string) as { formatVersion: number; depth: number; config?: unknown };
-    expect([parsed.formatVersion, parsed.depth]).toEqual([1, 1]);
+    const parsed = JSON.parse(json.out[0] as string) as { schemaVersion: number; depth: number; config?: unknown };
+    expect([parsed.schemaVersion, parsed.depth]).toEqual([2, 1]);
     expect(parsed.config).toMatchObject({ file: 'package.json', applied: ['specs', 'exclude'] });
   }, 120_000);
 

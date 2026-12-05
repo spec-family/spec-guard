@@ -517,7 +517,7 @@ describe('spec-guard claims', () => {
     const json = createIO();
     await main(['claims', '--root', root, '--format', 'json'], json.io);
     expect(JSON.parse(json.out.join(''))).toMatchObject({
-      formatVersion: 1,
+      schemaVersion: 2,
       ok: false,
       totals: { Implemented: 1, Specified: 0 },
       claims: [{ file: 'spec/a.md', line: 1, label: 'Implemented', evidence: [] }],

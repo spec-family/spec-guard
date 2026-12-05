@@ -945,8 +945,8 @@ describe('a Rust workspace citing its ADRs', () => {
   it('is read the same from its own configuration by the command line, and exits 1 for its ghosts', async () => {
     const { code, out, err } = await run(['cites', '--root', CORPUS, '--json']);
     expect([code, err]).toEqual([EXIT_FAILED, []]);
-    const json = JSON.parse(out.join('\n')) as { formatVersion: number; summary: CitesReport['summary']; config: unknown };
-    expect(json.formatVersion).toBe(1);
+    const json = JSON.parse(out.join('\n')) as { schemaVersion: number; summary: CitesReport['summary']; config: unknown };
+    expect(json.schemaVersion).toBe(2);
     expect(json.summary).toEqual({ files: 6, citations: 21, ghosts: 3, stale: 7, qualified: 2, unclassified: 1 });
     expect(json.config).toEqual({ file: '.spec-guard.json', applied: ['specs', 'cites'], overridden: [] });
   });
@@ -1116,9 +1116,9 @@ describe('the report', () => {
 
   it('is versioned JSON for a script', () => {
     const json = JSON.parse(formatCitesJson({ ...report, durationMs: 1.23456 })) as Record<string, unknown>;
-    expect(Object.keys(json)).toEqual(['tool', 'toolVersion', 'command', 'schemaVersion', 'formatVersion', 'ok', 'root', 'durationMs', 'families', 'summary', 'findings', 'gaps', 'unclassified', 'workTrees', 'notes', 'exclude']);
-    expect(json['formatVersion']).toBe(1);
-    expect(json).toMatchObject({ tool: 'spec-guard', toolVersion: '0.0.0', command: 'cites', schemaVersion: 1 });
+    expect(Object.keys(json)).toEqual(['tool', 'toolVersion', 'command', 'schemaVersion', 'ok', 'root', 'durationMs', 'families', 'summary', 'findings', 'gaps', 'unclassified', 'workTrees', 'notes', 'exclude']);
+    expect(json['schemaVersion']).toBe(2);
+    expect(json).toMatchObject({ tool: 'spec-guard', toolVersion: '0.0.0', command: 'cites', schemaVersion: 2 });
     expect(json['durationMs']).toBe(1.235);
     expect(json['findings']).toEqual(report.findings);
   });
@@ -1476,7 +1476,7 @@ describe('spec-guard cites', () => {
   it('writes each format', async () => {
     const human = await run(['cites'], root);
     expect(human.out[0]).toMatch(/^spec-guard cites ADR-\{n\} \(2 documents matching docs\/adr\/\{n\}\*\.md, read off the specs' titles\)\n/);
-    expect(JSON.parse((await run(['cites', '--json'], root)).out[0] as string)).toMatchObject({ formatVersion: 1, summary: { ghosts: 1, stale: 1 } });
+    expect(JSON.parse((await run(['cites', '--json'], root)).out[0] as string)).toMatchObject({ schemaVersion: 2, summary: { ghosts: 1, stale: 1 } });
     expect(JSON.parse((await run(['cites', '--format', 'sarif'], root)).out[0] as string)).toMatchObject({ version: '2.1.0' });
     expect((JSON.parse((await run(['cites', '--format', 'gitlab'], root)).out[0] as string) as Array<{ check_name: string }>).map((issue) => issue.check_name)).toEqual([
       'stale-citation',

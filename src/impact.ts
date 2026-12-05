@@ -541,17 +541,17 @@ export function formatImpact(report: ImpactReport): string {
 
 /**
  * The version of `impact --json`'s document. A field removed or renamed moves
- * it; a field added does not.
+ * it; a field added does not. It is 2 since round 30, which removed `formatVersion` (spec-core's ADR-0005, amended 2026-11-12).
  */
-export const IMPACT_FORMAT_VERSION = 1;
+export const IMPACT_FORMAT_VERSION = 2;
 
 /**
  * The document `impact --json` writes, and the MCP server's `get_dependents`
  * answers with as its structured content: one object, so the two cannot
  * drift apart.
  */
-export function impactDocument(report: ImpactReport, options: { version?: string } = {}): ReturnType<typeof envelope> & { formatVersion: number } & ImpactReport {
-  return { ...envelope('impact', IMPACT_FORMAT_VERSION, options), formatVersion: IMPACT_FORMAT_VERSION, ...report, durationMs: Math.round(report.durationMs * 1000) / 1000 };
+export function impactDocument(report: ImpactReport, options: { version?: string } = {}): ReturnType<typeof envelope> & ImpactReport {
+  return { ...envelope('impact', IMPACT_FORMAT_VERSION, options), ...report, durationMs: Math.round(report.durationMs * 1000) / 1000 };
 }
 
 /** The JSON form of an impact report. */

@@ -273,7 +273,7 @@ describe("the report's directives", () => {
   it('is written in JSON with the grammar, under either', async () => {
     const lenient = JSON.parse(formatJson(await run('<!-- @assert-present file="src/a.ts" -->\n')));
     expect(lenient.grammar).toEqual({ mode: 'lenient' });
-    expect(lenient.schemaVersion).toBe(1);
+    expect(lenient.schemaVersion).toBe(2);
     expect(lenient.directives).toEqual([
       { spec: { file: 'docs/adr.md', line: 1, column: 1 }, kind: 'assert-present', attributes: [{ name: 'file', value: 'src/a.ts', quoting: 'double' }], outcome: 'passed' },
     ]);

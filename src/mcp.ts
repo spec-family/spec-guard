@@ -17,7 +17,7 @@ import { ClaimsError, findClaimsReport, type ClaimsConfig } from './claims.js';
 import { formatImpact, ImpactError, impactDocument, impactOf, type ImpactPath } from './impact.js';
 import { nodeIo, readText, type Io } from './io.js';
 import { overlayIo } from './overlay.js';
-import { formatClaims, formatReport, unmatchedClause } from './reporter.js';
+import { formatClaims, formatReport, runFindings, unmatchedClause } from './reporter.js';
 import { elapsed, runSpecGuard, type RunOptions } from './runner.js';
 import {
   answerQuery,
@@ -162,7 +162,7 @@ const CHECK_ARCHITECTURE = {
     },
     additionalProperties: false,
   },
-  outputSchema: answer(['ok', 'paths', 'rules', 'failures', 'errors']),
+  outputSchema: answer(['ok', 'paths', 'rules', 'failures', 'findings']),
   annotations: READ_ONLY,
 };
 
@@ -460,11 +460,8 @@ export function createMcpHandler(options: McpServerOptions): (message: unknown) 
           })),
           warnings: result.warnings,
         })),
-      errors: report.errors.map((error) => ({
-        file: error.location.relativeFile,
-        line: error.location.line,
-        message: error.message,
-      })),
+      // In the family's shape, as the run's --json writes them (ADR-0012, amended 2026-12-06).
+      findings: runFindings(report),
       inactiveSpecs: report.inactiveSpecs,
       warnings: report.warnings,
       // A document read differently from how it was written: see ADR-0010 and ADR-0002.

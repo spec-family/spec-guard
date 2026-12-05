@@ -14,6 +14,21 @@ is deprecated before it goes, is spec-core's
 
 ### Breaking
 
+- **The JSON documents take the family's shape: `formatVersion` and
+  `errors` are gone, `findings` is there, and `schemaVersion` is 2.** Every
+  JSON document - a run, `prove`, `cites`, `claims`, `query` and `impact` -
+  drops `formatVersion`, written beside `schemaVersion` since 0.35.0, and
+  moves `schemaVersion` to 2. A run and `prove` list `findings`, one for
+  each failed assertion (for `prove`, each rule that survived or could not
+  be proved) and each directive that could not be read, with `rule`,
+  `severity`, `message`, `hint`, `file`, `line` and `column`, and drop
+  `errors`; `results` still holds every assertion run. The MCP server's
+  `check_architecture` answers with `findings` in place of `errors`
+  (spec-core's ADR-0005, amended 2026-11-12; ADR-0012, amended 2026-12-06).
+  Upgrading: read `schemaVersion`, which is 2, and read a directive that
+  could not be read from the `findings` whose `rule` is
+  `invalid-directive`, its place in `file`, `line` and `column` where
+  `errors` had `spec`.
 - **A target a link leads out of the root fails its rule.** A rule's target,
   or a file `@assert-present` names, whose real path is outside the root's,
   as `src/vendor` linked to a folder elsewhere, was read where the link led;

@@ -780,3 +780,29 @@ tool error for the MCP server: `"src/vendor/x.ts" leads outside the root
 /repo through a link, to /elsewhere/lib/x.ts.` A path that is not there yet
 is held to the nearest folder that is, so a file about to be made under the
 link is refused too (ADR-0007, amended 2026-12-06).
+
+## Amended 2026-12-06: the family's findings, and no formatVersion
+
+Round 30 ends the format freeze, and spec-core's ADR-0005 (amended
+2026-11-12) gives spec-guard's column of it: `formatVersion` removed,
+`findings` added in the family's shape, `errors` removed. Every JSON
+document a command writes - a run, `prove`, `cites`, `claims`, `query`
+and `impact` - loses `formatVersion`, and each `schemaVersion` moves to 2,
+since a field removed moves it.
+
+- **A run and `prove` list `findings`**, one for each defect, each with
+  `rule`, `severity`, `message`, `hint`, `file`, `line` and `column`: a
+  failed assertion, or for `prove` a rule that survived (`rule-cannot-fail`,
+  an error) and one no violation could be made for (`rule-unprovable`, a
+  note); then each directive that could not be read (`invalid-directive`),
+  with `raw` beside it. `errors` is gone. `results` keeps every assertion
+  run, passed or not, since a passed assertion is no finding and a script
+  that audits what ran reads it there.
+- **`check_architecture` answers with `findings` too**, built by the same
+  function as the run's `--json`, in place of its `errors`; `failures`
+  stays for the matches it marks in the queried paths. Its answer takes no
+  envelope yet.
+- **What stays**: `summary` counts assertions, not findings by severity,
+  since the round-30 column does not ask for that; `query` and `impact` keep
+  their own `errors`, which are documents with no findings; SARIF, GitHub and
+  GitLab output are as they were.

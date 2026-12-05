@@ -382,14 +382,14 @@ export function formatQuery(report: QueryReport): string {
 /**
  * The version of `query --json`'s document, which moves when a field is removed
  * or renamed and not when one is added. It came late, at 1, since nothing had
- * been removed or renamed before it did.
+ * been removed or renamed before it did. It is 2 since round 30, which removed `formatVersion` (spec-core's ADR-0005, amended 2026-11-12).
  */
-export const QUERY_FORMAT_VERSION = 1;
+export const QUERY_FORMAT_VERSION = 2;
 
 /** The JSON form of a query, stable enough for a script to depend on. */
 export function formatQueryJson(report: QueryReport, options: { version?: string } = {}): string {
   return JSON.stringify(
-    { ...envelope('query', QUERY_FORMAT_VERSION, options), formatVersion: QUERY_FORMAT_VERSION, ...report, durationMs: Math.round(report.durationMs * 1000) / 1000 },
+    { ...envelope('query', QUERY_FORMAT_VERSION, options), ...report, durationMs: Math.round(report.durationMs * 1000) / 1000 },
     null,
     2,
   );

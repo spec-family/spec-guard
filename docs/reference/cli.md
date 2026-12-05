@@ -29,7 +29,7 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 | `--verbose` | Print passing assertions too; for `claims`, where each label in prose is. It has no short form: `-v` is `--version` (below) |
 | `--watch` | Report, then report again as the tree changes, until Ctrl+C |
 | `--fail-fast` | Stop at the first failing assertion |
-| `--json` | Machine-readable report on stdout (same as `--format json`). It starts with the family's envelope, `tool`, `toolVersion`, `command` and `schemaVersion`, and `formatVersion` beside them with `schemaVersion`'s value until round 30, which removes it; a failed assertion and a directive that could not be read carry `rule`, `severity` and `hint` ([spec-core's ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)). Beside a `--format` that names another format it is refused (below) |
+| `--json` | Machine-readable report on stdout (same as `--format json`). It starts with the family's envelope, `tool`, `toolVersion`, `command` and `schemaVersion` (2 since round 30, which removed `formatVersion`), and lists `findings`, one for each failed assertion and each directive that could not be read, with `rule`, `severity`, `message`, `hint`, `file`, `line` and `column`; `results` holds every assertion run ([spec-core's ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)). Beside a `--format` that names another format it is refused (below) |
 | `--format <human\|json\|sarif\|github\|gitlab>` | Output format; `pretty` is `human`, as spec-graph names it. `sarif` uploads to GitHub code scanning, `github` annotates a pull request from the job's log, `gitlab` is a GitLab Code Quality report. Given twice with two formats it is refused, as every option that takes one value is (below) |
 | `--engine <auto\|rg\|js>` | Search engine (default `auto`: scanner for small trees, ripgrep for big ones). ripgrep is `rg` on `PATH`, or the program `SPEC_GUARD_RG` names; `rg` with no ripgrep that runs is exit 2 ([CI integration](ci.md#ripgrep)) |
 | `--strict` / `--no-strict` | Treat analysis that could not be completed as a failure, and a run that executed no assertion: its specs matched and state no rule in force |
@@ -152,7 +152,7 @@ spec-guard: the pattern "old-docs" matched no spec file. Remove it from "specs" 
 - **A document a script reads is still written**, by `--json`,
   `--format sarif` and `--format gitlab`, and the JSON ones carry the
   patterns as `unmatchedSpecs`. The key is there only when a pattern matched
-  no file, and `formatVersion` stays 1: a field added does not move it.
+  no file, and adding it did not move the document's version.
 - **`--watch` and `mcp` carry on**, since the file may yet appear. A session
   says which pattern it is waiting on under each report, and each answer the
   server gives names the pattern it holds no rule from, with `unmatchedSpecs`
