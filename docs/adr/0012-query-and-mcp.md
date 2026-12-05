@@ -723,7 +723,8 @@ A rule's `target`, and an `@assert-present` path, is said and not corrected:
 corrected, the run would pass on Windows and fail in CI. Where the path is
 found only because the filesystem ignores case - its real path, read beside
 the root's, is the written one in another case - the rule carries a warning
-that names the disk's spelling. It fails nothing during the format freeze.
+that names the disk's spelling. It fails nothing during the format freeze;
+since round 30 it is a missing target (ADR-0007, amended 2026-12-05).
 The real path and not the directories' listings, because a watch session
 runs a rule again when what it read changes, and the root's listing changes
 with every file made there. Case leaves the list of what the arithmetic

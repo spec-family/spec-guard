@@ -184,6 +184,7 @@ export const INACTIVE_STATUSES: ReadonlySet<string> = new Set([
   'deprecated',
   'superseded',
   'archived',
+  'deferred',
 ]);
 
 /** What a table's left cell may name the status by: `Status`, and `State`, which tables of that form write as often. */

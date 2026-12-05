@@ -12,13 +12,48 @@ is deprecated before it goes, is spec-core's
 
 ## Unreleased
 
+### Breaking
+
+- **A blind spot fails its rule under `--strict`.** A path alias that
+  reaches no pattern or layer of an import or layer rule, and a pattern
+  written as a path held to files that import by module name, were warnings
+  that failed nothing; under `--strict` each now fails the rule, as an
+  unresolved reference does, and the message says how many. Upgrading:
+  blind spots fail only under `--strict`, and a run without it is
+  unchanged; under `--strict`, name the alias or the module as it is
+  written, as the warning's hint says, or leave the file out with
+  `exclude`.
+- **A file over 20 MiB fails `--strict`.** It is a gap, as a file that
+  could not be read is: a text rule over it fails under `--strict`, and so
+  does an import or layer rule over one in a language whose imports are
+  read. Under ripgrep every such file in scope is named now, as under the
+  scanner, and not only one that held the symbol. Upgrading: `exclude` a
+  large file a rule need not read; without `--strict` nothing changes.
+- **A target found only because the filesystem ignores case is missing.**
+  `target="SRC/APP.JS"`, or an `@assert-present` path, that the disk spells
+  `src/app.js` was a warning on Windows and macOS and a missing target on
+  Linux; it is a missing target everywhere, with the disk's spelling in the
+  message. Upgrading: write the path as the disk spells it, as the message
+  shows; `allow-missing-targets` makes it a warning.
+- **`-v` is `--version`.** `spec-guard -v` prints the version, as the
+  family's other tools do. `-v` beside anything else, as in `spec-guard
+  check -v` or `spec-guard -v specs/`, is refused, exit 2, naming
+  `--verbose`, so a script that used it for verbose output stops rather
+  than passes. Upgrading: write `--verbose` where a script wrote `-v`.
+- **A `deferred` document is not in force.** Its directives are not
+  executed, it is listed with the documents not in force, and `cites`
+  reads a citation of one as stale, as spec-core's ADR-0005 reads the word
+  for the family. Upgrading: run a deferred document's rules with
+  `--ignore-status`, or give it another status.
+
 ### Changed
 
 - A status label that opens a bullet list item, `* Status: superseded` as MADR 2
   writes its metadata, is read: marker `-`, `*` or `+` and a space, at most
   three spaces in, not an ordered or nested item (ADR-0010, amended
-  2026-12-05). A MADR 2 record that says it is superseded, deprecated, proposed,
-  draft, rejected or archived stops running its rules, as spec-graph reads it.
+  2026-12-05). A MADR 2 record that says it is superseded, deprecated, deferred,
+  proposed, draft, rejected or archived stops running its rules, as spec-graph
+  reads it.
   Upgrading: a record whose rules should keep running says `accepted`, or is
   run with `--ignore-status`.
 

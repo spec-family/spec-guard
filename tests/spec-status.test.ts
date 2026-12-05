@@ -1239,20 +1239,37 @@ describe('front matter never closed', () => {
 });
 
 describe('which words withhold a document', () => {
-  it('is exactly these six', () => {
+  it('is exactly these seven', () => {
     // Written out rather than derived. Every word here is another way for a
     // rule to stop being enforced, so the list growing is a decision someone
     // has to make on purpose and a reviewer gets to see in a diff. It grew
-    // once, by `archived`, and ADR-0010's amendment says why that word and no
-    // other.
+    // twice, by `archived` and by `deferred`, and ADR-0010's amendments say
+    // why those words and no other.
     expect([...INACTIVE_STATUSES].sort()).toEqual([
       'archived',
+      'deferred',
       'deprecated',
       'draft',
       'proposed',
       'rejected',
       'superseded',
     ]);
+  });
+
+  it('withholds a deferred brief, as the family reads the word, and nothing merely near it', () => {
+    // spec-brief writes `deferred` for a brief whose work is set aside, and
+    // spec-core's ADR-0005 (amended 2026-11-12) reads it as not in force: its
+    // goals assert the fix that was put off.
+    expect(parseStatus('---\nid: 0043\nstatus: deferred\n---\n\n# Brief 0043\n')).toEqual({
+      value: 'deferred',
+      label: 'deferred',
+      source: 'frontmatter',
+      active: false,
+    });
+    expect(parseStatus('**Status:** Deferred to round 31\n')?.active).toBe(false);
+    for (const word of ['defer', 'Deferral', 'postponed', 'paused', 'on-hold']) {
+      expect(parseStatus(`---\nstatus: ${word}\n---\n`)?.active, word).toBe(true);
+    }
   });
 
   it('withholds an archived brief, and nothing merely near the word', () => {
@@ -1327,6 +1344,22 @@ describe('a document that is not in force', () => {
     const executed = await run(root, ['briefs/**/*.md'], { ignoreStatus: true });
     expect(executed.ok).toBe(false);
     expect(executed.summary).toMatchObject({ total: 1, failed: 1, inactive: 0 });
+  });
+
+  it('does not execute a deferred brief, and --ignore-status does', async () => {
+    // Its goal ("Legacy is gone") is the work that was set aside, so executed
+    // it fails a build on a rule its team chose not to act on yet.
+    const root = await repo({
+      'briefs/0043-retire-legacy.md': `---\nid: 0043\nstatus: deferred\n---\n\n# Retire Legacy\n\n${VIOLATION}`,
+      ...CODE,
+    });
+
+    const withheld = await run(root, ['briefs/**/*.md']);
+    expect(withheld.ok).toBe(true);
+    expect(withheld.inactiveSpecs).toEqual([{ file: 'briefs/0043-retire-legacy.md', status: 'deferred', label: 'deferred', directives: 1 }]);
+
+    const executed = await run(root, ['briefs/**/*.md'], { ignoreStatus: true });
+    expect(executed.ok).toBe(false);
   });
 
   it('is named in the report, with the line it declared and what it cost', async () => {

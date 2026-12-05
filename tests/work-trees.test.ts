@@ -15,7 +15,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { findCitations } from '../src/cites.js';
 import {
-  buildWorkTreeArgs,
+  buildListingArgs,
   compareWalkOrder,
   createCachedEngine,
   createJavaScriptEngine,
@@ -153,12 +153,18 @@ describe('what ripgrep lists', () => {
     expect(compareWalkOrder('a/x', 'a-b/x')).toBeLessThan(0);
   });
 
-  it('asks ripgrep for every .git file and HEAD below a target, hidden and ignored ones too, entering a .git directory for its HEAD alone', () => {
-    const args = buildWorkTreeArgs(DEFAULT_SCOPE, 'src');
+  it('asks ripgrep for every file below a target, hidden and ignored ones too, entering a skipped .git directory for its top files alone', () => {
+    const args = buildListingArgs(DEFAULT_SCOPE, 'src', false);
     expect(args.slice(0, 2)).toEqual(['--files', '--null']);
     expect(args).toEqual(expect.arrayContaining(['--no-config', '--hidden', '--no-ignore']));
     expect(args.slice(-2)).toEqual(['--', 'src']);
     expect(args).not.toContain('!.git/');
+    expect(args.some((argument) => argument.startsWith('--max-filesize'))).toBe(false);
+  });
+
+  it('caps the second listing at the size the walk reads whole, and no lower', () => {
+    const args = buildListingArgs(DEFAULT_SCOPE, 'src', true);
+    expect(args[args.indexOf('--max-filesize') + 1]).toBe(String(20 * 1024 * 1024));
   });
 
   it('sets aside what a search found in a work tree a target leaves out, and not what another target reaches', () => {

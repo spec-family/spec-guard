@@ -675,6 +675,27 @@ comment, which can withhold it: that is the status its reader sees. On the
 230 Markdown files of the five spec-* repositories every status and every
 warning is read as before.
 
+## Amended 2026-12-05: `deferred`
+
+spec-brief writes `deferred` for a brief whose work is set aside, the fourth
+of its statuses, and spec-core's ADR-0005 (amended 2026-11-12) reads it for
+the family as not in force: a deferred brief's goals assert the fix that was
+put off, so executing them fails a build on a rule its team chose not to act
+on yet. spec-guard read it as in force until the format freeze ended, since
+a document that ran its directives would stop running them. It now joins the
+closed list: a deferred document's directives are not executed, it is named
+with the documents not in force, and `--ignore-status` runs it.
+
+<!-- @assert-count target="src/parser.ts" symbol="'deferred'" expected="1" reason="the seventh word is in the closed list, and in no second list beside it" -->
+
+It is the case the list is for, a word the family's own tool writes when a
+person decides exactly that. The words near it stay in force: `postponed`,
+`paused` and `on-hold` are words nothing writes and anyone might, and
+`defer` and `deferral` are not the status. `cites` follows by
+construction, since a stale document is one on the list that does not mean
+"not yet": a code comment citing a deferred ADR cites a retired decision,
+which is the family table's reading ("absorbs no new work").
+
 ## Amended 2026-12-05: a label that opens a list item
 
 MADR 2 writes its metadata as a bullet list under the title:

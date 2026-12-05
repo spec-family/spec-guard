@@ -110,8 +110,8 @@ stops it being mistaken for a complete answer.
   `--strict` such a file fails an import or layer rule, as a reference it
   could not resolve does: leave it out with `exclude`. A cycle rule claims
   nothing of a file outside its graph, and says it without failing.
-- **An import it could not follow by path is said too, and fails nothing
-  yet.** A path alias, `@/db/client` under tsconfig `paths`, reaches no
+- **An import it could not follow by path is said too, and fails
+  `--strict`.** A path alias, `@/db/client` under tsconfig `paths`, reaches no
   pattern written as a path, so an import or layer rule names each alias
   that matched none of its patterns or layers, with its file and line. So
   does a pattern written as a path into the tree, `module="src/shop/infra/**"`,
@@ -119,9 +119,9 @@ stops it being mistaken for a complete answer.
   from its import root, which a src layout's `src/` is not part of, a Go
   package by its module path, a Rust module from `crate::`, a C# namespace.
   Each is a warning on the directive in every format and a `blindSpots`
-  entry on the result in JSON (`rule`, `message`, `hint`, `at`), and fails
-  no rule, `--strict` included, while the family's format freeze lasts; the
-  release after it fails `--strict` on both. A pattern written right is left
+  entry on the result in JSON (`rule`, `message`, `hint`, `at`). Under
+  `--strict` it fails the rule, as a reference it could not resolve does,
+  and without `--strict` it fails nothing. A pattern written right is left
   alone: a Python folder holding `__init__.py`, a pattern that starts with
   `**/`, one that matched an import of the language, one whose path holds no
   code in that language.
