@@ -87,6 +87,7 @@ export type RuleCaches = Pick<ExecuteOptions, 'engine' | 'imports' | 'hasFiles' 
  * under another name: a second rule served from the first one's walk would skip
  * the reads, and with them the record of what it depends on.
  */
+// Stryker disable next-line ArrayDeclaration: a session passes its run's roots; the default is for a caller that has none, and a root that names no folder holds no module
 export function ruleCaches(root: string, door: Io, memo: Memo, roots: readonly string[] = []): RuleCaches {
   const scanner = createJavaScriptEngine(door, memo);
   return {

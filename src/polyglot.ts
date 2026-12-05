@@ -1383,6 +1383,7 @@ function leanName(masked: Masked, at: number): { name: string; end: number } | n
     let segment: string | null = null;
     if (masked.code[index] === '«') {
       const range = masked.strings.find(([start]) => start === index);
+      // Stryker disable next-line ConditionalExpression: every guillemet the masked code keeps opens one of the lean profile's literals, one never closed too, which runs to the end
       if (range === undefined) return null;
       segment = masked.source.slice(range[0] + 1, range[1] - 1);
       index = range[1];
