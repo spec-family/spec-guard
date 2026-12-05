@@ -279,7 +279,7 @@ Configuration
   claims holds to their evidence. "comments": { ".dsl": "c-like", "LICENSE-MIT": "none" } names
   the comment syntax of a file the built-in table does not know, by extension or
   file name, as one of c-like, javascript, c#, rust, go, hash, shell, yaml,
-  sql-like, markup or none.
+  sql-like, lean, markup or none.
 
 Directives
   <!-- @assert-absence target="src/" symbol="LegacyGateway" exclude="src/legacy/**" -->

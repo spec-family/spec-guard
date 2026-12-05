@@ -97,6 +97,7 @@ describe('which language an extension is', () => {
     ['a.jsonc', 'c-like'],
     ['a.json', 'none'],
     ['a.txt', 'none'],
+    ['a.lean', 'lean'],
     ['a.csv', 'none'],
     ['a.tsv', 'none'],
     ['a.lock', 'none'],
@@ -123,13 +124,14 @@ describe('the profiles themselves', () => {
     ['c-like', { line: ['//'], block: [['/*', '*/']], nested: false }],
     ['c#', { line: ['//'], block: [['/*', '*/']], nested: false }],
     // Rust block comments nest, so /* /* */ */ is one comment, not one and a
-    // half - and it is the only profile here for which that is true.
+    // half, and so do Lean's.
     ['rust', { line: ['//'], block: [['/*', '*/']], nested: true }],
     ['go', { line: ['//'], block: [['/*', '*/']], nested: false }],
     ['hash', { line: ['#'], block: [], nested: false }],
     ['shell', { line: ['#'], block: [], nested: false }],
     ['yaml', { line: ['#'], block: [], nested: false }],
     ['sql-like', { line: ['--'], block: [['/*', '*/']], nested: false }],
+    ['lean', { line: ['--'], block: [['/-', '-/']], nested: true }],
     ['markup', { line: [], block: [['<!--', '-->']], nested: false }],
     ['none', { line: [], block: [], nested: false }],
   ])('%s has exactly these delimiters', (name, shape) => {
@@ -140,7 +142,7 @@ describe('the profiles themselves', () => {
     // Two ways of answering "which language is this" is one more than the
     // number that can be right, so the by-name table is derived from the
     // by-extension one; this is the assertion that they agree.
-    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.md', 'a.json']) {
+    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.md', 'a.json']) {
       const syntax = syntaxFor(file);
       expect(syntaxNamed(syntax?.name ?? ''), file).toBe(syntax);
     }
@@ -195,12 +197,16 @@ describe('the profiles themselves', () => {
     expect(syntaxNamed(name)?.strings).toEqual(rules);
   });
 
-  const PROFILES = ['javascript', 'c-like', 'c#', 'rust', 'go', 'hash', 'shell', 'yaml', 'sql-like', 'markup', 'none'];
+  const PROFILES = ['javascript', 'c-like', 'c#', 'rust', 'go', 'hash', 'shell', 'yaml', 'sql-like', 'lean', 'markup', 'none'];
 
   it.each([
     ['lifetimes', ['rust']],
+    ['nested', ['rust', 'lean']],
     // C++ and C23 alone. JavaScript, C# and Go share C's comments, not this.
     ['digitSeparators', ['c-like']],
+    // Lean alone: a quote after a word is a digit separator in C++ and a
+    // character literal everywhere else.
+    ['primes', ['lean']],
     ['wordComments', ['shell', 'yaml']],
     // The shell's quotes open anywhere, because `dir='C:\'` needs them to.
     ['wordQuotes', ['yaml']],
@@ -211,7 +217,7 @@ describe('the profiles themselves', () => {
   });
 
   it('names every profile the table above walks', () => {
-    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.md', 'a.json']) {
+    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.md', 'a.json']) {
       expect(PROFILES, file).toContain(syntaxFor(file)?.name);
     }
   });

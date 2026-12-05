@@ -81,6 +81,14 @@ export interface CommentSyntax {
    */
   digitSeparators: boolean;
   /**
+   * A literal whose opener is a quote or a letter does not open straight after
+   * an identifier character: there it belongs to the word, as in Lean, whose
+   * identifiers take `'`, so `x'`, `h''` and `Nat.rec'` are names, and whose
+   * raw string's `r` opens one only at a token's start, so `bar"x"` is a name
+   * and a string.
+   */
+  primes: boolean;
+  /**
    * A line comment opens only where a word could start - at the start of a
    * line, or after a space or a tab - as in a shell, where `${#items[@]}` and
    * `$#` are code, and in YAML, where `a#b` is text.
@@ -189,6 +197,7 @@ const C_LIKE: CommentSyntax = {
   // they set it false: a rule no valid file of theirs can reach would only
   // change which wrong answer a misread file gets.
   digitSeparators: true,
+  primes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -253,6 +262,7 @@ const RUST: CommentSyntax = {
   // every use in between went unread, without a word. See ADR-0006.
   lifetimes: true,
   digitSeparators: false,
+  primes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -280,6 +290,7 @@ const HASH: CommentSyntax = {
   nested: false,
   lifetimes: false,
   digitSeparators: false,
+  primes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -312,6 +323,7 @@ const SHELL: CommentSyntax = {
   nested: false,
   lifetimes: false,
   digitSeparators: false,
+  primes: false,
   wordComments: true,
   // A shell quote opens anywhere, and has to: in `dir='C:\'` and `echo a'b'`
   // the quote is mid-word, and a `#` inside one it did not open would comment
@@ -353,6 +365,7 @@ const YAML: CommentSyntax = {
   nested: false,
   lifetimes: false,
   digitSeparators: false,
+  primes: false,
   wordComments: true,
   wordQuotes: true,
   regexLiterals: false,
@@ -373,11 +386,47 @@ const SQL_LIKE: CommentSyntax = {
   nested: false,
   lifetimes: false,
   digitSeparators: false,
+  primes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
   jsxText: false,
   strings: QUOTES,
+};
+
+/**
+ * Lean 4, as its own tokenizer reads it (`src/Lean/Parser/Basic.lean` and
+ * `src/Init/Meta/Defs.lean`; ADR-0006, amended for Lean).
+ *
+ * `--` comments to the end of its line, and `/-` opens a block that nests,
+ * `/--` and `/-!` among them: Lean reads those two as doc comments, which are
+ * text to a reader all the same. A string takes backslash escapes, a raw
+ * string `r#"…"#` none, and a character literal is one character or one
+ * escape, held to its line as Rust's is so that a quote misread costs at most
+ * the rest of it. `«…»` is an identifier with anything in it, a line break
+ * too: code that holds no comment, as SQL's quoted identifier is.
+ *
+ * A quote after an identifier character is part of the name, `x'`, and so is
+ * an `r` before a quote, `bar"x"`: the `primes` rule.
+ */
+const LEAN: CommentSyntax = {
+  name: 'lean',
+  line: ['--'],
+  block: [['/-', '-/']],
+  nested: true,
+  lifetimes: false,
+  digitSeparators: false,
+  primes: true,
+  wordComments: false,
+  wordQuotes: false,
+  regexLiterals: false,
+  jsxText: false,
+  strings: [
+    { open: 'r', close: '"', escape: false, hashes: true },
+    { open: '"', close: '"', escape: true },
+    { open: "'", close: "'", escape: true, singleLine: true },
+    { open: '«', close: '»', escape: false },
+  ],
 };
 
 const MARKUP: CommentSyntax = {
@@ -387,6 +436,7 @@ const MARKUP: CommentSyntax = {
   nested: false,
   lifetimes: false,
   digitSeparators: false,
+  primes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -410,6 +460,7 @@ const NO_COMMENTS: CommentSyntax = {
   nested: false,
   lifetimes: false,
   digitSeparators: false,
+  primes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -467,6 +518,9 @@ register(HASH, ['.py', '.pyi', '.rb', '.toml', '.tf', '.pl', '.r']);
 register(SHELL, ['.sh', '.bash', '.zsh']);
 register(YAML, ['.yaml', '.yml']);
 register(SQL_LIKE, ['.sql', '.lua', '.hs', '.elm']);
+// Added in round 30: a `.lean` file was read as code, so a theorem named only
+// in a doc comment passed `@assert-count` (ADR-0006, amended for Lean).
+register(LEAN, ['.lean']);
 register(MARKUP, ['.html', '.htm', '.xml', '.svg', '.vue', '.svelte', '.md', '.markdown']);
 // MSBuild's files, and the rest of .NET's XML. A project file is where a
 // ProjectReference or a <Using Include> says what a project depends on, and a
@@ -706,6 +760,13 @@ function codeAfterQuote(source: string, at: number, syntax: CommentSyntax): numb
   // YAML: a scalar is quoted only when the quote is where its value starts, so
   // an apostrophe inside a word is part of a sentence.
   if (syntax.wordQuotes && !startsWord(source, at)) return at + 1;
+  // Lean: a quote or a letter straight after an identifier character is that
+  // identifier's, `x'` and the `r` of `bar"x"`. Read from the last code
+  // point before it, so a letter outside the BMP, Lean's script capitals,
+  // counts. Asked only here, where a literal would open, never per character.
+  if (syntax.primes && /[\p{L}\p{N}_'!?]$/u.test(source.slice(Math.max(0, at - 2), at)) && (source[at] === "'" || /\p{L}/u.test(source[at]!))) {
+    return at + 1;
+  }
   if (source[at] !== "'") return at;
   if (syntax.lifetimes) {
     const identifier = /[\p{XID_Start}_]\p{XID_Continue}*/uy;
@@ -794,7 +855,7 @@ function endOfRegex(source: string, at: number): number {
 }
 
 /**
- * The ASCII characters that can begin anything a profile reads.
+ * The characters below U+0100 that can begin anything a profile reads.
  *
  * Every comment token and every literal opener in this table starts with one
  * of a handful of characters, and a source file is mostly none of them. So the
@@ -808,7 +869,8 @@ function endOfRegex(source: string, at: number): number {
  * unrelated one bolted onto 0.10.3. A question asked per character is paid for
  * per character whether or not it is answered.
  *
- * The table is ASCII-wide, and deliberately has no bounds check at either end.
+ * The table is Latin-1-wide, so Lean's `«` (U+00AB) is marked, and
+ * deliberately has no bounds check at either end.
  * A typed array ignores a write past its end and reads back `undefined`, which
  * is not `0`, so a delimiter in some other script marks nothing and every
  * character of that script takes the slow path - read correctly, and slowly.
@@ -821,7 +883,7 @@ function endOfRegex(source: string, at: number): number {
  * has one without the other.
  */
 function openingCharacters(syntax: CommentSyntax): Uint8Array {
-  const starts = new Uint8Array(128);
+  const starts = new Uint8Array(256);
   const mark = (token: string): void => {
     starts[token.charCodeAt(0)] = 1;
   };

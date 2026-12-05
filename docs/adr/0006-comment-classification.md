@@ -456,3 +456,73 @@ Windows and sets the engine budgets accordingly.)
 <!-- @assert-count target="src/comments.ts" symbol="CommentSyntax" min="11" reason="one profile per comment family, plus the interface" -->
 <!-- @assert-count target="src" symbol="const REGEX_AFTER_WORD" expected="1" reason="one table, read by both scanners: two would be two answers to the same question" -->
 <!-- @assert-absence target="src/comments.ts" symbol="require(" reason="zero dependencies: the classifier parses, it does not delegate" -->
+
+## Amended 2026-12-05: Lean 4
+
+Until 0.35.0 a `.lean` file had no profile, so every match in it counted as
+code with one line saying the syntax was unknown, as the rule above says it
+must. That rule is the safe direction for a rule that forbids a symbol and the
+unsafe one for a rule that requires it: `@assert-count symbol="theorem
+soundness" min="1"` passed when the theorem stood only in a doc comment, a
+`--` line or a nested block. A proof library's specs are mostly rules of the
+second kind, so `.lean` gets a profile, `lean`, read the way Lean's own
+tokenizer reads it (`src/Lean/Parser/Basic.lean` and `src/Init/Meta/Defs.lean`,
+lean4 v4.36.0), not guessed:
+
+| Lean | Rule here | Lean's own reading |
+| --- | --- | --- |
+| `-- …` | line comment | `--` to the end of the line |
+| `/- … -/`, `/-- … -/`, `/-! … -/` | block comment, nested | `/-` adds a level and `-/` takes one, whatever follows. A doc comment is a token to Lean and text to a reader. |
+| `"…"` | string, backslash escapes | a `\` before a line break, a string gap, is two characters skipped as any escape is |
+| `r"…"`, `r#"…"#` | raw string, the `hashes` rule Rust's uses | no escapes |
+| `'a'`, `'\n'`, `'\x41'` | character literal, escapes, held to its line | Lean takes a raw line break as a character too; holding the literal to its line costs at most that line, and a literal left open is a lost scan, reported |
+| `«…»` | a literal with no escapes, over lines too | an identifier that holds anything up to `»`: code, holding no comment, as SQL's quoted identifier is |
+
+**A new flag, `primes`.** Lean's identifiers take `'`, so `x'`, `h''` and
+`Nat.rec'` are names, and a raw string's `r` opens one only at a token's start,
+so `bar"x"` is the name `bar` and a string. Read as C reads a quote, `foo'`
+opens a character literal that runs to the next quote on its line, the
+apostrophe of a comment's `it's`, and the `--` between them is no comment. With
+`primes`, a literal whose opener is a quote or a letter does not open straight
+after an identifier character, `[\p{L}\p{N}_'!?]`: there the opener belongs to
+the word. `\p{L}` and `\p{N}` hold Lean's letter-like blocks and its
+subscripts, and the test reads the last code point before the opener, so a
+script capital outside the BMP counts. `\p{L}` is wider than Lean's set by λ,
+Π and Σ, which never stand before a quote in Lean that compiles. A `"` is no
+letter, so `s!"…"` still opens its string after the `!`. Only `lean` sets the
+flag.
+
+The rule lives where `digitSeparators` and `wordQuotes` do, in the function
+that runs only where a literal would open, never per character: the per-character
+loop stays as it was, which is what keeps the other profiles' speed
+([How ripgrep stays fast](#how-ripgrep-stays-fast)). The table of opening
+characters grows from 128 entries to 256, so `«` (U+00AB) takes the fast path;
+a character above U+00FF takes the slow path as before, read the same and more
+slowly.
+
+**Measured in Actions** (`measure-lexer.yml`, dispatched on this change's
+branch, `scripts/lexer-differential.mjs` and `scripts/bench-lexer.mjs`):
+
+- Every other profile, over the repository and its `node_modules`, gave the
+  same comment and literal ranges, file by file, as 0.35.0's lexer:
+  MEASURED_DIFFERENTIAL.
+- Over lean4's `src/` at v4.36.0, MEASURED_LEAN_FILES files: no file left a
+  comment, a string or a nesting level open, and no comment opened straight
+  after an identifier character.
+- The per-profile benchmark, medians of interleaved fresh processes against
+  0.35.0: MEASURED_BENCH.
+
+**Known limits.**
+
+- An interpolated string `s!"… {f "x"} …"` with a quote inside its braces
+  pairs its quotes wrongly: reading the term inside `{}` is a parser, and the
+  lexer stays one pass, the limit JavaScript's nested template has. lean4's
+  `src/` holds MEASURED_INTERPOLATED such strings. A misread hides or opens a
+  comment only where a `--` or `/-` stands in the misread part, and not always
+  in the safe direction, which is why it is written here.
+- `sorry`, `axiom` and `admit` are not looked for: whether a proof rests on
+  one is a question Lean answers itself, with `#print axioms`, and a text rule
+  that guessed would be a second, worse answer.
+
+<!-- @assert-count target="src/comments.ts" symbol="primes: true" expected="1" reason="only Lean's identifiers take a quote" -->
+<!-- @assert-present file="tests/comments-lean.test.ts" reason="the red-team cases and the reproduction" -->

@@ -10,6 +10,19 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
+## Unreleased
+
+### Breaking
+
+- A `.lean` file is read for comments, as Lean 4 reads them: `--` lines, nested
+  `/- -/` blocks with the doc comments `/--` and `/-!`, strings, raw strings,
+  character literals and `«…»` names, and a quote after a name, `h'`, is part
+  of it. A match that stood only in a Lean comment no longer counts, so an
+  `@assert-count` that a doc comment or a commented-out line satisfied now
+  fails (ADR-0006, amended 2026-12-05).
+  Upgrading: declare what the rule was after, or give the rule
+  `comments="include"` where the comment text is what it counts.
+
 ## 0.35.0
 
 What an import or layer rule could not follow by path, a file over 20 MiB,
