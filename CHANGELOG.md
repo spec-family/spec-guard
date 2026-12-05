@@ -30,6 +30,21 @@ is deprecated before it goes, is spec-core's
   was after, or `comments="include"`; a `.php` file the project wants read as
   C again takes `"comments": { ".php": "c-like" }`.
 
+### Added
+
+- **Lean 4 imports** are read, the sixth language of the import rules: the
+  header alone, `module` and `prelude` then each `[public | private] [meta]
+  import [all] A.B`, stopping at the first token that begins no import. A
+  module's file is looked up under the configuration's `roots`, then the
+  nearest folder holding a lakefile, so a rule may name a Lean module as
+  imported (`Proofs/Pi/**`) or by its path (`formal/Proofs/Pi/**`). A module
+  two roots hold, or a lakefile that sets `srcDir` with no `roots`, is a note,
+  which `--strict` fails (ADR-0008, amended 2026-12-05).
+- **`roots`**, the family's configuration key for the folders where module
+  names start: a list of root-relative folders, tried in order. An entry that
+  is a glob, absolute, has a backslash, `.` or `..`, is written twice or names
+  no folder is a configuration error, exit 2 (ADR-0014, amended 2026-12-05).
+
 ## 0.35.0
 
 What an import or layer rule could not follow by path, a file over 20 MiB,

@@ -279,6 +279,7 @@ describe('an import rule', () => {
     ['app/a.go', 'package app\n', 'example.com/db', 'package prove\n\nimport "example.com/db"\n'],
     ['app/a.rs', 'use std::io;\n', 'crate::db', 'use crate::db;\n'],
     ['app/a.cs', 'using System;\n', 'App.Db', 'using App.Db;\n'],
+    ['app/A.lean', 'import Std\n', 'Proofs.Pi', 'import Proofs.Pi\n'],
   ])('writes the import in the language of %s', async (file, source, module, line) => {
     expect(importLine(path.extname(file), module)).toBe(line);
     const result = await one(`<!-- @assert-import-absence target="app" module="${module}" -->`, { [file]: source });
@@ -720,6 +721,7 @@ describe('what the survivors of a sweep asked for', () => {
     expect(importLine('.pyi', 'app/db')).toBe('import app.db\n');
     expect(importLine('.py', 'app/db')).toBe('import app.db\n');
     expect(importLine('.rs', 'crate/db')).toBe('use crate::db;\n');
+    expect(importLine('.lean', 'formal/Proofs/Pi/Item')).toBe('import formal.Proofs.Pi.Item\n');
     expect(importLine('.cs', 'App/Db')).toBe('using App.Db;\n');
     expect(importLine('.ts', 'src/db')).toBe("import 'src/db';\n");
   });

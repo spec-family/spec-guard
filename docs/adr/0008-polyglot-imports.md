@@ -919,3 +919,55 @@ specification's import or to none, and each C# source to the types the
 compiler has it depend on, and an import rule to both.
 
 <!-- @assert-present file="tests/names-read-whole.test.ts" reason="a Go package name and a C# alias's type are held to what the specification and the compiler read of each" -->
+
+## Amended 2026-12-05: Lean 4, and where a module's file is
+
+Lean is the sixth language. Its imports stand only in a file's header
+(Lean 4's `Lean.Parser.Module.header`): `module` and `prelude`, each
+optional, then each `[public | private] [meta] import [all] A.B`. The reader
+takes those in order and stops at the first token that begins no import,
+`private def` among them, which is no error. A header reader is more exact
+here than a statement search: the word `import` in a string, a doc comment or
+a declaration below is never one. A `«…»` segment is read without its
+guillemets, and an `import` with no name after it is a note.
+
+A Lean import names a module from its package's source folder, which is not
+part of the name: `import Proofs.Pi.Item` is `formal/Proofs/Pi/Item.lean` in
+a repository that keeps its proofs under `formal/`. Read by name alone, a
+pattern written as a path, `module="formal/Proofs/Pi/**"`, matched no import,
+and the blind-spot check said so. So each Lean import is given the file it
+names where one is found:
+
+- **The roots tried, in order:** the configuration's `roots` (the family's
+  key, spec-core's ADR-0005; ADR-0014), as written, then the nearest folder
+  at or above the importing file that holds `lakefile.toml` or
+  `lakefile.lean`, which is Lake's default `srcDir`. A root the user wrote is
+  the answer to an inference that was wrong, so it comes first.
+- **The first root that holds `<root>/A/B.lean`** names the module, and that
+  path, root-relative, is one more name the import is matched by, and the
+  `.lean` file one more form a layer may name. Lake looks in the package's
+  own source first and then in its dependencies'. A module no root holds is
+  Lean's or a dependency's and keeps the names it had, so `Std` is never
+  `formal/Std`: no false red for a rule that forbids a local path, and no
+  false green for one that requires it.
+- **Two roots that hold the module:** the first is read, and a note names
+  both files, which `--strict` fails, since which one Lake builds is the
+  lakefile's to say.
+- **A lakefile is never parsed**, `lakefile.lean` being a Lean program. Its
+  text is searched for `srcDir`; where that is found and no root is
+  configured, each file under it has a note that where its package's modules
+  are is not known, which `--strict` fails until `roots` names the folder.
+
+The file a module names is a fact of the tree, not of the importing file, so
+it is found after the analysis a watch session remembers by the file's bytes,
+through the run's `Io`, whose reads a watch session records. The lookups are
+cached per run: one per lakefile folder, one per candidate file.
+
+`prove` writes a Lean import at the top of a header, `import A.B`. A cycle
+rule reads JavaScript and TypeScript alone, as before; Lean refuses an import
+cycle when it builds. `sorry` and axioms are not looked for: `#print axioms`
+is Lean's own answer, and the reference pairs the two.
+
+<!-- @assert-count target="src/polyglot.ts" symbol="function readLean(" expected="1" reason="Lean's imports are read from the header" -->
+<!-- @assert-count target="src/imports.ts" symbol="async function resolveRoots(" expected="1" reason="a Lean module is given the file a root holds for it" -->
+<!-- @assert-present file="tests/lean-imports.test.ts, tests/lean-roots.test.ts" reason="the header and the roots" -->

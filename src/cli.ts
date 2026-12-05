@@ -136,6 +136,8 @@ export interface CliOptions {
   defaultSkips: boolean;
   /** A file's comment syntax, by extension or file name; the configuration's alone, with no flag. */
   comments?: Record<string, string>;
+  /** The folders where module names start, from a configuration; there is no flag. */
+  roots?: string[];
   /** Paths no assertion looks at, beside each directive's own exclude. */
   exclude: string[];
   /** `--ignore-status` either way, or the configuration's `ignoreStatus`, a list of spec patterns among its values. */
@@ -268,7 +270,7 @@ Options
 Configuration
   package.json in the root can hold specs, exclude, engine, strict,
   allowMissingTargets, allowEmptyScope, ignoreStatus, includeSpecs, defaultSkips,
-  comments, maxSnippets and concurrency under "specGuard"; a root with no package.json can
+  comments, roots, maxSnippets and concurrency under "specGuard"; a root with no package.json can
   keep them in .spec-guard.json instead, but not in both. A flag wins over the
   file, every on/off option there also takes its opposite (--no-strict,
   --default-skips, ...), and --exclude= with nothing clears exclude.
@@ -279,7 +281,8 @@ Configuration
   claims holds to their evidence. "comments": { ".dsl": "c-like", "LICENSE-MIT": "none" } names
   the comment syntax of a file the built-in table does not know, by extension or
   file name, as one of c-like, javascript, c#, rust, go, hash, shell, yaml,
-  sql-like, lean, php, markup or none.
+  sql-like, lean, php, markup or none. "roots": ["formal"] names the folders where
+  Lean's module names start, when a lakefile beside them is not where they do.
 
 Directives
   <!-- @assert-absence target="src/" symbol="LegacyGateway" exclude="src/legacy/**" -->
@@ -831,6 +834,7 @@ const PROVE_KEYS: ReadonlySet<ConfigKey> = new Set<ConfigKey>([
   'includeSpecs',
   'defaultSkips',
   'comments',
+  'roots',
 ]);
 
 /** Where each key of a configuration lands on the command line's options. */
@@ -864,6 +868,9 @@ const SETTERS: { [Key in ConfigKey]-?: (options: CliOptions, value: NonNullable<
   },
   comments: (options, value) => {
     options.comments = { ...value };
+  },
+  roots: (options, value) => {
+    options.roots = [...value];
   },
   maxSnippets: (options, value) => {
     options.maxSnippets = value;
@@ -939,6 +946,7 @@ function runOptionsOf(options: CliOptions): Omit<RunOptions, 'patterns' | 'root'
     allowEmptyScope: options.allowEmptyScope,
     defaultSkips: options.defaultSkips,
     comments: options.comments,
+    roots: options.roots,
     exclude: options.exclude,
     ignoreStatus: options.ignoreStatus,
     strictTargets: options.strictTargets,
@@ -1183,6 +1191,7 @@ async function runProve(options: CliOptions, io: CliIO, use: ConfigUse | undefin
         includeSpecs: options.includeSpecs,
         defaultSkips: options.defaultSkips,
         comments: options.comments,
+        roots: options.roots,
         exclude: options.exclude,
         ignoreStatus: options.ignoreStatus,
         concurrency: options.concurrency,

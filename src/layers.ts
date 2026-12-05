@@ -32,11 +32,13 @@ import { languageFor } from './polyglot.js';
  * outside the assertion's target still works: `../infrastructure/db.js` reaches
  * `src/infrastructure/db.ts` whether or not the walk ever went there.
  */
-export function referenceForms(specifier: string, importingFile: string, namespace?: string): string[] {
+export function referenceForms(specifier: string, importingFile: string, namespace?: string, resolved?: string): string[] {
   const module = resolveModule(specifier, importingFile);
   if (isGraphFile(importingFile)) return [specifier, ...candidates(module)];
-  const names = moduleNames(specifier, importingFile, namespace);
+  const names = moduleNames(specifier, importingFile, namespace, resolved);
   if (languageFor(importingFile) === 'python') return [...names, `${module}.py`, `${module}/__init__.py`];
+  // A layer may name the module's file, as a Python one may.
+  if (resolved !== undefined) return [...names, `${resolved}.lean`];
   return names;
 }
 
@@ -155,7 +157,7 @@ export function checkLayers(inputs: readonly LayerInput[], order: readonly strin
     if (counts.size > 0) declared.set(from, counts);
     for (const reference of references) {
       if (reference.typeOnly && !includeTypes) continue;
-      const reached = referenceForms(reference.specifier, file, reference.namespace).flatMap(reachedBy);
+      const reached = referenceForms(reference.specifier, file, reference.namespace, reference.resolved).flatMap(reachedBy);
       if (reached.length === 0 && isAlias(file, reference.specifier)) aliases.push({ file, reference });
       if (reached.some((layer) => layer !== from)) crossed = true;
       const to = Math.max(from, ...reached);

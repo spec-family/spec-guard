@@ -43,6 +43,12 @@ export interface ProjectConfig {
   defaultSkips?: boolean;
   /** A file's comment syntax, by extension or by file name: `{ ".dsl": "c-like" }` (ADR-0006). */
   comments?: Record<string, string>;
+  /**
+   * The folders where module names start, root-relative, in the order they
+   * are tried: the family's `roots` (spec-core's ADR-0005). Lean reads them
+   * (ADR-0008, amended for Lean).
+   */
+  roots?: string[];
   maxSnippets?: number;
   concurrency?: number;
   /** The documents code comments cite, for `spec-guard cites`: an id template and the files it names. */
@@ -65,6 +71,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   'includeSpecs',
   'defaultSkips',
   'comments',
+  'roots',
   'maxSnippets',
   'concurrency',
   'cites',
@@ -193,9 +200,38 @@ function checkValue(key: ConfigKey, value: unknown): string | null {
       return claimsConfigError(value);
     case 'comments':
       return commentsIssue(value);
+    case 'roots':
+      return rootsIssue(value);
     default:
       return typeof value === 'boolean' ? null : `must be true or false, got ${describe(value)}`;
   }
+}
+
+/**
+ * What is wrong with a `roots` list, or null.
+ *
+ * Each entry is a folder below the root, written as a path and nothing else:
+ * no glob, which would make a root a set of folders and the order among them
+ * nobody's; no `.` or `..` segment, no backslash and nothing absolute, so
+ * one string names one folder on every system; and none twice. A folder
+ * that is not there is refused when the run starts, where the tree is read.
+ */
+function rootsIssue(value: unknown): string | null {
+  if (!(Array.isArray(value) && value.every((entry) => typeof entry === 'string'))) {
+    return `must be a list of folders where module names start, got ${describe(value)}`;
+  }
+  for (const [index, entry] of (value as string[]).entries()) {
+    const segments = entry.replace(/\/$/, '').split('/');
+    const problem =
+      entry.includes('\\') ? 'a backslash; write / between folders'
+      : entry.startsWith('/') || /^[A-Za-z]:/.test(entry) ? 'an absolute path; write the folder relative to the root'
+      : /[*?[\]{}!]/.test(entry) ? 'a glob; name one folder'
+      : segments.some((segment) => segment === '' || segment === '.' || segment === '..') ? 'an empty, "." or ".." segment; name a folder below the root'
+      : (value as string[]).indexOf(entry) !== index ? 'a folder named twice'
+      : null;
+    if (problem !== null) return `has ${JSON.stringify(entry)} in it, which is ${problem}`;
+  }
+  return null;
 }
 
 /** What names the root as a spec pattern: every Markdown file under it. */

@@ -79,6 +79,12 @@ export interface ModuleReference {
    * against first. Absent for a using outside every namespace.
    */
   namespace?: string;
+  /**
+   * Lean only: the module's file, root-relative and without its extension,
+   * where a root holds it (`resolveRoots`). Absent for a module no root
+   * holds, a dependency's.
+   */
+  resolved?: string;
 }
 
 export type NoteKind = 'dynamic' | 'unreadable' | 'truncated' | 'refused';
@@ -585,7 +591,7 @@ export function resolveModule(specifier: string, importingFile: string): string 
  * knows, so each is a name: for a rule forbidding a dependency, an extra name
  * is the direction that fails loudly. ADR-0008.
  */
-export function moduleNames(specifier: string, importingFile: string, namespace?: string): string[] {
+export function moduleNames(specifier: string, importingFile: string, namespace?: string, resolved?: string): string[] {
   const file = toPosix(importingFile);
   const language = languageFor(file);
   if (language === null) return [specifier, resolveSpecifier(specifier, file)];
@@ -595,7 +601,124 @@ export function moduleNames(specifier: string, importingFile: string, namespace?
     ...enclosingModules(name, language),
   ];
   const scopes = namespace === undefined ? [] : [namespace, ...enclosingModules(namespace, language)];
-  return [...named(specifier), ...scopes.flatMap((scope) => named(`${scope}.${specifier}`))];
+  // Where a root holds the module, its path from the root is one of its names
+  // too, so a pattern written as a path into the tree finds it (ADR-0008,
+  // amended for Lean).
+  const where = resolved === undefined ? [] : [resolved];
+  return [...named(specifier), ...scopes.flatMap((scope) => named(`${scope}.${specifier}`)), ...where];
+}
+
+/**
+ * Where module names start, for a language that names its modules from a
+ * folder that is not the root: the run's root, and the folders the
+ * configuration's `roots` names, root-relative, in the order written.
+ */
+export interface ModuleLayout {
+  root: string;
+  roots: readonly string[];
+}
+
+/** The files that make a folder a Lake package's root. */
+const LAKEFILES = ['lakefile.toml', 'lakefile.lean'];
+
+/** A Lake package's folder, root-relative, and whether its lakefile says where its source is. */
+interface Lake {
+  folder: string;
+  srcDir: boolean;
+}
+
+/**
+ * A Lean file's package: the nearest folder at or above it that holds a
+ * lakefile, which is Lake's own default for a package's source (its `srcDir`
+ * is the package's root unless the lakefile says otherwise).
+ *
+ * The lakefile is never parsed: `lakefile.lean` is a Lean program. Its text is
+ * searched for `srcDir`, and where that is found and no root is configured,
+ * each file under it says its imports were not resolved, which `--strict`
+ * fails, since where the package's modules are is then not known here.
+ */
+function lakeOf(io: Io, root: string, folder: string, lakes: Map<string, Promise<Lake | null>>): Promise<Lake | null> {
+  let lake = lakes.get(folder);
+  if (lake === undefined) {
+    lake = (async (): Promise<Lake | null> => {
+      for (const name of LAKEFILES) {
+        const file = path.resolve(root, folder, name);
+        if ((await io.stat(file))?.isFile() === true) {
+          const text = await io.readFile(file).then((bytes) => bytes.toString('utf8'), () => '');
+          return { folder, srcDir: text.includes('srcDir') };
+        }
+      }
+      if (folder === '') return null;
+      const parent = path.posix.dirname(folder);
+      return lakeOf(io, root, parent === '.' ? '' : parent, lakes);
+    })();
+    lakes.set(folder, lake);
+  }
+  return lake;
+}
+
+/**
+ * A Lean file's imports, each with the file a root holds for it.
+ *
+ * The roots are the configuration's, in the order written, then the
+ * package's folder (`lakeOf`): a root the user wrote is the answer to an
+ * inference that was wrong, so it comes first. The first of them that holds `<root>/<A/B>.lean` names
+ * the module, as Lake looks in the package's own source first and then in
+ * its dependencies'; a module no root holds is a dependency's, and keeps the
+ * names it had. Where two roots hold it, the first is read and a note names
+ * both, since which one Lake builds is the lakefile's to say.
+ */
+async function resolveRoots(
+  analysis: FileImports,
+  relativePath: string,
+  io: Io,
+  layout: ModuleLayout,
+  lakes: Map<string, Promise<Lake | null>>,
+  held: Map<string, Promise<boolean>>,
+): Promise<FileImports> {
+  const folder = path.posix.dirname(toPosix(relativePath));
+  const lake = await lakeOf(io, layout.root, folder === '.' ? '' : folder, lakes);
+  const written = [...layout.roots, ...(lake === null ? [] : [lake.folder])];
+  const candidates = written.filter((candidate, index) => written.indexOf(candidate) === index);
+  const notes = [...analysis.notes];
+  if (lake?.srcDir === true && layout.roots.length === 0) {
+    const lakefile = path.posix.join(lake.folder, 'lakefile');
+    notes.push({
+      kind: 'refused',
+      file: relativePath,
+      line: 1,
+      column: 1,
+      detail: `the package's ${lakefile} sets srcDir, which spec-guard does not read, so where its modules are is not known: name the source folder in "roots"`,
+    });
+  }
+  const holds = (file: string): Promise<boolean> => {
+    let pending = held.get(file);
+    if (pending === undefined) {
+      pending = io.stat(path.resolve(layout.root, file)).then((stats) => stats?.isFile() === true);
+      held.set(file, pending);
+    }
+    return pending;
+  };
+  const references = await Promise.all(
+    analysis.references.map(async (reference) => {
+      const module = normalizeModule(reference.specifier, relativePath, 'lean');
+      const paths = candidates.map((candidate) => path.posix.join(candidate, module));
+      const found = (await Promise.all(paths.map((candidate) => holds(`${candidate}.lean`)))).flatMap((yes, index) => (yes ? [paths[index]!] : []));
+      const [first, second] = found;
+      if (first === undefined) return reference;
+      if (second !== undefined) {
+        notes.push({
+          kind: 'refused',
+          file: relativePath,
+          line: reference.line,
+          column: reference.column,
+          detail: `${reference.specifier} is ${first}.lean and also ${second}.lean; read as the first, which "roots" names before the other or which is the nearest lakefile's`,
+        });
+      }
+      return { ...reference, resolved: first };
+    }),
+  );
+  return { ...analysis, references, notes };
 }
 
 /* -------------------------------------------------------------------- index */
@@ -623,8 +746,14 @@ export interface ImportIndex {
  * A watch session passes a memo too, which keeps an analysis across runs for as
  * long as the file's bytes and its path are the same (ADR-0014).
  */
-export function createImportIndex(io: Io = nodeIo, memo: Memo = NO_MEMO): ImportIndex {
+export function createImportIndex(io: Io = nodeIo, memo: Memo = NO_MEMO, layout?: ModuleLayout): ImportIndex {
   const cache = new Map<string, Promise<FileImports>>();
+  const lakes = new Map<string, Promise<Lake | null>>();
+  const held = new Map<string, Promise<boolean>>();
+  // The module a Lean import names is a fact of the tree, not of the file,
+  // so it is read after the memo, which keys on the file's own bytes.
+  const located = (analysis: FileImports, relativePath: string): FileImports | Promise<FileImports> =>
+    layout === undefined || languageFor(relativePath) !== 'lean' ? analysis : resolveRoots(analysis, relativePath, io, layout, lakes, held);
   const empty = new Map<string, Promise<boolean>>();
 
   return {
@@ -648,6 +777,7 @@ export function createImportIndex(io: Io = nodeIo, memo: Memo = NO_MEMO): Import
         pending = io
           .readFile(absolutePath)
           .then((bytes) => memo.remember(bytes, [relativePath], () => analyzeSource(bytes.toString('utf8'), relativePath)))
+          .then((analysis) => located(analysis, relativePath))
           .catch(
             (error: unknown): FileImports => ({
               references: [],
