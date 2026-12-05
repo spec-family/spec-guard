@@ -45,6 +45,22 @@ is deprecated before it goes, is spec-core's
   reads a citation of one as stale, as spec-core's ADR-0005 reads the word
   for the family. Upgrading: run a deferred document's rules with
   `--ignore-status`, or give it another status.
+- A `.lean` file is read for comments, as Lean 4 reads them: `--` lines, nested
+  `/- -/` blocks with the doc comments `/--` and `/-!`, strings, raw strings,
+  character literals and `«…»` names; a quote after a name, `h'`, is part
+  of it, and one that is no whole character, as in `xs[i]'h`, is code. A
+  match that stood only in a Lean comment no longer counts, so an
+  `@assert-count` that a doc comment or a commented-out line satisfied now
+  fails (ADR-0006, amended 2026-12-05).
+  Upgrading: declare what the rule was after, or give the rule
+  `comments="include"` where the comment text is what it counts.
+- A `.php` file is read as PHP rather than as C: a `#` line comment is a
+  comment, a PHP 8 attribute `#[…]` stays code, and a single-quoted string runs
+  over lines. A match that stood only in a `#` comment no longer counts
+  (ADR-0006, amended 2026-12-05).
+  Upgrading: an `@assert-count` that a `#` comment satisfied needs the code it
+  was after, or `comments="include"`; a `.php` file the project wants read as
+  C again takes `"comments": { ".php": "c-like" }`.
 
 ### Changed
 

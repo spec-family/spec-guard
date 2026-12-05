@@ -540,7 +540,7 @@ describe("a project's comment table", () => {
   const table = commentTable({ '.dsl': 'c-like', 'LICENSE-MIT': 'none', '.php': 'hash', 'build.dsl': 'shell' });
 
   it('names the profiles a project may give, the built-in table\'s own', () => {
-    expect(COMMENT_PROFILES).toEqual(['javascript', 'c-like', 'c#', 'rust', 'go', 'hash', 'shell', 'yaml', 'sql-like', 'markup', 'none']);
+    expect(COMMENT_PROFILES).toEqual(['javascript', 'c-like', 'c#', 'rust', 'go', 'hash', 'shell', 'yaml', 'sql-like', 'lean', 'php', 'markup', 'none']);
   });
 
   it('gives a file it names the profile it names: by file name first, then by extension in any case, then the built-in table', () => {
@@ -560,7 +560,7 @@ describe("a project's comment table", () => {
 
   it('changes nothing for a project that names nothing', () => {
     expect(syntaxFor('payments/lib.dsl')).toBeNull();
-    expect(syntaxFor('a.php')?.name).toBe('c-like');
+    expect(syntaxFor('a.php')?.name).toBe('php');
     expect(commentTable({})).toBe(BUILT_IN_ONLY);
     expect(BUILT_IN_ONLY.key).toBe('');
   });
@@ -591,7 +591,7 @@ describe("a project's comment table", () => {
   });
 
   it('takes a profile by its exact name, and says which there are', () => {
-    const profiles = 'javascript, c-like, c#, rust, go, hash, shell, yaml, sql-like, markup, none';
+    const profiles = 'javascript, c-like, c#, rust, go, hash, shell, yaml, sql-like, lean, php, markup, none';
     expect(commentEntryError('.dsl', 'C-like')).toBe(`".dsl" for "C-like", which is no profile; a profile is one of ${profiles}`);
     expect(commentEntryError('.dsl', 'cpp')).toBe(`".dsl" for "cpp", which is no profile; a profile is one of ${profiles}`);
     expect(commentEntryError('.dsl', 3)).toBe(`".dsl" for no profile; a profile is one of ${profiles}`);

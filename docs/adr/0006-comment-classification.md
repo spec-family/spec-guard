@@ -456,3 +456,133 @@ Windows and sets the engine budgets accordingly.)
 <!-- @assert-count target="src/comments.ts" symbol="CommentSyntax" min="11" reason="one profile per comment family, plus the interface" -->
 <!-- @assert-count target="src" symbol="const REGEX_AFTER_WORD" expected="1" reason="one table, read by both scanners: two would be two answers to the same question" -->
 <!-- @assert-absence target="src/comments.ts" symbol="require(" reason="zero dependencies: the classifier parses, it does not delegate" -->
+
+## Amended 2026-12-05: Lean 4
+
+Until 0.35.0 a `.lean` file had no profile, so every match in it counted as
+code with one line saying the syntax was unknown, as the rule above says it
+must. That rule is the safe direction for a rule that forbids a symbol and the
+unsafe one for a rule that requires it: `@assert-count symbol="theorem
+soundness" min="1"` passed when the theorem stood only in a doc comment, a
+`--` line or a nested block. A proof library's specs are mostly rules of the
+second kind, so `.lean` gets a profile, `lean`, read the way Lean's own
+tokenizer reads it (`src/Lean/Parser/Basic.lean` and `src/Init/Meta/Defs.lean`,
+lean4 v4.36.0), not guessed:
+
+| Lean | Rule here | Lean's own reading |
+| --- | --- | --- |
+| `-- …` | line comment | `--` to the end of the line |
+| `/- … -/`, `/-- … -/`, `/-! … -/` | block comment, nested | `/-` adds a level and `-/` takes one, whatever follows. A doc comment is a token to Lean and text to a reader. |
+| `"…"` | string, backslash escapes | a `\` before a line break, a string gap, is two characters skipped as any escape is |
+| `r"…"`, `r#"…"#` | raw string, the `hashes` rule Rust's uses | no escapes |
+| `'a'`, `'\n'`, `'\x41'` | character literal, escapes, opened only where it is whole | Lean reads a character only whole, one code point or one escape; one that is a raw line break is not read as one here, so no literal runs past its line; a quote that is no whole character is the end of a token, `]'` of `xs[i]'h` or `×'` |
+| `«…»` | a literal with no escapes, over lines too | an identifier that holds anything up to `»`: code, holding no comment, as SQL's quoted identifier is |
+
+**A new flag, `primes`.** Lean's identifiers take `'`, so `x'`, `h''` and
+`Nat.rec'` are names, and a raw string's `r` opens one only at a token's start,
+so `bar"x"` is the name `bar` and a string. Read as C reads a quote, `foo'`
+opens a character literal that runs to the next quote on its line, the
+apostrophe of a comment's `it's`, and the `--` between them is no comment. With
+`primes`, a literal whose opener is a quote or a letter does not open straight
+after an identifier character, `[\p{L}\p{N}_'!?]`: there the opener belongs to
+the word. `\p{L}` and `\p{N}` hold Lean's letter-like blocks and its
+subscripts, and the test reads the last code point before the opener, so a
+script capital outside the BMP counts. `\p{L}` is wider than Lean's set by λ,
+Π and Σ, which never stand before a quote in Lean that compiles. A `"` is no
+letter, so `s!"…"` still opens its string after the `!`.
+
+The flag holds a third rule, found by the measurement below: a quote opens a
+character only where a whole character follows, `'a'`, `'\n'`, `'\x41'`
+or `'\u03bb'`. Lean reads its tokens longest first, and some end in a
+quote: `]'` of `xs[i]'h`, getElem with its proof, and `×'` of PSigma, and a
+library's notation adds more, `∑'`. Read as a character, each opened one
+that ran to the end of its line, 97 of lean4's files. The tokens are told by
+what a character is rather than listed, since a project's notation makes new
+ones, and Lean that compiles holds no quote that opens a character and leaves
+it open. Only `lean` sets the flag.
+
+The rule lives where `digitSeparators` and `wordQuotes` do, in the function
+that runs only where a literal would open, never per character: the per-character
+loop stays as it was, which is what keeps the other profiles' speed
+([How ripgrep stays fast](#how-ripgrep-stays-fast)). The table of opening
+characters grows from 128 entries to 256, so `«` (U+00AB) takes the fast path;
+a character above U+00FF takes the slow path as before, read the same and more
+slowly.
+
+**Measured in Actions** (`measure-lexer.yml`, dispatched on this change's
+branch, `scripts/lexer-differential.mjs` and `scripts/bench-lexer.mjs`):
+
+- Every other profile, over the repository and its `node_modules`, gave the
+  same comment and literal ranges, file by file, as 0.35.0's lexer:
+  7,862 files compared, none changed, in both runs (47540662982 and
+  47541491462).
+- Over lean4's `src/` at v4.36.0, 2,591 files, 29.1 MB and 42,326 comments:
+  no file left a comment, a string or a nesting level open. The first run found 97 that
+  did, each at a token that ends in a quote, which the third rule above
+  reads; it also held that no comment opens straight after a name, which
+  was wrong of the check, not the lexer: `List/-Π-/` is `List` and a
+  comment, since a Lean name ends before `/` and `-`.
+- The per-profile benchmark, medians of interleaved fresh processes against
+  0.35.0, seven runs each over 3,988 files and 26.8 MB of `node_modules`
+  JavaScript, in two runs whose `hash` and `shell` profiles ran the same
+  code, so that the spread between them is the runner's:
+
+  | Profile | First run | Second run |
+  | --- | --- | --- |
+  | javascript | -0.2% | -2.1% |
+  | c-like | -1.0% | +0.9% |
+  | rust | -2.1% | +0.4% |
+  | shell | +0.3% | +3.3% |
+  | hash | -1.0% | +4.4% |
+
+  The `lean` profile over lean4's `src/` reads 109 to 124 MB/s (266 and
+  235 ms for 29.1 MB), with no old profile to compare.
+
+**Known limits.**
+
+- An interpolated string `s!"… {f "x"} …"` with a quote inside its braces
+  pairs its quotes wrongly: reading the term inside `{}` is a parser, and the
+  lexer stays one pass, the limit JavaScript's nested template has. lean4's
+  `src/` holds 75 such strings among its 3,482 interpolated ones. A misread
+  hides or opens a comment only where a `--` or `/-` stands in the misread
+  part, and not always in the safe direction, which is why it is written here.
+- `sorry`, `axiom` and `admit` are not looked for: whether a proof rests on
+  one is a question Lean answers itself, with `#print axioms`, and a text rule
+  that guessed would be a second, worse answer.
+
+<!-- @assert-count target="src/comments.ts" symbol="primes: true" expected="1" reason="only Lean's identifiers take a quote" -->
+<!-- @assert-present file="tests/comments-lean.test.ts" reason="the red-team cases and the reproduction" -->
+
+## Amended 2026-12-05: PHP
+
+`.php` was read with the `c-like` profile, which gets PHP wrong twice. A `#`
+comment was code, so `# LegacyGateway was removed` failed an absence rule
+and satisfied a count. And `'` was a C character literal held to its line,
+where PHP's single-quoted string runs over lines: the string closed at the
+line's end, its next line was read as code, and a `//` or `/*` there opened
+a comment, reported as a lost scan and read wrong all the same.
+
+`.php` gets a profile of its own, `php`: `//` and `#` line comments, `/* */`
+unnested, and strings in `"`, `'` and backticks that take escapes and run over
+lines. Of the extensions `c-like` reads, only `.php` moves.
+
+**A new flag, `attributes`.** In PHP 8, `#[Route('/x')]` is an attribute:
+code. With the flag, a `#` followed by `[` opens no line comment, and the
+attribute's contents are read as any code is, strings included. It is asked
+only once a `#` has opened a line comment, never per character. An attribute
+is not read as a literal `#[` to `]`: that closes at the first `]`, the one in
+`#[Route('/x]')]` too, and the quote after it opens a string that runs over
+the code below, which a rule then does not see. Only `php` sets the flag:
+in Python, Ruby and the shell `#[` is a comment.
+
+**Known limits.**
+
+- A heredoc or nowdoc body (`<<<EOT` to `EOT;`) is read as code, so a `/*` in
+  one opens a comment. Reading it needs its label carried to its closing
+  line, a rule of a new kind.
+- `?>` ends a `//` or `#` comment in PHP; here the comment runs to the end of
+  its line.
+- HTML outside `<?php … ?>` is read as PHP, as it was.
+
+<!-- @assert-count target="src/comments.ts" symbol="attributes: true" expected="1" reason="only PHP reads #[ as code" -->
+<!-- @assert-present file="tests/comments-php.test.ts" reason="the attribute whose string holds a ], and the comments PHP writes" -->
