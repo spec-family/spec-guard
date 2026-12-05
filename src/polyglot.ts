@@ -39,7 +39,7 @@ import { lineStarts, locate, maskRanges } from './text.js';
 import type { AnalysisNote, FileImports, ModuleReference, ReferenceKind } from './imports.js';
 
 /** Languages this module reads. JavaScript and TypeScript live in `imports.ts`. */
-export type ModuleLanguage = 'python' | 'go' | 'rust' | 'csharp';
+export type ModuleLanguage = 'python' | 'go' | 'rust' | 'csharp' | 'lean';
 
 /** Extension to language. The single place a new language is switched on. */
 export const POLYGLOT_EXTENSIONS: ReadonlyMap<string, ModuleLanguage> = new Map<string, ModuleLanguage>([
@@ -49,6 +49,7 @@ export const POLYGLOT_EXTENSIONS: ReadonlyMap<string, ModuleLanguage> = new Map<
   ['.rs', 'rust'],
   ['.cs', 'csharp'],
   ['.csx', 'csharp'],
+  ['.lean', 'lean'],
 ]);
 
 /** The language for a path, or null when this module does not read it. */
@@ -96,6 +97,7 @@ export const SYNTAX_NAMES: Record<ModuleLanguage, string> = {
   go: 'go',
   rust: 'rust',
   csharp: 'c#',
+  lean: 'lean',
 };
 
 function mask(source: string, language: ModuleLanguage): Masked {
@@ -1362,6 +1364,97 @@ export function enclosingModules(specifier: string, language: ModuleLanguage): s
   return enclosing;
 }
 
+/* --------------------------------------------------------------------- lean */
+
+/** Where a name of Lean's starts, or a segment of one: `isIdRest` read wide, as the lean profile reads it. */
+const LEAN_SEGMENT = /[\p{L}\p{N}_'!?]+/uy;
+const LEAN_SPACE = /\s*/uy;
+
+/**
+ * The name at `at` in the masked code, its segments joined by `.` and each
+ * `«…»` segment read from the source without its guillemets, or null where
+ * none starts. A guillemet segment is a literal to the lean profile, so its
+ * text is blanked in the masked code and read back from the source.
+ */
+function leanName(masked: Masked, at: number): { name: string; end: number } | null {
+  const segments: string[] = [];
+  let index = at;
+  for (;;) {
+    let segment: string | null = null;
+    if (masked.code[index] === '«') {
+      const range = masked.strings.find(([start]) => start === index);
+      if (range === undefined) return null;
+      segment = masked.source.slice(range[0] + 1, range[1] - 1);
+      index = range[1];
+    } else {
+      LEAN_SEGMENT.lastIndex = index;
+      const match = LEAN_SEGMENT.exec(masked.code);
+      if (match === null) return null;
+      segment = match[0];
+      index += segment.length;
+    }
+    segments.push(segment);
+    if (masked.code[index] !== '.') return { name: segments.join('.'), end: index };
+    index += 1;
+  }
+}
+
+/**
+ * Lean's imports, which stand only in a file's header (Lean 4's
+ * `Lean.Parser.Module.header`): `module` and `prelude` first, each optional,
+ * then each `[public | private] [meta] import [all] Name`. The first token
+ * that begins no import ends the header, `private def` too, which is no
+ * error: so the word `import` in a string, a doc comment or a declaration
+ * below is never one, and nothing past the header is read (ADR-0008,
+ * amended for Lean).
+ */
+function readLean(collector: Collector): void {
+  const { masked } = collector;
+  let at = 0;
+  const next = (): { name: string; start: number; end: number } | null => {
+    LEAN_SPACE.lastIndex = at;
+    LEAN_SPACE.exec(masked.code);
+    const start = LEAN_SPACE.lastIndex;
+    const found = leanName(masked, start);
+    return found === null ? null : { ...found, start };
+  };
+  let token = next();
+  if (token?.name === 'module') {
+    at = token.end;
+    token = next();
+  }
+  if (token?.name === 'prelude') {
+    at = token.end;
+    token = next();
+  }
+  while (token !== null) {
+    const start = token.start;
+    let word: { name: string; start: number; end: number } | null = token;
+    if (word.name === 'public' || word.name === 'private') {
+      at = word.end;
+      word = next();
+    }
+    if (word?.name === 'meta') {
+      at = word.end;
+      word = next();
+    }
+    if (word?.name !== 'import') return;
+    at = word.end;
+    word = next();
+    if (word?.name === 'all') {
+      at = word.end;
+      word = next();
+    }
+    if (word === null) {
+      note(collector, 'unreadable', start, 'an import with no module name after it, so the header is not read past it');
+      return;
+    }
+    emit(collector, word.name, 'import', start);
+    at = word.end;
+    token = next();
+  }
+}
+
 /* -------------------------------------------------------------------- entry */
 
 const READERS: Record<ModuleLanguage, (collector: Collector) => void> = {
@@ -1369,9 +1462,10 @@ const READERS: Record<ModuleLanguage, (collector: Collector) => void> = {
   go: readGo,
   rust: readRust,
   csharp: readCsharp,
+  lean: readLean,
 };
 
-/** Extracts every module reference from a Python, Go, Rust or C# source file. */
+/** Extracts every module reference from a Python, Go, Rust, C# or Lean source file. */
 export function analyzePolyglot(source: string, file: string, language: ModuleLanguage): FileImports {
   const masked = mask(source, language);
   const collector: Collector = { references: [], notes: [], masked, file };

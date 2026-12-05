@@ -67,7 +67,7 @@ export function aliasBlindSpot(aliases: readonly FileReference[], reached: 'patt
   };
 }
 
-const LANGUAGE_NAMES: Record<ModuleLanguage, string> = { python: 'Python', go: 'Go', rust: 'Rust', csharp: 'C#' };
+const LANGUAGE_NAMES: Record<ModuleLanguage, string> = { python: 'Python', go: 'Go', rust: 'Rust', csharp: 'C#', lean: 'Lean' };
 
 /** A glob's syntax, which a segment that is a folder's name holds none of. */
 const GLOB_SYNTAX = /[*?[\]{}!\\]/;
@@ -160,6 +160,7 @@ function languageHint(language: ModuleLanguage, pattern: string, folder: string)
     const module = literal.slice(literal.indexOf('src') + 1);
     return literal.includes('src') && module.length > 0 ? `Rust names a crate's own modules from crate::: write "crate::${module.join('::')}"` : "Rust names a crate's own modules from crate::";
   }
+  if (language === 'lean') return `a Lean import names a module from its package's source folder, which is not part of its name: name ${folder} in "roots" if the package's source is there, or write the module as it is imported`;
   return 'a C# using names a namespace, never a folder: write the namespace as a using names it';
 }
 
