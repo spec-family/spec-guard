@@ -1035,6 +1035,26 @@ export async function linkedOutside(target: string, options: { root: string; io:
   return relative === ".." || relative.startsWith("../") ? toPosix(real) : null;
 }
 
+/**
+ * The path from the root a target's links lead to when they stay inside it,
+ * or the target as written. A structure rule reads the tree by name, where a
+ * link is no directory, so it reads the folder the link leads to, as a text
+ * rule reads through it. A real path that differs only in case is no link:
+ * the target is left as written, for the rule to find missing as Linux would.
+ */
+async function linkedInside(target: string, options: { root: string; io: Io }): Promise<string> {
+  const written = toPosix(path.relative(options.root, path.resolve(options.root, target)));
+  let real: string;
+  try {
+    const [root, resolved] = await Promise.all([options.io.realpath(options.root), options.io.realpath(path.resolve(options.root, target))]);
+    real = toPosix(path.relative(root, resolved)) || ".";
+  } catch {
+    return target;
+  }
+  // Stryker disable next-line MethodExpression,ConditionalExpression: on Linux, where the sweep runs, a miscased target has no real path, and a target the parser has made normal is its own real path unless a link leads elsewhere, so the comparison decides nothing there; tests/structure.test.ts kills both where case is ignored.
+  return real.toLowerCase() === written.toLowerCase() ? target : real;
+}
+
 /** A rule's targets that a link leads out of the root, as its failure. */
 function outsideTargets(outside: readonly string[]): string {
   const one = outside.length === 1;
@@ -1288,10 +1308,16 @@ async function executeStructureAssertion(
   if (outside.length > 0) {
     return { ...base, ok: false, actual: 0, message: outsideTargets(outside), matches: [], durationMs: elapsed(startedAt) };
   }
+  // A link inside the root is read as the folder it leads to, and its files
+  // are named where they are, which the warning says.
+  const targets = await Promise.all(assertion.targets.map((target) => linkedInside(target, options)));
+  assertion.targets.forEach((target, at) => {
+    if (targets[at] !== target) warnings.push(`target ${target} is a link, read as ${targets[at]}, where it leads`);
+  });
   const check = await checkStructure(
     query,
     {
-      targets: assertion.targets,
+      targets,
       globs: search.globs,
       excludeGlobs: search.excludeGlobs,
       scope: search.scope,

@@ -169,6 +169,13 @@ is deprecated before it goes, is spec-core's
 
 ### Fixed
 
+- **A structure rule reads a target that is a link inside the root.**
+  `target="src/alias"`, a link to `src/real`, failed with "target path does
+  not exist" while a text rule read through it. The rule now reads the folder
+  the link leads to, names its files where they are, and warns that the target
+  is a link and where it leads. A link that leaves the root still fails, and a
+  link met inside the tree is still not followed (ADR-0013, amended
+  2026-12-06).
 - **`check_claims` findings carry `severity`.** The MCP server's
   `check_claims` answered without the family's `severity` on each finding,
   which `spec-guard claims --json` writes; the finding carries

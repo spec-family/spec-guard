@@ -96,6 +96,35 @@ describe('a rule whose target leaves the root through a link', () => {
     expect(await linkedOutside('src/a.ts', { root: '/repo', io })).toBeNull();
   });
 
+  it('reads a structure rule\'s target that is a link inside the root as the folder it leads to, and says so', async () => {
+    const { root } = await linked();
+    const named = await run(root, '<!-- @assert-structure target="src/alias" pattern="*.js" -->');
+    expect(named).toMatchObject({ ok: false, actual: 1 });
+    expect(named.matches.map((match) => match.file)).toEqual(['src/real/y.ts']);
+    expect(named.warnings).toEqual(['target src/alias is a link, read as src/real, where it leads']);
+    // A folder under the link, and one beside it written as it is: only the link is said.
+    const under = await run(root, '<!-- @assert-structure target="src/alias, src/real" pattern="*.ts" -->');
+    expect(under).toMatchObject({ ok: true, actual: 0 });
+    expect(under.warnings).toEqual(['target src/alias is a link, read as src/real, where it leads']);
+    expect(await run(root, '<!-- @assert-structure target="src" required="alias/y.ts" -->')).toMatchObject({ ok: false });
+    expect(await run(root, '<!-- @assert-structure target="src/alias" required="y.ts" -->')).toMatchObject({ ok: true });
+  });
+
+  it('reads a structure rule\'s target that is a link to the root as the root', async () => {
+    const { root } = await linked();
+    await fsp.symlink(root, path.join(root, 'src', 'top'), 'junction');
+    const result = await run(root, '<!-- @assert-structure target="src/top" pattern="*" -->');
+    expect(result).toMatchObject({ ok: true });
+    expect(result.warnings).toEqual(['target src/top is a link, read as ., where it leads']);
+  });
+
+  it('reads a structure rule\'s target that is no link as written, and one that is not there as missing', async () => {
+    const { root } = await linked();
+    expect((await run(root, '<!-- @assert-structure target="src/real" pattern="*.ts" -->')).warnings).toEqual([]);
+    expect((await run(root, '<!-- @assert-structure target="." pattern="*" exclude="src/vendor" -->')).warnings).toEqual([]);
+    expect(await run(root, '<!-- @assert-structure target="src/gone" pattern="*" -->')).toMatchObject({ ok: false, message: 'target path does not exist: src/gone' });
+  });
+
   it('reads a link that stays inside the root as it did', async () => {
     const { root } = await linked();
     expect(await run(root, '<!-- @assert-count target="src/alias" symbol="export const y" expected="1" -->')).toMatchObject({ ok: true });

@@ -812,10 +812,9 @@ describe('what every structure rule shares with the others', () => {
       ok: false,
       listed: ['packages/a  missing lib/package.json'],
     });
-    expect(await one(root, '<!-- @assert-structure target="packages/a/lib" pattern="*" -->')).toMatchObject({
-      ok: false,
-      message: 'target path does not exist: packages/a/lib',
-    });
+    // A target that is a link inside the root is read as the folder it leads
+    // to (round 30), where it read as missing.
+    expect(await one(root, '<!-- @assert-structure target="packages/a/lib" pattern="*" -->')).toMatchObject({ ok: true, actual: 0 });
   });
 });
 
