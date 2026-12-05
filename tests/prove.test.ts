@@ -975,7 +975,8 @@ describe('spec-guard prove', () => {
     const document = JSON.parse(out) as { schemaVersion: number; ok: boolean; summary: object; results: Array<{ outcome: string; spec: object }> };
     expect(document.schemaVersion).toBe(2);
     expect(document.ok).toBe(false);
-    expect(document.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, inactive: 0 });
+    // The rules counted, then the findings by severity: the survivor an error, the unprovable rule a note.
+    expect(document.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, inactive: 0, errors: 1, warnings: 0, notes: 1 });
     expect(document.results.map((result) => [result.outcome, result.spec])).toEqual([
       ['killed', { file: 'docs/rules.md', line: 1, column: 1 }],
       ['survived', { file: 'docs/rules.md', line: 2, column: 1 }],
@@ -1286,7 +1287,8 @@ describe('the report, rendered', () => {
       ok: false,
       root: ROOT,
       durationMs: 1234.568,
-      summary: REPORT.summary,
+      // Two survivors and an unreadable directive are errors; the unprovable rule a note.
+      summary: { ...REPORT.summary, errors: 3, warnings: 0, notes: 1 },
       // A rule that survived, then one no violation could be made for, in
       // report order, then a directive that could not be read.
       findings: [

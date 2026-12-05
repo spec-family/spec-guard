@@ -383,7 +383,7 @@ describe('tools/list', () => {
     }
     expect(listed.tools.map((entry) => (entry['outputSchema'] as { required: string[] }).required)).toEqual([
       ['root', 'specFiles', 'results', 'documents', 'errors'],
-      ['ok', 'paths', 'rules', 'failures', 'findings'],
+      ['tool', 'toolVersion', 'command', 'schemaVersion', 'ok', 'paths', 'rules', 'failures', 'findings'],
       ['root', 'results', 'rules'],
       ['ok', 'totals', 'claims', 'findings'],
     ]);
@@ -634,6 +634,11 @@ describe('check_architecture', () => {
     const structured = called.structuredContent as Record<string, unknown>;
     expect(called).not.toHaveProperty('isError');
     expect(structured).toMatchObject({
+      // The family's envelope: its own document, at its first version.
+      tool: 'spec-guard',
+      toolVersion: '9.9.9',
+      command: 'check_architecture',
+      schemaVersion: 1,
       ok: false,
       paths: null,
       rules: { inForce: 3, checked: 3, passed: 2, failed: 1 },

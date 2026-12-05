@@ -666,6 +666,17 @@ export function runFindings(report: Pick<RunResult, 'results' | 'errors'>) {
   ];
 }
 
+/**
+ * The findings counted by severity, as the family's `summary` counts them
+ * (spec-core's ADR-0005, amended 2026-11-12). Written beside a document's own
+ * counts, whose names none of these take. A run and prove find nothing
+ * that is a warning.
+ */
+function severityCounts(findings: ReadonlyArray<{ severity: 'error' | 'note' }>): { errors: number; warnings: number; notes: number } {
+  const count = (severity: 'error' | 'note'): number => findings.filter((entry) => entry.severity === severity).length;
+  return { errors: count('error'), warnings: 0, notes: count('note') };
+}
+
 /** A report's grammar for a script: its mode, and under strict what it allows. */
 function grammarJson(grammar: Grammar | undefined): { mode: Grammar['mode']; allow?: string[] } {
   const read = grammar ?? LENIENT;
@@ -674,6 +685,7 @@ function grammarJson(grammar: Grammar | undefined): { mode: Grammar['mode']; all
 
 /** Machine-readable output for CI consumers. */
 export function formatJson(report: RunResult, options: { version?: string } = {}): string {
+  const findings = runFindings(report);
   return JSON.stringify(
     {
       ...envelope('check', RUN_FORMAT_VERSION, options),
@@ -688,9 +700,10 @@ export function formatJson(report: RunResult, options: { version?: string } = {}
       // reads it here rather than trust a configuration it cannot see.
       grammar: grammarJson(report.grammar),
       durationMs: Math.round(report.durationMs * 1000) / 1000,
-      summary: report.summary,
+      // The assertions counted, then the findings by severity.
+      summary: { ...report.summary, ...severityCounts(findings) },
       // `results` holds every assertion run, passed or not.
-      findings: runFindings(report),
+      findings,
       specFiles: report.specFiles,
       // Written only when a pattern matched no file, as JSON leaves out what
       // is undefined: the document of a run whose every pattern matched is
@@ -1109,6 +1122,18 @@ function proveMessage(result: ProveResult): string {
 
 /** What `spec-guard prove` found, for a script. */
 export function formatProveJson(report: ProveReport, options: { version?: string } = {}): string {
+  // A rule that survived, one no violation could be made for, then a
+  // directive that could not be read: a rule seen to fail is no finding.
+  const findings = [
+    ...report.results.flatMap((result) =>
+      result.outcome === 'survived'
+        ? [finding('rule-cannot-fail', 'error', proveMessage(result), SURVIVED_HINT, result.location)]
+        : result.outcome === 'unprovable'
+          ? [finding('rule-unprovable', 'note', proveMessage(result), UNPROVABLE_HINT, result.location)]
+          : [],
+    ),
+    ...report.errors.map(errorFinding),
+  ];
   return JSON.stringify(
     {
       ...envelope('prove', PROVE_FORMAT_VERSION, options),
@@ -1116,19 +1141,9 @@ export function formatProveJson(report: ProveReport, options: { version?: string
       ...(report.nothingVerified === true ? { nothingVerified: true } : {}),
       root: report.root,
       durationMs: Math.round(report.durationMs * 1000) / 1000,
-      summary: report.summary,
-      // A rule that survived, one no violation could be made for, then a
-      // directive that could not be read: a rule seen to fail is no finding.
-      findings: [
-        ...report.results.flatMap((result) =>
-          result.outcome === 'survived'
-            ? [finding('rule-cannot-fail', 'error', proveMessage(result), SURVIVED_HINT, result.location)]
-            : result.outcome === 'unprovable'
-              ? [finding('rule-unprovable', 'note', proveMessage(result), UNPROVABLE_HINT, result.location)]
-              : [],
-        ),
-        ...report.errors.map(errorFinding),
-      ],
+      // The rules counted, then the findings by severity.
+      summary: { ...report.summary, ...severityCounts(findings) },
+      findings,
       specFiles: report.specFiles,
       unmatchedSpecs: report.unmatchedSpecs,
       results: report.results.map((result) => ({

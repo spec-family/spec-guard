@@ -17,7 +17,7 @@ import { ClaimsError, findClaimsReport, type ClaimsConfig } from './claims.js';
 import { formatImpact, ImpactError, impactDocument, impactOf, type ImpactPath } from './impact.js';
 import { nodeIo, readText, type Io } from './io.js';
 import { overlayIo } from './overlay.js';
-import { formatClaims, formatReport, runFindings, unmatchedClause } from './reporter.js';
+import { envelope, formatClaims, formatReport, runFindings, unmatchedClause } from './reporter.js';
 import { elapsed, runSpecGuard, type RunOptions } from './runner.js';
 import {
   answerQuery,
@@ -137,6 +137,15 @@ const GET_RULES = {
   annotations: READ_ONLY,
 };
 
+/**
+ * The version of check_architecture's structured content, which carries the
+ * family's envelope since round 30 (spec-core's ADR-0005: an MCP server's
+ * `structuredContent` follows when its tool next changes). Its own document,
+ * not the run's `--json`, so its own command and version: 1, the first it
+ * states.
+ */
+export const CHECK_ARCHITECTURE_SCHEMA_VERSION = 1;
+
 const CHECK_ARCHITECTURE = {
   name: 'check_architecture',
   title: 'Check the architecture rules',
@@ -162,7 +171,7 @@ const CHECK_ARCHITECTURE = {
     },
     additionalProperties: false,
   },
-  outputSchema: answer(['ok', 'paths', 'rules', 'failures', 'findings']),
+  outputSchema: answer(['tool', 'toolVersion', 'command', 'schemaVersion', 'ok', 'paths', 'rules', 'failures', 'findings']),
   annotations: READ_ONLY,
 };
 
@@ -438,6 +447,7 @@ export function createMcpHandler(options: McpServerOptions): (message: unknown) 
         ? `all ${inForce} rules in force`
         : `${report.summary.total} of ${inForce} rules in force - the ones that govern or are stated in ${paths.map((query) => query.path).join(', ')}`;
     const structured = {
+      ...envelope('check_architecture', CHECK_ARCHITECTURE_SCHEMA_VERSION, { version: options.version }),
       ok: report.ok,
       // Why `ok` is false when nothing failed, under strict: see ADR-0010.
       ...(report.nothingVerified === true ? { nothingVerified: true } : {}),

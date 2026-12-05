@@ -797,12 +797,19 @@ since a field removed moves it.
   note); then each directive that could not be read (`invalid-directive`),
   with `raw` beside it. `errors` is gone. `results` keeps every assertion
   run, passed or not, since a passed assertion is no finding and a script
-  that audits what ran reads it there.
+  that audits what ran reads it there. `summary` counts the findings by
+  severity, in `errors`, `warnings` and `notes`, beside the counts it
+  had, whose names none of those take: a field added, in the same move.
 - **`check_architecture` answers with `findings` too**, built by the same
   function as the run's `--json`, in place of its `errors`; `failures`
-  stays for the matches it marks in the queried paths. Its answer takes no
-  envelope yet.
-- **What stays**: `summary` counts assertions, not findings by severity,
-  since the round-30 column does not ask for that; `query` and `impact` keep
+  stays for the matches it marks in the queried paths. ADR-0005 has an MCP
+  server's structured content follow the envelope when its tool next
+  changes, and this is that change: the answer starts with `tool`,
+  `toolVersion`, `command` and `schemaVersion`, and `outputSchema`
+  requires them. It is a document of its own, not the run's `--json`, so
+  its `command` is `check_architecture` and its `schemaVersion` 1, the
+  first it states. It counts no findings by severity yet: its `rules` count
+  the rules, as before.
+- **What stays**: `query` and `impact` keep
   their own `errors`, which are documents with no findings; SARIF, GitHub and
   GitLab output are as they were.

@@ -22,9 +22,13 @@ is deprecated before it goes, is spec-core's
   each failed assertion (for `prove`, each rule that survived or could not
   be proved) and each directive that could not be read, with `rule`,
   `severity`, `message`, `hint`, `file`, `line` and `column`, and drop
-  `errors`; `results` still holds every assertion run. The MCP server's
-  `check_architecture` answers with `findings` in place of `errors`
-  (spec-core's ADR-0005, amended 2026-11-12; ADR-0012, amended 2026-12-06).
+  `errors`; `results` still holds every assertion run. Their `summary`
+  counts the findings by severity too, in `errors`, `warnings` and
+  `notes`, beside the counts it had. The MCP server's `check_architecture`
+  answers with `findings` in place of `errors`, after the family's
+  envelope: `tool`, `toolVersion`, `command` (`check_architecture`) and
+  `schemaVersion` (1) (spec-core's ADR-0005, amended 2026-11-12; ADR-0012,
+  amended 2026-12-06).
   Upgrading: read `schemaVersion`, which is 2, and read a directive that
   could not be read from the `findings` whose `rule` is
   `invalid-directive`, its place in `file`, `line` and `column` where

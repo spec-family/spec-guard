@@ -80,6 +80,12 @@ describe('a run in JSON', () => {
     expect(passed).not.toHaveProperty('hint');
   });
 
+  it('counts the findings by severity in the summary, beside the assertions it counts', async () => {
+    const { summary } = await document();
+
+    expect(summary).toEqual({ specs: 1, total: 2, passed: 1, failed: 1, skipped: 0, inactive: 0, errors: 2, warnings: 0, notes: 0 });
+  });
+
   it('gives a directive that could not be read the rule its annotation has', async () => {
     const error = (await document()).findings[1];
 
