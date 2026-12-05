@@ -4,6 +4,9 @@
 
 Accepted.
 
+A strict grammar, opt-in, and the JSON report's `directives`, the list of
+what was read, are [ADR-0021](0021-a-strict-grammar-and-what-was-read.md).
+
 ## Context
 
 An executable assertion has to live inside a Markdown document without changing

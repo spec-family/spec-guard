@@ -16,7 +16,7 @@ import { expandSpecs, toPosix } from './glob.js';
 import { nodeIo, type Io } from './io.js';
 import { createMemo, NO_MEMO, type Memo } from './memo.js';
 import { parseDocument } from './parser.js';
-import type { Directive, DirectiveError, MaskedDirective, SpecStatus, SpecWarning } from './types.js';
+import type { Directive, DirectiveComment, DirectiveError, MaskedDirective, SpecStatus, SpecWarning } from './types.js';
 
 /**
  * A document's text, from its bytes.
@@ -56,6 +56,8 @@ export interface SpecDocument {
    * document a list in `ignoreStatus` matches, whose status is not read.
    */
   status?: SpecStatus;
+  /** Its directive-shaped comments as written, when it has one (ADR-0021). */
+  comments?: DirectiveComment[];
   /**
    * Whether the document is in force by its own account: it declares no status,
    * or a status that does not withhold it, or its status is not read.
@@ -246,6 +248,8 @@ function parseSpecs(root: string, files: string[], sources: ReadonlyArray<Buffer
       relativeFile,
       ...(parsed.title === undefined ? {} : { title: parsed.title }),
       ...(status === undefined ? {} : { status }),
+      // Stryker disable next-line ConditionalExpression: a document whose comments are undefined is read as one with none (`document.comments ?? []`)
+      ...(parsed.comments === undefined ? {} : { comments: parsed.comments }),
       inForce: status?.active ?? true,
       directives: parsed.directives,
     });

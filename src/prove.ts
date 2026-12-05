@@ -53,6 +53,7 @@ export type ProveOptions = Pick<
   | 'defaultSkips'
   | 'comments'
   | 'roots'
+  | 'grammar'
   | 'exclude'
   | 'ignoreStatus'
   | 'concurrency'

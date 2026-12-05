@@ -131,9 +131,64 @@ export interface MaskedDirective {
   inside: MaskedContext;
 }
 
+/** How an attribute's value was written: `"x"`, `'x'`, `x`, or not at all. */
+export type AttributeQuoting = 'double' | 'single' | 'unquoted' | 'bare';
+
+/** An attribute as written, its name lowercased and its value unescaped as it is read. */
+export interface WrittenAttribute {
+  name: string;
+  value: string;
+  quoting: AttributeQuoting;
+}
+
+/**
+ * A directive-shaped comment as written: `<!-- @assert-...`, read or not.
+ * ADR-0021.
+ *
+ * Kept whatever the grammar, so a document is parsed once for both: what the
+ * strict grammar refuses in it is `strict`, applied where the run's grammar
+ * is known. A gate reads these, through a report's `directives`, rather than
+ * a parser of its own.
+ */
+export interface DirectiveComment {
+  location: SourceLocation;
+  /** The kind, lowercased: `assert-count`, or another tool's `spec-...`. */
+  kind: string;
+  /** In written order, a repeated one each time it is written. */
+  attributes: WrittenAttribute[];
+  /** What the strict grammar refuses in it, when it refuses something. Never set where `notRead` says it is in code. */
+  strict?: string;
+  /** Why no grammar reads it: what hides it, or that it is never closed. */
+  notRead?: string;
+  /** The comment as written, or its first line when it is never closed. */
+  raw: string;
+}
+
+/** What became of a directive in a run, in its report's `directives`. ADR-0021. */
+export type DirectiveOutcome = 'passed' | 'failed' | 'invalid' | 'not-run';
+
+/** One directive-shaped comment of a spec read, and what the run did with it. */
+export interface DirectiveRecord {
+  location: SourceLocation;
+  kind: string;
+  attributes: WrittenAttribute[];
+  outcome: DirectiveOutcome;
+  /** Why it is `invalid` (the error's message) or `not-run`. */
+  reason?: string;
+}
+
+/** Which directive grammar a run reads. ADR-0021. */
+export interface Grammar {
+  mode: 'lenient' | 'strict';
+  /** Under strict, the attributes that widen a match a rule may write: `regex`, `ignore-case`. */
+  allow: readonly string[];
+}
+
 export interface ParseResult {
   directives: Directive[];
   errors: DirectiveError[];
+  /** Every directive-shaped comment, in document order, when there is one. */
+  comments?: DirectiveComment[];
   /** The document's declared status, when it declares one. */
   status?: SpecStatus;
   /** Present only when there is something to say. */
@@ -468,6 +523,13 @@ export interface RunReport {
    * read as code by accident is not a rule gone quiet without a word.
    */
   maskedDirectives?: MaskedDirective[];
+  /**
+   * Every directive-shaped comment of the specs read, in file and document
+   * order, and what became of it: the one list a gate reads (ADR-0021).
+   */
+  directives?: DirectiveRecord[];
+  /** The grammar the directives were read with. */
+  grammar?: Grammar;
   /**
    * The project's exclusions, added to every rule that takes `exclude`, and
    * empty when there were none.

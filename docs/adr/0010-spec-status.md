@@ -721,7 +721,7 @@ ADR-0005 records the reading for the family (round 30).
 A document that already had a status keeps it: a list item could only become
 the label where no other form, and no earlier label line, had decided.
 
-<!-- @assert-count target="src/parser.ts" symbol="(?:[-*+][ \\t]+)?" expected="1" reason="the label may open a bullet list item, as MADR 2 writes it" -->
+<!-- @assert-count target="src/parser.ts" symbol="(?:[-*+][ \t]+)?" expected="1" reason="the label may open a bullet list item, as MADR 2 writes it" -->
 
 ## Amended 2026-12-06: where the status stands, as spec-graph reads it
 
