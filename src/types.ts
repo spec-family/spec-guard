@@ -570,7 +570,7 @@ export interface RunReport {
 export type ProveClaim = 'max' | 'min' | 'present';
 
 /** What `spec-guard prove` found for a rule. */
-export type ProveOutcome = 'killed' | 'survived' | 'unprovable';
+export type ProveOutcome = 'killed' | 'survived' | 'unprovable' | 'skipped';
 
 /** One change a violation made to the tree, in memory and nowhere else. */
 export interface TreeChange {
@@ -603,6 +603,8 @@ export interface ProveResult {
   outcome: ProveOutcome;
   /** Why no violation could be made, when the outcome is `unprovable`. */
   unprovable?: string;
+  /** Why it was not proved, when the outcome is `skipped`: its directive is unchanged since the base. */
+  skipped?: string;
   /**
    * One probe per claim a violation could be made for, in order: the maximum,
    * then the minimum. A rule survives when any probe survives.
@@ -622,6 +624,8 @@ export interface ProveReport {
     killed: number;
     survived: number;
     unprovable: number;
+    /** Rules not proved because their directive is unchanged since the base (`--base`). */
+    unchanged: number;
     /** Rules not proved because their document is not in force. */
     inactive: number;
   };

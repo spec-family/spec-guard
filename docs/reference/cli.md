@@ -44,6 +44,7 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 | `--max-snippets <n>` | Failure snippets per assertion (default 5) |
 | `--concurrency <n>` | Search passes in flight at once, 1 or more (default 8); for `prove`, the rules proved at once |
 | `--depth <n>` | `impact` only: follow dependents at most `n` imports away (default: all) |
+| `--base <file>` | `prove` only: prove only the rules whose directive changed since the run report `--json` wrote in `file`, made at the commit a change starts from. A rule skipped as unchanged is not proved again against code changed since. A base from another release or grammar has every rule proved, with one line on stderr saying why; one that is not a run's report with `directives` is exit 2 ([prove](prove.md#against-a-base)) |
 | `--allow-empty` | Let a run, `prove` or `impact` through when no spec file matched the patterns, or when one pattern matched none beside others that did, each of which is exit 2 without it; such a pattern is still named on stderr (about the run, not an assertion) |
 | `--color` / `--no-color` | Force colour on or off. Without either flag, `NO_COLOR` set to anything turns it off; otherwise `FORCE_COLOR` turns it on, and `FORCE_COLOR=0` or `FORCE_COLOR=false` off; otherwise `TERM=dumb` turns it off; otherwise a terminal has colour. `NO_COLOR` or `FORCE_COLOR` set to nothing is as unset |
 | `--ascii` / `--no-ascii` | Write a report in ASCII, or with the marks, on any platform. Either wins over the environment. Without either, `SPEC_GUARD_ASCII` set to anything but nothing, `0` or `false` asks for ASCII; otherwise Windows decides as below |
@@ -112,7 +113,7 @@ only one of a pair, as `query` takes `--no-color` and not `--color`, the
 other is refused for that, as it was.
 
 So is an option that takes one value and is given two: `--root`, `--format`,
-`--engine`, `--max-snippets`, `--concurrency` and `--depth`. The later of the
+`--engine`, `--max-snippets`, `--concurrency`, `--depth` and `--base`. The later of the
 two used to be read, and nothing said the earlier had been given. And so is
 `--json` beside a `--format` that names another format, since `--json` is
 `--format json`: `--json --format sarif` wrote SARIF, and

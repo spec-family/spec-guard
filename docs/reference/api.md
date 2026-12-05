@@ -49,7 +49,11 @@ with the built-in scanner.
 `proveSpecGuard` is `spec-guard prove` for a caller: it takes the options that
 decide whether a rule passes, and an `io` too, and returns each rule's outcome
 with the violations it was shown. `overlayIo` is the door it makes them behind,
-and is there for a caller who wants to try a change of its own.
+and is there for a caller who wants to try a change of its own. Its `base`
+takes the directives a run at the base read and passed, as `readBase` gives
+them from that run's `--json` (`passed`), and skips the rules unchanged
+since, with the outcome `skipped`; `baseMismatch` says when a base from
+another release or grammar cannot say which rules those are.
 
 `findCitations` and `impactOf` are `spec-guard cites` and `spec-guard impact`,
 and take an `io` as well; so do `loadRuleSet` and `queryRules`. Each command's

@@ -24,6 +24,8 @@ import { literal } from './literal.js';
 import { createMcpHandler, serveStdio } from './mcp.js';
 import { formatQuery, formatQueryJson, queryRules, resolveQueryPath } from './query.js';
 import { proveSpecGuard } from './prove.js';
+import { BaseError, baseMismatch, readBase, type BaseReport } from './base.js';
+import { LENIENT } from './grammar.js';
 import {
   citesAnnotations,
   claimsAnnotations,
@@ -121,6 +123,8 @@ export interface CliOptions {
   paths: string[];
   /** How many imports away `spec-guard impact` follows dependents; all of them when absent. */
   depth?: number;
+  /** The run report `spec-guard prove` takes as its base, resolved: only the rules changed since it are proved. */
+  base?: string;
   /** The documents comments cite, from a configuration; derived from the specs when absent. */
   cites?: CiteFamily[];
   /** The claims check's entry, from the configuration alone. */
@@ -243,6 +247,9 @@ Options
       --max-snippets <n>  Failure snippets per assertion (default: ${DEFAULT_MAX_SNIPPETS})
       --concurrency <n>   Assertions executed, or rules proved, in parallel, 1 or more (default: ${DEFAULT_CONCURRENCY})
       --depth <n>         impact: follow dependents at most n imports away (default: all)
+      --base <file>       prove: prove only the rules whose directive changed since the run report
+                          (--json) in file. A rule skipped as unchanged is not proved again
+                          against code changed since the base
       --allow-empty       Let a run, prove or impact through when no spec file matched, or when
                           one pattern matched none beside others that did (not an assertion)
       --color/--no-color  Force colour on or off (NO_COLOR, FORCE_COLOR and TERM=dumb are honoured)
@@ -320,7 +327,11 @@ Directives
 prove adds, changes or removes files in memory only - never on disk - to make
 the violation each rule forbids, and runs the rule over that tree. A rule that
 still passes survived, and exits 1; one no violation could be made for is
-unprovable, and exits 1 under --strict.
+unprovable, and exits 1 under --strict. With --base, a rule whose directive the
+base report's run read and passed, written the same in the same spec, is
+skipped as unchanged: the base's own proof proved it, against the code as it
+was there, and a change to its target's code alone does not prove it again. A
+base from another release or grammar has every rule proved, and says why.
 
 cites reads comment text only - not strings, not Markdown - for ids such as
 ADR-0007, ADR-7 and ADR-007, which are one document. A ghost citation names no
@@ -770,6 +781,14 @@ export function parseArgs(argv: readonly string[], cwd: string): CliOptions {
         options.concurrency = concurrency;
         set.add('concurrency');
         asks(concurrency, value);
+        break;
+      }
+      case '--base': {
+        if (command !== 'prove') throw new UsageError('Option --base applies only to spec-guard prove.');
+        const value = nextValue();
+        if (value.trim() === '') throw new UsageError(`Option ${name} expects a run report written by --json, got ${JSON.stringify(value)}.`);
+        options.base = path.resolve(cwd, value);
+        asks(options.base, value);
         break;
       }
       case '--depth': {
@@ -1222,10 +1241,27 @@ async function runMcp(options: CliOptions, commandLine: CliOptions, io: CliIO, u
  * failing is analysis that could not be completed.
  */
 async function runProve(options: CliOptions, io: CliIO, use: ConfigUse | undefined): Promise<number> {
+  let base: BaseReport | undefined;
+  if (options.base !== undefined) {
+    // A base that cannot be read cannot say what is unchanged: exit 2, never
+    // a proof that skipped what it guessed was proved.
+    try {
+      base = readBase(await readText(nodeIo, options.base), path.relative(io.cwd, options.base) || options.base);
+    } catch (error) {
+      io.stderr(`spec-guard: ${error instanceof BaseError ? error.message : `the base report ${options.base} cannot be read: ${error instanceof Error ? error.message : String(error)}`}`);
+      return EXIT_ERROR;
+    }
+    const mismatch = baseMismatch(base, { version: version(), grammar: grammarFor(options) ?? LENIENT });
+    if (mismatch !== undefined) {
+      io.stderr(`spec-guard: ${mismatch}`);
+      base = undefined;
+    }
+  }
   let report;
   try {
     report = {
       ...(await proveSpecGuard({
+        ...(base === undefined ? {} : { base: base.passed }),
         patterns: options.patterns,
         root: options.root,
         allowMissingTargets: options.allowMissingTargets,

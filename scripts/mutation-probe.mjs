@@ -698,6 +698,7 @@ async function main() {
     ['demo', ['query', 'src', '--spec', 'docs/adr/0002-failing.md']], ['demo', ['query', '../x']],
     ['demo', ['prove']], ['demo', ['prove', '--format', 'json']], ['demo', ['prove', '--format', 'sarif']], ['demo', ['prove', '--strict', '--verbose']],
     ['demo', ['prove', '--format', 'github']], ['demo', ['prove', '--format', 'gitlab']], ['demo', ['prove', 'docs/adr/0001-passing.md']],
+    ['demo', ['prove', '--base', 'no-base.json'], 2],
     ['demo', ['cites']], ['demo', ['cites', 'src', '--format', 'json']],
     ['demo', ['impact', 'src/services/BillingService.ts']], ['demo', ['impact', 'src/services', '--depth', '1', '--format', 'json']],
     ['cites', []], ['cites', ['--verbose']], ['cites', ['--ignore-status']], ['cites', ['--format', 'json']], ['cites', ['--format', 'sarif']],
@@ -718,6 +719,7 @@ async function main() {
     ['--nonsense'], ['--format'], ['--format', 'yaml'], ['--engine', 'nope'], ['--max-snippets', '-1'], ['--max-snippets'],
     ['--root'], ['--root', '--verbose'], ['--depth', 'x'], ['--watch', '--format', 'json'], ['--spec'], ['--exclude', '!src'], ['query'], ['impact'], ['cites', '--verbose'],
     ['--root', ''], ['-r', ' '], ['--concurrency', '0'], ['--exclude', ','], ['--strict=false'], ['--default-skips=false'], ['--allow-empty=false'], ['--help=no'],
+    ['--base', 'base.json'], ['prove', '--base', ''], ['prove', '--base'],
     ['--ascii', '--no-ascii'], ['prove', '--no-ascii', '--ascii'], ['query', 'src', '--no-ascii'], ['impact', 'src', '--no-ascii'], ['mcp', '--ascii'], ['--ascii=false'],
   ];
   /** Options the help names that no invocation here passes, each with why. */

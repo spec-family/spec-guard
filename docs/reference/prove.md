@@ -43,6 +43,34 @@ when one is unprovable. It takes the run's `--root`, `--spec`, `--exclude`,
 configuration's specs, exclusions, strictness and concurrency. The report
 lists the rules in the order the specs state them at any concurrency.
 
+## Against a base
+
+A proof takes about fifty times as long as a run. A pull request that changes
+one rule of a thousand need prove only that one, since the proof of its base
+commit proved the rest:
+
+```bash
+git worktree add ../base "$BASE_SHA"
+(cd ../base && npx --no-install @spec-family/spec-guard --json > ../base.json)
+spec-guard prove --base ../base.json
+```
+
+`--base` takes the report a run's `--json` wrote at the base. A rule whose
+directive that run read and passed, in the same spec, of the same kind, with
+the same attributes written the same way in the same order, is **skipped**:
+listed under `--verbose` as `unchanged since the base, not proved`, counted
+in `summary.unchanged`, and written in JSON with `"outcome": "skipped"` and
+`"skipped": "unchanged since the base"`. Its line is not compared, so a rule
+moved is not changed. A rule the base failed, refused or did not run is proved.
+
+A skipped rule is not proved against the code as it is now. Whether a rule can
+fail rarely turns on the code, but a target removed or a glob that no longer
+reaches the code it was written for is found by a full proof, not by this one:
+run one on the default branch. A base from another release, or one that read
+the directives with another grammar, has every rule proved, and stderr says
+why in one line. A base that is not a run's report with `directives` is
+refused, exit 2. Nothing runs git: the caller makes the base.
+
 A kill means the rule can fail, not that it catches the way the code is
 written: `module="src/db.ts"` is killed by `import 'src/db.ts'` though every
 file imports `./db.js`. [ADR-0016](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0016-rules-seen-to-fail.md) has the

@@ -772,7 +772,7 @@ describe('the report', () => {
 
   it('counts each outcome, and is not ok while a rule survives', async () => {
     const report = await prove(RULES);
-    expect(report.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, inactive: 0 });
+    expect(report.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, unchanged: 0, inactive: 0 });
     expect(report.ok).toBe(false);
     expect(report.specFiles).toEqual(['docs/rules.md']);
     expect(report.root).toBe(ROOT);
@@ -976,7 +976,7 @@ describe('spec-guard prove', () => {
     expect(document.schemaVersion).toBe(2);
     expect(document.ok).toBe(false);
     // The rules counted, then the findings by severity: the survivor an error, the unprovable rule a note.
-    expect(document.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, inactive: 0, errors: 1, warnings: 0, notes: 1 });
+    expect(document.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, unchanged: 0, inactive: 0, errors: 1, warnings: 0, notes: 1 });
     expect(document.results.map((result) => [result.outcome, result.spec])).toEqual([
       ['killed', { file: 'docs/rules.md', line: 1, column: 1 }],
       ['survived', { file: 'docs/rules.md', line: 2, column: 1 }],
@@ -1136,7 +1136,7 @@ describe('the report, rendered', () => {
     ok: false,
     root: ROOT,
     durationMs: 1234.56789,
-    summary: { specs: 2, total: 4, killed: 1, survived: 2, unprovable: 1, inactive: 3 },
+    summary: { specs: 2, total: 4, killed: 1, survived: 2, unprovable: 1, unchanged: 0, inactive: 3 },
     results: [
       {
         kind: 'assert-absence',

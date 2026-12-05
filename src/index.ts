@@ -87,6 +87,8 @@ export { overlayIo, readOnce } from './overlay.js';
 export type { TreeEdit } from './overlay.js';
 
 export { proveSpecGuard, PROVE_NAME } from './prove.js';
+export { BaseError, baseMismatch, readBase } from './base.js';
+export type { BaseDirective, BaseReport } from './base.js';
 
 export {
   citeFilesError,

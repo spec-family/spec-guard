@@ -242,3 +242,36 @@ the specs state them whatever order they finish in. Measured on 200 rules
 over 2,000 files: 18.0 seconds before, 3.0 at a concurrency of 1, and 1.6 at
 8. A proof of only the rules a change touched, against a base, is the larger
 answer and is not made here.
+
+## Amended 2026-12-06: only the rules changed since a base
+
+The larger answer the amendment of 2026-11-12 left: `prove --base
+<report.json>` proves only the rules whose directive changed since a base.
+The base is the report a run's `--json` wrote at the commit a change starts
+from, whose `directives` (ADR-0021) list every directive read there and what
+became of it.
+
+- **A rule is unchanged** when the base read its directive and it passed, in
+  the same spec, of the same kind, with the same attributes written the same
+  way in the same order. Its line is not compared, so a rule moved is not
+  changed. Two written alike where the base passed one are one skipped and
+  one proved. A rule the base failed, refused or did not run was never proved
+  there, and is proved.
+- **A rule skipped** has the outcome `skipped` and `skipped: "unchanged since
+  the base"` in JSON, is counted in `summary.unchanged`, and is listed under
+  `--verbose`. It is no finding, so SARIF, GitHub and GitLab say nothing of it.
+- **The gap:** an unchanged directive whose target's code, or the
+  configuration that shapes what it reads, changed is not proved again.
+  Whether a rule can fail turns on the rule far more often than on the code,
+  but a target removed, or a glob that no longer reaches the code the rule was
+  written for, is found by a full proof and not by this one. The default
+  branch runs the full proof; `--help`, the reference and this ADR say so.
+- **Another release or another grammar** proves every rule, with one line on
+  stderr saying why: another release may read a directive written the same
+  into another rule, and another grammar reads or refuses other comments, so
+  the base's proof proved other rules than these.
+- **A base that cannot say what was read** - not JSON, not a run's report, or
+  one with no `directives`, as a report from before the strict grammar - is
+  refused, exit 2: a proof that guessed would skip a rule nobody proved.
+- **No git and no spawn.** The caller makes the base, in CI from the pull
+  request's base commit, so only the engine spawns (ADR-0001).
