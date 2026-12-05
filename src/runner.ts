@@ -1982,7 +1982,7 @@ export function planRun(
     const refused = strictErrors(document.comments ?? [], grammar, unread);
     errors.push(...refused);
     const refusedAt = new Set(refused.map((error) => locationKey(error.location)));
-    const read = refusedAt.size === 0 ? document.directives : document.directives.filter((directive) => !refusedAt.has(locationKey(directive.location)));
+    const read = document.directives.filter((directive) => !refusedAt.has(locationKey(directive.location)));
     // A list is no `true`: the documents it names were read in force.
     if (!document.inForce && options.ignoreStatus !== true) {
       // A document is only ever out of force because of a status it declares.

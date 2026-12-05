@@ -69,6 +69,16 @@ describe('strictProblem: what the strict grammar refuses', () => {
   });
 });
 
+describe('strictProblem: an attribute with no value, and space around its "="', () => {
+  it('says an attribute has no value where the next one follows it', () => {
+    expect(strictProblem('assert-count', ' allow-empty target="src"')).toBe('"allow-empty" has no value: write allow-empty="true"');
+  });
+
+  it('says space stands around the "=" whatever the space', () => {
+    expect(strictProblem('assert-count', ' target  ="src"')).toBe('"target" has space around its "=": write target="..."');
+  });
+});
+
 describe('writtenAttributes', () => {
   it('keeps the order, each repetition, and how each value was written', () => {
     expect(writtenAttributes(` Target="a\\"b" symbol='c' max=3 allow-empty target="d" exclude=src\\\\gen`)).toEqual([
@@ -109,6 +119,7 @@ describe('the comments a document is parsed into', () => {
       { name: 'symbol', value: 'y', quoting: 'double' },
     ]);
     expect(comments[3]!.raw).toBe('<!-- @assert-absence target="src"');
+    expect(comments[1]!.raw).toBe('<!-- @assert-absence target="src" symbol="y" -->');
   });
 
   it('keeps one in code that never closes as written to the end of its line', () => {
@@ -132,7 +143,9 @@ describe('the comments a document is parsed into', () => {
       expect.objectContaining({ kind: 'spec-link', attributes: [], notRead: 'never closed', strict: 'it is never closed: close it with -->' }),
     ]);
     const swallowed = parseDocument('<!-- @spec-link to="x"\n<!-- @assert-present file="a" -->\n', context).comments!;
-    expect(swallowed).toEqual([expect.objectContaining({ kind: 'spec-link', strict: 'it is never closed before the next comment opens: close it with -->' })]);
+    expect(swallowed).toEqual([expect.objectContaining({ kind: 'spec-link', attributes: [], strict: 'it is never closed before the next comment opens: close it with -->' })]);
+    // A comment of a kind no tool of the family writes is no directive of any, closed or not.
+    expect(parseDocument('<!-- @todo x\n<!-- @assert-present file="a" -->\n', context).comments).toBeUndefined();
     expect(parseDocument('<!-- @spec-link to="x" -->\n', context).comments).toBeUndefined();
   });
 
@@ -315,6 +328,24 @@ describe('the configuration and the flag', () => {
     const overLenient = parseArgs(['--strict-grammar'], process.cwd());
     applyConfig(overLenient, { grammar: 'lenient' });
     expect(grammarFor(overLenient)).toEqual(STRICT);
+  });
+
+  it('reads lenient by default, the grammar of a run that names none', async () => {
+    expect((await run('No rule here.\n')).grammar).toEqual({ mode: 'lenient', allow: [] });
+  });
+
+  it('takes lenient by its name, and a strict mode with no allow', () => {
+    expect(parseConfig(JSON.stringify({ specGuard: { grammar: 'lenient' } }))).toEqual({ grammar: 'lenient' });
+    expect(parseConfig(JSON.stringify({ specGuard: { grammar: { mode: 'strict' } } }))).toEqual({ grammar: { mode: 'strict' } });
+    expect(() => parseConfig(JSON.stringify({ specGuard: { grammar: { mode: 'strict', allow: ['regex', 1] } } }))).toThrow(
+      'package.json: "specGuard.grammar" has an "allow" that must be a list of regex and ignore-case, got an array.',
+    );
+  });
+
+  it('gives a proof the configuration\'s grammar', () => {
+    const options = parseArgs(['prove'], process.cwd());
+    expect(applyConfig(options, { grammar: 'strict' })?.applied).toEqual(['grammar']);
+    expect(grammarFor(options)).toEqual(STRICT);
   });
 
   it('is refused by the commands that read no rule', () => {

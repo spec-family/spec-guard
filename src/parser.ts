@@ -899,6 +899,7 @@ export function strictProblem(kind: string, body: string): string | undefined {
     if (quote !== '"' && quote !== "'") return `the value of "${name}" is not quoted: write ${name}="..."`;
     const close = body.indexOf(quote, at + 1);
     if (close === -1) return `the value of "${name}" is never closed with ${quote}`;
+    // Stryker disable next-line ArithmeticOperator: the value read from the "=" before it changes neither check below: a single-quoted value is read for a double quote, which "='" holds none of, and each backslash for the character after it, and the two hold no backslash
     const value = body.slice(at + 1, close);
     // One quoting for each value: double, and single only for a value that
     // holds a double quote, which then holds no single one.
@@ -973,6 +974,7 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
     };
     if (kind.startsWith('assert')) {
       const problem = strictProblem(match[1]!, body);
+      // Stryker disable next-line ConditionalExpression: a comment whose strict is undefined is read as one with none (grammar.ts, `comment.strict ??`)
       comments.push({ at: match.index, location, kind, attributes: writtenAttributes(body), raw, ...(problem === undefined ? {} : { strict: problem }) });
     } else if (kind.startsWith('spec-') && body.includes('<!--')) {
       // Another tool's comment: its attributes are its own, and only its shape is read here.
@@ -1078,7 +1080,8 @@ function hiddenComment(source: string, hidden: MaskedDirective & { at: number })
 function firstLine(source: string, at: number): string {
   const rest = source.slice(at);
   const ends = [rest.indexOf('\n'), rest.indexOf('\r')].filter((end) => end !== -1);
-  return ends.length === 0 ? rest : rest.slice(0, Math.min(...ends));
+  // With no end, Math.min() is Infinity, and the slice is the whole of the rest.
+  return rest.slice(0, Math.min(...ends));
 }
 
 /**
@@ -1092,7 +1095,7 @@ function unclosedDirective(source: string, view: string, from: number, starts: r
   const shape = new RegExp(DIRECTIVE_SHAPE_RE.source, 'g');
   shape.lastIndex = from;
   let match: RegExpExecArray | null;
-  let kind = '';
+  let kind: string;
   do {
     match = shape.exec(view);
     if (match === null) return undefined;

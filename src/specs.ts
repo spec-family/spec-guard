@@ -248,6 +248,7 @@ function parseSpecs(root: string, files: string[], sources: ReadonlyArray<Buffer
       relativeFile,
       ...(parsed.title === undefined ? {} : { title: parsed.title }),
       ...(status === undefined ? {} : { status }),
+      // Stryker disable next-line ConditionalExpression: a document whose comments are undefined is read as one with none (`document.comments ?? []`)
       ...(parsed.comments === undefined ? {} : { comments: parsed.comments }),
       inForce: status?.active ?? true,
       directives: parsed.directives,
