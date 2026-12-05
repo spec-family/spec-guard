@@ -104,6 +104,15 @@ describe('a prime, which is part of a name', () => {
     expect(classify(source)).toEqual([true]);
   });
 
+  it('keeps a quote after a name the name\'s where a whole character would follow, so the string after it opens', () => {
+    // `x'"' …` is the name `x'` and a string; read as a character, `'"'`
+    // would leave the `--` after it a comment.
+    for (const source of ["x'\"' -- NEEDLE\"", "f x'\"' -- NEEDLE\""]) {
+      expect(text(source, lexRanges(source, lean).strings), source).toEqual(["\"' -- NEEDLE\""]);
+      expect(classify(source), source).toEqual([false]);
+    }
+  });
+
   it('opens a literal where a word could start', () => {
     for (const source of ["(' ' -- NEEDLE)", "[',', '-'] -- NEEDLE", "f 'x' -- NEEDLE"]) {
       expect(lexRanges(source, lean).strings.length, source).toBeGreaterThan(0);
@@ -164,6 +173,12 @@ describe('a prime, which is part of a name', () => {
     ["'' -- NEEDLE", 'nothing'],
   ])('opens no literal at %j, which is %s', (source) => {
     expect(lexRanges(source, lean).strings).toEqual([]);
+    expect(classify(source)).toEqual([true]);
+  });
+
+  it('ends a guillemet name at its first », a backslash before it no escape', () => {
+    const source = '«a\\» -- NEEDLE»';
+    expect(text(source, lexRanges(source, lean).strings)).toEqual(['«a\\»']);
     expect(classify(source)).toEqual([true]);
   });
 

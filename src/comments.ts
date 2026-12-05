@@ -440,9 +440,9 @@ const PHP: CommentSyntax = {
  * `/--` and `/-!` among them: Lean reads those two as doc comments, which are
  * text to a reader all the same. A string takes backslash escapes, a raw
  * string `r#"…"#` none, and a character literal is one character or one
- * escape, held to its line as Rust's is so that a quote misread costs at most
- * the rest of it. `«…»` is an identifier with anything in it, a line break
- * too: code that holds no comment, as SQL's quoted identifier is.
+ * escape: it opens only where a whole one follows (`LEAN_CHARACTER`), so it
+ * never reaches past its line. `«…»` is an identifier with anything in it, a
+ * line break too: code that holds no comment, as SQL's quoted identifier is.
  *
  * A quote after an identifier character is part of the name, `x'`, and so is
  * an `r` before a quote, `bar"x"`: the `primes` rule.
@@ -463,7 +463,7 @@ const LEAN: CommentSyntax = {
   strings: [
     { open: 'r', close: '"', escape: false, hashes: true },
     { open: '"', close: '"', escape: true },
-    { open: "'", close: "'", escape: true, singleLine: true },
+    { open: "'", close: "'", escape: true },
     { open: '«', close: '»', escape: false },
   ],
 };
@@ -1058,9 +1058,8 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
         }
       } else {
         const lineToken = line.find((token) => startsWith(token));
-        // PHP's `#[` is an attribute (ADR-0006, amended for PHP). The test of the
-        // token is equivalent to none in PHP, whose other line token is `//`,
-        // and the character after a `//` is `/`; it says which token is meant.
+        // PHP's `#[` is an attribute (ADR-0006, amended for PHP).
+        // Stryker disable next-line ConditionalExpression: PHP's other line token is `//`, whose second character is `/`, never `[`; the test of the token says which is meant.
         if (lineToken !== undefined && (!wordComments || startsWord(source, start)) && !(attributes && lineToken === '#' && source[start + 1] === '[')) {
           // A line comment is closed by the end of the file as legitimately as
           // by a newline, so running off the end is not a lost scan.

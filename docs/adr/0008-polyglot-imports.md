@@ -965,7 +965,8 @@ cached per run: one per lakefile folder, one per candidate file.
 
 `prove` writes a Lean import at the top of a header, `import A.B`. A cycle
 rule reads JavaScript and TypeScript alone, as before; Lean refuses an import
-cycle when it builds. `sorry` and axioms are not looked for: `#print axioms`
+cycle when it builds. So the file `roots` or a lakefile finds for a module is
+what an import or layer rule matches, and no cycle rule's graph holds it. `sorry` and axioms are not looked for: `#print axioms`
 is Lean's own answer, and the reference pairs the two.
 
 <!-- @assert-count target="src/polyglot.ts" symbol="function readLean(" expected="1" reason="Lean's imports are read from the header" -->

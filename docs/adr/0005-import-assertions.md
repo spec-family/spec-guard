@@ -465,3 +465,31 @@ larger than 20 MiB, so its imports were not read: leave it out with
 exclude` (ADR-0007, amended 2026-12-05); a cycle rule fails on one its graph
 would hold. One in a language that holds no import, a large `.csv` beside
 the code, is no gap here, as a translation file is none.
+
+## Amended 2026-12-06: a package's manifest holds no import
+
+An import rule over a package's folder holds the package's own files, and
+under `--strict` its manifest failed the rule as a file whose imports were
+not read: `lakefile.toml` and `lean-toolchain` beside a Lean library, and on
+every release before this one `Cargo.toml`, `Cargo.lock` and
+`rust-toolchain` beside a crate's `src/`. A reader finds no import in any of
+them, so the false red had one fix, an `exclude` for each package, which a
+reader of the rule would take for a gap. They join the files that can hold
+no import, on the amendment of 2026-11-02's terms: a closed list of formats
+that take in no other file.
+
+- **By extension, `.toml`.** TOML has no form that takes in another file.
+  `pyproject.toml`, `Cargo.toml`, `lakefile.toml` and `rust-toolchain.toml`
+  are each one.
+- **By the whole name, as the package manager names it**: `Cargo.lock`,
+  `rust-toolchain`, `lean-toolchain`, `go.mod`, `go.sum`, `go.work`,
+  `go.work.sum`, `Pipfile`, `poetry.lock`, `uv.lock` and `yarn.lock`, the
+  manifest, lock and toolchain files of the languages whose imports are read
+  that the extension does not name. A file named otherwise, `my-Cargo.lock`,
+  stays reported.
+- **Unchanged.** YAML, XML, Markdown and CSS stay reported, for the include
+  forms above; an MSBuild project's `<Import>` is one. A manifest names
+  dependencies, as `package.json` does, and a text rule holds it.
+
+<!-- @assert-count target="src/imports.ts" symbol="const MANIFEST_NAMES" expected="1" reason="a manifest, lock or toolchain file is known by its whole name" -->
+<!-- @assert-present file="tests/manifests.test.ts" reason="a package's manifest under --strict" -->
