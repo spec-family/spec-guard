@@ -56,13 +56,34 @@ export const ANALYSABLE_EXTENSIONS: ReadonlySet<string> = new Set([...JS_EXTENSI
 
 /**
  * Text that names no module in any dialect of it: JSON and the tables and
- * plain text beside it, and an SVG, which is an image. A file like this is not
+ * plain text beside it, an SVG, which is an image, and TOML, which takes in no
+ * other file (ADR-0005, amended 2026-12-06). A file like this is not
  * one spec-guard failed to read, since no reader of its imports could find any,
  * so it is no skip to report. YAML, XML, Markdown and CSS are not here: each
  * has a form that takes in another file, `!include`, XInclude, an MDX import
  * and `@import`, and a rule over one has not seen those.
  */
-const DATA_EXTENSIONS: ReadonlySet<string> = new Set(['.json', '.jsonc', '.json5', '.jsonl', '.ndjson', '.csv', '.tsv', '.txt', '.svg']);
+const DATA_EXTENSIONS: ReadonlySet<string> = new Set(['.json', '.jsonc', '.json5', '.jsonl', '.ndjson', '.csv', '.tsv', '.txt', '.svg', '.toml']);
+
+/**
+ * A package's manifest, lock or toolchain file in a language whose imports are
+ * read, by its whole name, as the package manager names it: none of these
+ * formats takes in another file, and a rule over a package's folder holds
+ * them (ADR-0005, amended 2026-12-06). TOML is above, by its extension.
+ */
+const MANIFEST_NAMES: ReadonlySet<string> = new Set([
+  'Cargo.lock',
+  'rust-toolchain',
+  'lean-toolchain',
+  'go.mod',
+  'go.sum',
+  'go.work',
+  'go.work.sum',
+  'Pipfile',
+  'poetry.lock',
+  'uv.lock',
+  'yarn.lock',
+]);
 
 export type ReferenceKind = 'import' | 'export' | 'require' | 'dynamic-import' | 'use' | 'using';
 
@@ -761,7 +782,7 @@ export function createImportIndex(io: Io = nodeIo, memo: Memo = NO_MEMO, layout?
       return cache.size;
     },
     holdsNoImport(absolutePath: string, relativePath: string): Promise<boolean> {
-      if (DATA_EXTENSIONS.has(path.posix.extname(relativePath).toLowerCase())) return Promise.resolve(true);
+      if (DATA_EXTENSIONS.has(path.posix.extname(relativePath).toLowerCase()) || MANIFEST_NAMES.has(path.posix.basename(relativePath))) return Promise.resolve(true);
       // Several rules walk one tree, and the assets in it are the largest
       // files they meet.
       let pending = empty.get(absolutePath);
