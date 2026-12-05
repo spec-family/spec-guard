@@ -1051,7 +1051,7 @@ async function linkedInside(target: string, options: { root: string; io: Io }): 
   } catch {
     return target;
   }
-  // Stryker disable next-line MethodExpression: on Linux, where the sweep runs, a miscased target has no real path, so the case is never compared there.
+  // Stryker disable next-line MethodExpression,ConditionalExpression: on Linux, where the sweep runs, a miscased target has no real path, and a target the parser has made normal is its own real path unless a link leads elsewhere, so the comparison decides nothing there; tests/structure.test.ts kills both where case is ignored.
   return real.toLowerCase() === written.toLowerCase() ? target : real;
 }
 
