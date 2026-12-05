@@ -1,0 +1,76 @@
+name: Measure lexer
+
+# ADR-0006's measurements of a change to the comment lexer, run on a branch
+# by hand and read from the log: the differential against the release named
+# below, the Lean profile held to Lean 4's own sources, and a benchmark per
+# profile. Dispatched with `ref` set to the branch under change; never on a
+# laptop (the workspace's CI-first rule, 2026-11-11).
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: The spec-guard version on npm whose dist/comments.js the branch is compared with
+        default: '0.35.0'
+      lean4:
+        description: The leanprover/lean4 commit whose src/ the Lean profile is held to (v4.36.0)
+        default: 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    # Where the sweep and the release were measured (spec-core's ADR-0008).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Build
+        run: npm run build
+
+      # The release's own tarball, as npm serves it, outside the checkout so
+      # the repository's .npmrc does not apply. The version is passed through
+      # the environment, never written into the script.
+      - name: Baseline
+        env:
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/baseline"
+          cd "$RUNNER_TEMP/baseline"
+          npm pack "@spec-family/spec-guard@$BASELINE"
+          tar -xzf ./*.tgz
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: leanprover/lean4
+          ref: ${{ inputs.lean4 }}
+          path: lean4
+          sparse-checkout: src
+          persist-credentials: false
+
+      # Every profile the release has, over the dependencies and this
+      # repository: the ranges must not move.
+      - name: Differential
+        run: node scripts/lexer-differential.mjs --old "$RUNNER_TEMP/baseline/package/dist" --new dist node_modules src tests scripts docs
+
+      - name: Lean invariants
+        if: ${{ !cancelled() }}
+        run: node scripts/lexer-differential.mjs --lean --new dist lean4/src
+
+      - name: Benchmark
+        if: ${{ !cancelled() }}
+        run: node scripts/bench-lexer.mjs --old "$RUNNER_TEMP/baseline/package/dist" --new dist --corpus node_modules --ext .js,.mjs,.cjs --profiles javascript,c-like,rust,shell,hash --runs 7
+
+      - name: Benchmark Lean
+        if: ${{ !cancelled() }}
+        run: node scripts/bench-lexer.mjs --new dist --corpus lean4/src --ext .lean --profiles lean --runs 7
