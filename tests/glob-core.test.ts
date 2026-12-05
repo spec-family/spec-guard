@@ -1155,9 +1155,9 @@ describe('** inside a name, wherever a pattern is given', () => {
     };
     const { code, out } = await run(tree, ['docs/*.md', '--engine', 'js', '--json']);
     expect(code).toBe(EXIT_FAILED);
-    const report = JSON.parse(out.join('\n')) as { summary: { total: number; inactive: number }; errors: Array<{ spec: { file: string }; message: string }> };
+    const report = JSON.parse(out.join('\n')) as { summary: { total: number; inactive: number }; findings: Array<{ file: string; message: string }> };
     expect(report.summary.total).toBe(0);
-    expect(report.errors.map((error) => [error.spec.file, error.message])).toEqual([
+    expect(report.findings.map((entry) => [entry.file, entry.message])).toEqual([
       ['docs/draft.md', `${message}: ${SRC}.`],
       ['docs/rules.md', `${message}: ${SRC}.`],
     ]);
@@ -1317,9 +1317,9 @@ describe("a pattern past the automaton's state ceiling, wherever a pattern is gi
       ['--json', '--engine', 'js'],
     );
     expect(code).toBe(EXIT_FAILED);
-    const report = JSON.parse(out.join('\n')) as { summary: { total: number }; errors: Array<{ message: string }> };
+    const report = JSON.parse(out.join('\n')) as { summary: { total: number }; findings: Array<{ message: string }> };
     expect(report.summary.total).toBe(0);
-    expect(report.errors.map((error) => error.message)).toEqual([`Attribute "glob" has an invalid glob pattern "${LONG}": ${TOO_LARGE}.`]);
+    expect(report.findings.map((entry) => entry.message)).toEqual([`Attribute "glob" has an invalid glob pattern "${LONG}": ${TOO_LARGE}.`]);
   });
 });
 
@@ -1565,9 +1565,9 @@ describe('a brace alternative that names no path, wherever a pattern is given', 
       ['--json', '--engine', 'js'],
     );
     expect(code).toBe(EXIT_FAILED);
-    const report = JSON.parse(out.join('\n')) as { summary: { total: number }; errors: Array<{ message: string }> };
+    const report = JSON.parse(out.join('\n')) as { summary: { total: number }; findings: Array<{ message: string }> };
     expect(report.summary.total).toBe(0);
-    expect(report.errors.map((error) => error.message)).toEqual([`Attribute "glob" has an invalid glob pattern "{./}": ${NO_PATH}.`]);
+    expect(report.findings.map((entry) => entry.message)).toEqual([`Attribute "glob" has an invalid glob pattern "{./}": ${NO_PATH}.`]);
   });
 });
 
@@ -1714,8 +1714,8 @@ describe('a glob that ends in /, asked of spec-core as it was written', () => {
       ['--json', '--engine', 'js'],
     );
     expect(code).toBe(EXIT_FAILED);
-    const report = JSON.parse(out.join('\n')) as { summary: { total: number }; errors: Array<{ message: string }> };
+    const report = JSON.parse(out.join('\n')) as { summary: { total: number }; findings: Array<{ message: string }> };
     expect(report.summary.total).toBe(0);
-    expect(report.errors.map((error) => error.message)).toEqual(['Attribute "glob" has an invalid glob pattern "/./": the pattern names no path.']);
+    expect(report.findings.map((entry) => entry.message)).toEqual(['Attribute "glob" has an invalid glob pattern "/./": the pattern names no path.']);
   });
 });
