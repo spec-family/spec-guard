@@ -270,6 +270,7 @@ function withoutStruck(text: string): string {
   let rest = text;
   while (rest.startsWith('~~')) {
     const close = rest.indexOf('~~', 2);
+    // Stryker disable next-line ConditionalExpression,UnaryOperator: struck text never closed leaves a "~" first either way, before which no word begins
     if (close === -1) return rest;
     rest = rest.slice(close + 2).trimStart();
   }
@@ -665,6 +666,7 @@ function fromHeading(scan: MarkdownScan): StatusReading | undefined {
     const opens = fresh || entry;
     if (!entry && fresh) onlyList = false;
     fresh = false;
+    // Stryker disable next-line StringLiteral: only the word is read here, which the source does not decide
     const status = toStatus(text, 'heading');
     const reading = { line: line.line, text };
     if (entry && status !== undefined) last = reading;
@@ -717,15 +719,16 @@ function fromTable(scan: MarkdownScan): StatusReading | undefined {
   const view = scan.masks.structure;
   const textOf = (cell: TableCell | undefined): string => (cell === undefined ? '' : view.slice(cell.start, cell.end).trim());
   const names = (cell: TableCell): boolean => TABLE_STATUS_KEYS.has(unwrapped(cell.text).toLowerCase());
+  // Stryker disable next-line StringLiteral: only whether it is in force is read, which the source does not decide
   const withholds = (text: string): boolean => toStatus(text, 'table')?.active === false;
   // `<` and `<=` read alike: the scanner makes no row of a heading's line, so
   // no table starts on the one that ends the preamble.
   for (const table of scan.tables.filter((candidate) => candidate.line < end)) {
     const keyAt = table.headers.findIndex(names);
     const row = table.rows.length === 1 ? table.rows[0] : undefined;
-    // Every other header a name of its own: not empty, as a header over keys
-    // and values can be, and not one that names other documents.
-    const named = (cell: TableCell, at: number): boolean => at === keyAt || (cell.text.length > 0 && !IDENTIFIER_HEADERS.has(unwrapped(cell.text).toLowerCase()));
+    // Every header a name of its own: not empty, as a header over keys and
+    // values can be, and not one that names other documents. The key is one.
+    const named = (cell: TableCell): boolean => cell.text.length > 0 && !IDENTIFIER_HEADERS.has(unwrapped(cell.text).toLowerCase());
     const across = keyAt === -1 || row === undefined || !table.headers.every(named) ? undefined : { text: textOf(row.cells[keyAt]), line: row.line };
     let reading = across;
     if (table.headers.length === 2 && !(keyAt === 1 && across !== undefined)) {

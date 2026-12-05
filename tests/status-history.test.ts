@@ -119,3 +119,34 @@ describe('a table written across', () => {
     expect(parseStatus('# ADR-1\n\n| Status | Date | Note |\n| --- | --- | --- |\n| Superseded | 2024 | a |\n| Accepted | 2025 | b |\n')).toBeUndefined();
   });
 });
+
+describe('the edges of each reading', () => {
+  const table = (header: string, row: string): ReturnType<typeof parseStatus> =>
+    parseStatus(`# ADR-1\n\n${header}\n${header.replace(/[^|]+/g, ' --- ')}\n${row}\n\n## Context\n`);
+
+  it('reads an entry past the spaces after its marker', () => {
+    expect(section('-   Proposed\n-   Accepted')?.value).toBe('accepted');
+  });
+
+  it('reads only struck text that opens the value', () => {
+    expect(section('Accepted, with the ~~old~~ wording kept')?.value).toBe('accepted');
+  });
+
+  it('reads a section whose first line follows its heading directly', () => {
+    expect(parseStatus('# ADR-1\n\n## Status\nAccepted\n\n- Proposed earlier\n')?.value).toBe('accepted');
+  });
+
+  it('reads across where the header beside the key holds no status word', () => {
+    expect(table('| Status | 2024 |', '| Superseded | x |')?.value).toBe('superseded');
+  });
+
+  it('reads no table across that names no status', () => {
+    expect(table('| Date | Author | Note |', '| 2024 | A | b |')).toBeUndefined();
+    // So a status line after it is still read.
+    expect(parseStatus('# ADR-1\n\n| Date | Author | Note |\n| --- | --- | --- |\n| 2024 | A | b |\n\nStatus: Accepted\n')?.value).toBe('accepted');
+  });
+
+  it('reads two columns with the key at the right as a key and its value where a row under it names the status', () => {
+    expect(parseStatus('# ADR-1\n\n| Note | Status |\n| --- | --- |\n| Status | Superseded |\n| Date | 2024 |\n')?.value).toBe('superseded');
+  });
+});
