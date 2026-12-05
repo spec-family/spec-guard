@@ -312,7 +312,8 @@ rejected, archived or deferred, and exits 1 under --strict. A family whose
 files match no document exits 2. A spec pattern that matches no file beside
 others that do is named on stderr. Without "cites" in the configuration the
 families are read off the specs, so one kept under that pattern was not read
-and no citation of it was looked for: exit 1 under --strict. Families "cites" names lose nothing.
+and no citation of it was looked for: exit 1 under --strict. Families "cites"
+names lose nothing.
 
 impact follows the import graph backwards: relative JavaScript, TypeScript and
 Python imports that name a file. Go, Rust, C# and absolute Python imports name
