@@ -2,6 +2,7 @@ export {
   compileGlob,
   globAlternatives,
   globCovers,
+  globsApart,
   globWitness,
   isGlobSyntax,
   parseGlob,

@@ -60,7 +60,7 @@ describe('the copy of spec-core', () => {
     // pattern for every glob and path because pattern imports it, jsonrpc for
     // the MCP server's protocol, and markdown for every spec document, with
     // text because markdown imports it: ADR-0015.
-    expect(Object.keys(record.modules)).toEqual(['jsonrpc', 'markdown', 'path', 'pattern', 'text']);
+    expect(Object.keys(record.modules)).toEqual(['color', 'jsonrpc', 'markdown', 'path', 'pattern', 'report', 'text']);
   });
 
   it.each(recorded)('$file is the file that was copied', ({ file, hash }) => {

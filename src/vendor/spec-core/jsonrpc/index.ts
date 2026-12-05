@@ -1,5 +1,6 @@
 export {
   classifyRequest,
+  createClientRequester,
   createMcpServer,
   envelopeIssue,
   isObject,
@@ -25,6 +26,8 @@ export {
 } from './mcp.js';
 export type {
   ByteSource,
+  ClientRequester,
+  ClientRequesterOptions,
   Era,
   ErrorObject,
   JsonObject,
