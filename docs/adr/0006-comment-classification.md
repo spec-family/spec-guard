@@ -475,7 +475,7 @@ lean4 v4.36.0), not guessed:
 | `/- … -/`, `/-- … -/`, `/-! … -/` | block comment, nested | `/-` adds a level and `-/` takes one, whatever follows. A doc comment is a token to Lean and text to a reader. |
 | `"…"` | string, backslash escapes | a `\` before a line break, a string gap, is two characters skipped as any escape is |
 | `r"…"`, `r#"…"#` | raw string, the `hashes` rule Rust's uses | no escapes |
-| `'a'`, `'\n'`, `'\x41'` | character literal, escapes, held to its line, opened only where it is whole | Lean reads a character only whole, one code point or one escape, and takes a raw line break as one too; a quote that is no whole character is the end of a token, `]'` of `xs[i]'h` or `×'` |
+| `'a'`, `'\n'`, `'\x41'` | character literal, escapes, opened only where it is whole | Lean reads a character only whole, one code point or one escape; one that is a raw line break is not read as one here, so no literal runs past its line; a quote that is no whole character is the end of a token, `]'` of `xs[i]'h` or `×'` |
 | `«…»` | a literal with no escapes, over lines too | an identifier that holds anything up to `»`: code, holding no comment, as SQL's quoted identifier is |
 
 **A new flag, `primes`.** Lean's identifiers take `'`, so `x'`, `h''` and
