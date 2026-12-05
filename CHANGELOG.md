@@ -14,6 +14,20 @@ is deprecated before it goes, is spec-core's
 
 ### Breaking
 
+- **The status is read where spec-graph reads it.** A later paragraph or
+  list entry of a `## Status` section that opens with `superseded`,
+  `deprecated`, `rejected`, `archived` or `deferred` is the status, as
+  adr-tools writes `Superseded by ...` under `Accepted`; a section of a
+  list alone is read to its last entry that begins with a word; struck text
+  and a list marker that open a value are skipped; and a table in the
+  preamble written across, one row under a header that names the status, is
+  read whatever its number of columns. A document spec-graph showed as
+  retired ran its rules here; it is now named with the documents not in
+  force, and its directives are not executed. A word spec-guard does not
+  know still keeps a document in force (ADR-0010, amended 2026-12-06).
+  Upgrading: a document still in force whose status section has a later
+  line that opens with one of those words rewords that line, or moves it
+  out of the section; `--ignore-status` still runs every document.
 - **A target a link leads out of the root fails its rule.** A rule's target,
   or a file `@assert-present` names, whose real path is outside the root's,
   as `src/vendor` linked to a folder elsewhere, was read where the link led;
