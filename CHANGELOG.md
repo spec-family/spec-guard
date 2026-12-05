@@ -10,6 +10,18 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
+## Unreleased
+
+### Changed
+
+- A status label that opens a bullet list item, `* Status: superseded` as MADR 2
+  writes its metadata, is read: marker `-`, `*` or `+` and a space, at most
+  three spaces in, not an ordered or nested item (ADR-0010, amended
+  2026-12-05). A MADR 2 record that says it is superseded, deprecated, proposed,
+  draft, rejected or archived stops running its rules, as spec-graph reads it.
+  Upgrading: a record whose rules should keep running says `accepted`, or is
+  named in `includeSpecs`.
+
 ## 0.35.0
 
 What an import or layer rule could not follow by path, a file over 20 MiB,

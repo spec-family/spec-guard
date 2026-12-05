@@ -674,3 +674,30 @@ A document whose status a comment hid is read by what it says around the
 comment, which can withhold it: that is the status its reader sees. On the
 230 Markdown files of the five spec-* repositories every status and every
 warning is read as before.
+
+## Amended 2026-12-05: a label that opens a list item
+
+MADR 2 writes its metadata as a bullet list under the title:
+
+```md
+* Status: superseded by [ADR-0005](0005-x.md)
+* Deciders: the team
+* Date: 2020-01-01
+```
+
+The label was read only at the start of a line, so the marker hid it: a MADR 2
+record had no status, stayed in force whatever it said, and its rules kept
+running after it was superseded.
+
+The label may now open a bullet list item: marker `-`, `*` or `+` followed
+by a space or tab, at most three spaces before it. Not an ordered item
+(`1.`), and not one nested deeper. Everything else about the label is as it
+was: read only in the preamble, the first label line deciding, the value read
+by the same rules, and below a directive, front matter, a `## Status` section
+and a status table. spec-graph reads the label the same way, and spec-core's
+ADR-0005 records the reading for the family (round 30).
+
+A document that already had a status keeps it: a list item could only become
+the label where no other form, and no earlier label line, had decided.
+
+<!-- @assert-count target="src/parser.ts" symbol="(?:[-*+][ \\t]+)?" expected="1" reason="the label may open a bullet list item, as MADR 2 writes it" -->

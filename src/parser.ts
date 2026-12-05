@@ -200,8 +200,13 @@ const TABLE_STATUS_KEYS: ReadonlySet<string> = new Set(['status', 'state']);
  * colon itself is mandatory, which keeps "Status reports are..." from being
  * read as metadata. Leading whitespace in the value is left to `toStatus`,
  * which trims it anyway.
+ *
+ * The label may open a bullet list item, `* Status: accepted`, as MADR 2
+ * writes its metadata: `-`, `*` or `+` and a space or tab, at most three
+ * spaces in. Not an ordered item, and not one nested deeper. spec-graph reads
+ * it the same way (ADR-0010, amended 2026-12-05).
  */
-const STATUS_LABEL_RE = /^[ \t]{0,3}(?:(\*\*|__)status(?:\1[ \t]*:|[ \t]*:\1)|status[ \t]*:)(.*)/i;
+const STATUS_LABEL_RE = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:(\*\*|__)status(?:\1[ \t]*:|[ \t]*:\1)|status[ \t]*:)(.*)/i;
 
 /**
  * Turns a status line into a status, or undefined when no word begins it.
