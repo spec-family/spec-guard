@@ -110,6 +110,8 @@ ${line}
     expect(parseStatus(madr('+ **Status:** proposed'))).toMatchObject({ value: 'proposed', label: 'proposed' });
     expect(parseStatus(madr('* **Status**: accepted'))?.value).toBe('accepted');
     expect(parseStatus(madr('   *\tStatus: deprecated'))?.value).toBe('deprecated');
+    // A marker may be followed by more than one space, as CommonMark's list item allows.
+    expect(parseStatus(madr('-   Status: superseded'))?.value).toBe('superseded');
   });
 
   it('reads no ordered, nested or unspaced item as the label', () => {
