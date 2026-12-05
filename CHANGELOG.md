@@ -46,6 +46,17 @@ is deprecated before it goes, is spec-core's
   for the family. Upgrading: run a deferred document's rules with
   `--ignore-status`, or give it another status.
 
+### Changed
+
+- A status label that opens a bullet list item, `* Status: superseded` as MADR 2
+  writes its metadata, is read: marker `-`, `*` or `+` and a space, at most
+  three spaces in, not an ordered or nested item (ADR-0010, amended
+  2026-12-05). A MADR 2 record that says it is superseded, deprecated, deferred,
+  proposed, draft, rejected or archived stops running its rules, as spec-graph
+  reads it.
+  Upgrading: a record whose rules should keep running says `accepted`, or is
+  run with `--ignore-status`.
+
 ## 0.35.0
 
 What an import or layer rule could not follow by path, a file over 20 MiB,
