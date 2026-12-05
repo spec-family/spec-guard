@@ -55,6 +55,7 @@ import {
 } from "./imports.js";
 import { aliasBlindSpot, blindSpotWarnings, isAlias, modulePathBlindSpots, type FileReference } from "./blind.js";
 import { BUILT_IN_ONLY, commentTable, type CommentTable } from "./comments.js";
+import { directiveRecords, LENIENT, locationKey, strictErrors } from "./grammar.js";
 import { checkLayers, referenceForms, type LayerInput } from "./layers.js";
 import type { ModuleLanguage } from "./polyglot.js";
 import { readSpecs, specPath, unmatchedSpecs, type DocumentMemo, type IgnoreStatus, type SpecSet } from "./specs.js";
@@ -79,8 +80,10 @@ import type {
   BaselineEntry,
   Bounds,
   Directive,
+  DirectiveComment,
   DirectiveError,
   EngineName,
+  Grammar,
   InactiveSpec,
   MaskedDirective,
   MatchLocation,
@@ -151,6 +154,12 @@ export interface RunOptions {
    * folder that is not there refuses the run.
    */
   roots?: readonly string[];
+  /**
+   * The directive grammar: lenient, the default, or strict, which reads a
+   * directive only as `name="value"` pairs written one way, with the
+   * attributes that widen a match allowed by name (ADR-0021).
+   */
+  grammar?: Grammar;
   /**
    * Paths no assertion looks at, in the gitignore form `exclude="..."` takes,
    * added to every directive that takes `exclude`. `@assert-present` names its
@@ -1906,6 +1915,10 @@ export interface RunPlan {
   warnings: SpecWarning[];
   /** Directive-shaped comments no rule was read from, in file order. */
   masked: MaskedDirective[];
+  /** Every directive-shaped comment, in file and document order (ADR-0021). */
+  comments: DirectiveComment[];
+  /** The grammar the directives were read with. */
+  grammar: Grammar;
   /** The project's exclusions every rule was resolved with. */
   exclude: string[];
   /**
@@ -1940,7 +1953,7 @@ export function checkProjectExcludes(exclude: readonly string[] | undefined): st
 export function planRun(
   specs: SpecSet,
   root: string,
-  options: Pick<RunOptions, "includeSpecs" | "defaultSkips" | "comments" | "ignoreStatus" | "select" | "exclude" | "strictTargets">,
+  options: Pick<RunOptions, "includeSpecs" | "defaultSkips" | "comments" | "ignoreStatus" | "select" | "exclude" | "strictTargets" | "grammar">,
   /**
    * Makes the set of spec files the plan's rules leave out. A watch session
    * passes one that answers with the last run's set while the paths are the
@@ -1958,8 +1971,18 @@ export function planRun(
   const withheld: Array<{ directive: Directive; spec: InactiveSpec }> = [];
   const errors: DirectiveError[] = [...specs.errors];
   const inactiveSpecs: InactiveSpec[] = [];
+  const grammar = options.grammar ?? LENIENT;
+  const unread = new Set(specs.errors.map((error) => locationKey(error.location)));
+  const written: DirectiveComment[] = [];
 
   for (const document of specs.documents) {
+    written.push(...(document.comments ?? []));
+    // A directive the strict grammar refuses is an error and no rule, in a
+    // document in force or not, as one the lenient grammar cannot read is.
+    const refused = strictErrors(document.comments ?? [], grammar, unread);
+    errors.push(...refused);
+    const refusedAt = new Set(refused.map((error) => locationKey(error.location)));
+    const read = document.directives.filter((directive) => !refusedAt.has(locationKey(directive.location)));
     // A list is no `true`: the documents it names were read in force.
     if (!document.inForce && options.ignoreStatus !== true) {
       // A document is only ever out of force because of a status it declares.
@@ -1971,10 +1994,10 @@ export function planRun(
       // that resolve, below.
       const spec: InactiveSpec = { file: document.relativeFile, status: status.value, label: status.label, directives: 0 };
       inactiveSpecs.push(spec);
-      withheld.push(...document.directives.map((directive) => ({ directive, spec })));
+      withheld.push(...read.map((directive) => ({ directive, spec })));
       continue;
     }
-    directives.push(...document.directives);
+    directives.push(...read);
   }
 
   const assertions: Assertion[] = [];
@@ -2024,6 +2047,8 @@ export function planRun(
     inactiveSpecs,
     warnings: specs.warnings,
     masked: specs.masked,
+    comments: written,
+    grammar,
     exclude,
     nothingVerified,
   };
@@ -2078,6 +2103,8 @@ export function reportRun(
     inactiveSpecs: plan.inactiveSpecs,
     specWarnings: plan.warnings,
     maskedDirectives: plan.masked,
+    directives: directiveRecords(plan.comments, results, errors, plan.inactiveSpecs, new Set(plan.assertions.map((assertion) => locationKey(assertion.location)))),
+    grammar: plan.grammar,
     exclude: plan.exclude,
     specFiles: plan.specFiles.map((file) => specPath(plan.root, file)),
     ...(plan.unmatchedSpecs === undefined ? {} : { unmatchedSpecs: plan.unmatchedSpecs }),

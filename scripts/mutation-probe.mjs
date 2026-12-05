@@ -678,7 +678,7 @@ async function main() {
     ['demo', ['--format', 'github']], ['demo', ['--format', 'gitlab']],
     ['demo', ['--json']], ['demo', ['--verbose']], ['demo', ['-v']], ['demo', ['--fail-fast']], ['demo', ['--strict']], ['demo', ['--no-strict']],
     ['demo', ['--allow-missing-targets']], ['demo', ['--allow-empty-scope']], ['demo', ['--include-specs']], ['demo', ['--no-default-skips']],
-    ['demo', ['--default-skips']], ['demo', ['--allow-empty']], ['demo', ['--ignore-status']], ['demo', ['--exclude', 'src/legacy, src/core']],
+    ['demo', ['--default-skips']], ['demo', ['--allow-empty']], ['demo', ['--ignore-status']], ['demo', ['--strict-grammar']], ['demo', ['--strict-grammar', '--format', 'json']], ['demo', ['--exclude', 'src/legacy, src/core']],
     ['demo', ['--exclude', 'src/legacy', '--exclude=']],
     ['demo', ['--print-baseline']], ['demo', ['--engine', 'rg']], ['demo', ['--engine', 'js']], ['demo', ['--engine', 'auto']],
     ['demo', ['--max-snippets', '1']], ['demo', ['--concurrency', '2']], ['demo', ['--concurrency', '1']],

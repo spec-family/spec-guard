@@ -83,7 +83,13 @@
       "coverage",
       "reports",
       "tests/fixtures"
-    ]
+    ],
+    "grammar": {
+      "mode": "strict",
+      "allow": [
+        "regex"
+      ]
+    }
   },
   "overrides": {
     "qs": "^6.16.0"

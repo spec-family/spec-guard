@@ -162,7 +162,7 @@ describe('exact rendered output', () => {
     expect(JSON.parse(formatJson(fixture({ exclude: ['dist'] }))).exclude).toEqual(['dist']);
     const parsed = JSON.parse(formatJson(fixture())) as Record<string, unknown>;
     expect(parsed.exclude).toEqual([]);
-    expect(Object.keys(parsed).slice(-2)).toEqual(['inactiveSpecs', 'exclude']);
+    expect(Object.keys(parsed).slice(-3)).toEqual(['inactiveSpecs', 'directives', 'exclude']);
   });
 
   it('versions the JSON document, first, at 1', () => {

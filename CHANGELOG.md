@@ -95,6 +95,21 @@ is deprecated before it goes, is spec-core's
   names start: a list of root-relative folders, tried in order. An entry that
   is a glob, absolute, has a backslash, `.` or `..`, is written twice or names
   no folder is a configuration error, exit 2 (ADR-0014, amended 2026-12-05).
+- **A strict directive grammar**, opt-in: `"grammar": "strict"` in the
+  configuration, `{ "mode": "strict", "allow": ["regex"] }`, or
+  `--strict-grammar`. It reads a directive only as a lowercase kind and
+  lowercase `name="value"` pairs, each once, in double quotes, or single for
+  a value that holds a `"`, with no backslash the lenient grammar would read
+  as an escape, and refuses the rest as an invalid directive: another
+  quoting, a bare attribute, text between attributes, a comment never closed,
+  and `regex` or `ignore-case` that `allow` does not name. The lenient grammar stays the
+  default (ADR-0021).
+- **`directives` and `grammar` in the JSON report**, under either grammar:
+  each directive-shaped comment of every spec read, its attributes as
+  written, and what became of it, `passed`, `failed`, `invalid` or `not-run`
+  with why, read from the report's other lists; and the grammar the
+  directives were read with. Fields added: `schemaVersion` stays 1
+  (ADR-0021).
 
 ### Changed
 

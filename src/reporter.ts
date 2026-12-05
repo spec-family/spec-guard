@@ -11,12 +11,14 @@ import { createHash } from 'node:crypto';
 
 import { literal } from './literal.js';
 import { CUT_MARK, wasCut } from './text.js';
+import { LENIENT } from './grammar.js';
 import { mergeLedgers, tallyLedger, type ScopeLedger } from './scope.js';
 import type {
   AssertionResult,
   CitesReport,
   ConfigUse,
   DirectiveError,
+  Grammar,
   InactiveSpec,
   MaskedDirective,
   ProveClaim,
@@ -656,6 +658,12 @@ function errorJson(error: DirectiveError) {
   };
 }
 
+/** A report's grammar for a script: its mode, and under strict what it allows. */
+function grammarJson(grammar: Grammar | undefined): { mode: Grammar['mode']; allow?: string[] } {
+  const read = grammar ?? LENIENT;
+  return read.mode === 'strict' ? { mode: 'strict', allow: [...read.allow] } : { mode: 'lenient' };
+}
+
 /** Machine-readable output for CI consumers. */
 export function formatJson(report: RunResult, options: { version?: string } = {}): string {
   return JSON.stringify(
@@ -668,6 +676,10 @@ export function formatJson(report: RunResult, options: { version?: string } = {}
       ...(report.nothingVerified === true ? { nothingVerified: true } : {}),
       root: report.root,
       engine: report.engine,
+      // The grammar the directives were read with, and under strict the
+      // attributes allowed to widen a match: a gate that requires strict
+      // reads it here rather than trust a configuration it cannot see.
+      grammar: grammarJson(report.grammar),
       durationMs: Math.round(report.durationMs * 1000) / 1000,
       summary: report.summary,
       specFiles: report.specFiles,
@@ -717,6 +729,16 @@ export function formatJson(report: RunResult, options: { version?: string } = {}
       specWarnings: specWarningsJson(report.specWarnings),
       maskedDirectives: maskedJson(report.maskedDirectives),
       inactiveSpecs: report.inactiveSpecs,
+      // Every directive-shaped comment and what became of it, the one list
+      // a gate reads (ADR-0021). Always present, as `grammar` is: a reader
+      // tells a release that writes them by the keys being there.
+      directives: (report.directives ?? []).map((record) => ({
+        spec: { file: record.location.relativeFile, line: record.location.line, column: record.location.column },
+        kind: record.kind,
+        attributes: record.attributes,
+        outcome: record.outcome,
+        reason: record.reason,
+      })),
       // Always present, as every other list is: an audit records "no project
       // exclusions" as surely as it records which.
       exclude: report.exclude,
