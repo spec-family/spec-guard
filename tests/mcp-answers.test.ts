@@ -143,7 +143,7 @@ describe('check_claims', () => {
       });
       const response = (await handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_claims", arguments: {} } })) as unknown as { result: ToolResult };
 
-      expect(response.result.structuredContent).toMatchObject({ ok: false, totals: { Implemented: 1 }, findings: [{ rule: 'unevidenced-claim', file: 'spec/a.md', line: 1 }] });
+      expect(response.result.structuredContent).toMatchObject({ ok: false, totals: { Implemented: 1 }, findings: [{ rule: 'unevidenced-claim', file: 'spec/a.md', line: 1, severity: 'error' }] });
       expect(response.result.content[0]?.text).toContain('unevidenced-claim');
     } finally {
       await removeTempRepo(claimed);
