@@ -1624,7 +1624,7 @@ describe('a run under --strict that verified nothing', () => {
 
     const json = await cli(root, ['docs/a.md', '--strict', '--json']);
     expect(json.code).toBe(EXIT_FAILED);
-    expect(JSON.parse(json.out)).toMatchObject({ ok: false, nothingVerified: true, summary: { total: 0, failed: 0, inactive: 1 }, errors: [] });
+    expect(JSON.parse(json.out)).toMatchObject({ ok: false, nothingVerified: true, summary: { total: 0, failed: 0, inactive: 1, errors: 0 }, findings: [] });
 
     const gitlab = await cli(root, ['docs/a.md', '--strict', '--format', 'gitlab']);
     expect(gitlab.code).toBe(EXIT_FAILED);

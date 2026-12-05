@@ -108,7 +108,7 @@ document order, run or not.
   `double`, `single`, `unquoted` or `bare`: enough for a gate's own policy
   with no parser of its own.
 - `outcome` is `passed` or `failed`, as its entry in `results`; `invalid`,
-  with the `reason` its entry in `errors` gives; or `not-run`, with a
+  with the `reason` its `invalid-directive` finding's message gives; or `not-run`, with a
   `reason`: `inside fenced code` and the rest of `maskedDirectives`,
   `inactive document (status: superseded)`, `never closed`, `not selected`,
   or `--fail-fast` stopping the run first.

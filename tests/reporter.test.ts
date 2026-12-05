@@ -220,11 +220,10 @@ describe('formatJson', () => {
   it('includes directive errors', async () => {
     const parsed = JSON.parse(formatJson(await report('docs/adr/0003-invalid.md')));
 
-    expect(parsed.errors).toHaveLength(4);
-    expect(parsed.errors[0]).toMatchObject({
-      spec: { file: 'docs/adr/0003-invalid.md', line: 5 },
-    });
-    expect(parsed.errors[0].message).toContain('Unknown attribute');
+    const invalid = (parsed.findings as Array<{ rule: string; file: string; line: number; message: string }>).filter((finding) => finding.rule === 'invalid-directive');
+    expect(invalid).toHaveLength(4);
+    expect(invalid[0]).toMatchObject({ file: 'docs/adr/0003-invalid.md', line: 5 });
+    expect(invalid[0]!.message).toContain('Unknown attribute');
   });
 });
 

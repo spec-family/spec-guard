@@ -3,10 +3,10 @@
  * ADR-0005, amended 2026-11-12; round 29's decision D8).
  *
  * Every JSON document starts with `tool`, `toolVersion`, `command` and
- * `schemaVersion`, beside the `formatVersion` it had; a failed assertion and
- * a directive that could not be read carry `rule`, `severity` and `hint`; `-v`
- * says that it becomes `--version`; `pretty` is `human`. Nothing is renamed
- * or removed: that is round 30's.
+ * `schemaVersion`; a failed assertion and a directive that could not be read
+ * carry `rule`, `severity` and `hint`; `-v` says that it becomes `--version`;
+ * `pretty` is `human`. Round 30 removed `formatVersion` and `errors`, added
+ * `findings` and moved `schemaVersion` to 2.
  */
 
 import path from 'node:path';
@@ -32,14 +32,42 @@ describe('a run in JSON', () => {
     });
     return JSON.parse(formatJson(report, { version: '1.2.3' })) as {
       results: Array<Record<string, unknown>>;
-      errors: Array<Record<string, unknown>>;
+      findings: Array<Record<string, unknown>>;
     } & Record<string, unknown>;
   }
 
-  it('starts with the envelope, its version the same as formatVersion', async () => {
+  it('starts with the envelope at schemaVersion 2, with no formatVersion and no errors', async () => {
     const json = await document();
 
-    expect(json).toMatchObject({ tool: 'spec-guard', toolVersion: '1.2.3', command: 'check', schemaVersion: 1, formatVersion: 1 });
+    expect(json).toMatchObject({ tool: 'spec-guard', toolVersion: '1.2.3', command: 'check', schemaVersion: 2 });
+    expect(json).not.toHaveProperty('formatVersion');
+    expect(json).not.toHaveProperty('errors');
+  });
+
+  it('lists one finding for each defect, in the family\'s shape: a failed assertion, then a directive that could not be read', async () => {
+    const { findings } = await document();
+
+    expect(findings).toEqual([
+      {
+        rule: 'assert-absence',
+        severity: 'error',
+        message: '"Legacy" must not appear in src: expected no matches, found 1',
+        hint: 'fix the code, or the rule if the decision it records has changed',
+        file: 'docs/adr.md',
+        line: 3,
+        column: 1,
+      },
+      {
+        rule: 'invalid-directive',
+        severity: 'error',
+        message: expect.stringContaining('expct'),
+        hint: 'fix the directive: nothing it states is checked until it can be read',
+        file: 'docs/adr.md',
+        line: 5,
+        column: 1,
+        raw: '<!-- @assert-count expct="1" -->',
+      },
+    ]);
   });
 
   it('gives a failed assertion its rule, severity and hint, and a passed one none of them', async () => {
@@ -52,8 +80,14 @@ describe('a run in JSON', () => {
     expect(passed).not.toHaveProperty('hint');
   });
 
+  it('counts the findings by severity in the summary, beside the assertions it counts', async () => {
+    const { summary } = await document();
+
+    expect(summary).toEqual({ specs: 1, total: 2, passed: 1, failed: 1, skipped: 0, inactive: 0, errors: 2, warnings: 0, notes: 0 });
+  });
+
   it('gives a directive that could not be read the rule its annotation has', async () => {
-    const [error] = (await document()).errors;
+    const error = (await document()).findings[1];
 
     expect(error).toMatchObject({ rule: 'invalid-directive', severity: 'error', hint: 'fix the directive: nothing it states is checked until it can be read' });
   });

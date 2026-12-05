@@ -165,14 +165,13 @@ describe('exact rendered output', () => {
     expect(Object.keys(parsed).slice(-3)).toEqual(['inactiveSpecs', 'directives', 'exclude']);
   });
 
-  it('versions the JSON document, first, at 1', () => {
+  it('versions the JSON document, first, at 2', () => {
     const parsed = JSON.parse(formatJson(fixture(), { version: '9.9.9' })) as Record<string, unknown>;
-    expect(RUN_FORMAT_VERSION).toBe(1);
-    expect(parsed.formatVersion).toBe(1);
-    // The family's envelope, then the version it had before, of equal value
-    // until the format freeze ends (spec-core's ADR-0005, amended 2026-11-12).
-    expect(Object.keys(parsed).slice(0, 5)).toEqual(['tool', 'toolVersion', 'command', 'schemaVersion', 'formatVersion']);
-    expect(parsed).toMatchObject({ tool: 'spec-guard', toolVersion: '9.9.9', command: 'check', schemaVersion: 1 });
+    expect(RUN_FORMAT_VERSION).toBe(2);
+    // The family's envelope, first, and no formatVersion after it since round
+    // 30 (spec-core's ADR-0005, amended 2026-11-12).
+    expect(Object.keys(parsed).slice(0, 5)).toEqual(['tool', 'toolVersion', 'command', 'schemaVersion', 'ok']);
+    expect(parsed).toMatchObject({ tool: 'spec-guard', toolVersion: '9.9.9', command: 'check', schemaVersion: 2 });
   });
 
   it('renders an assert-present pass by listing its files', () => {

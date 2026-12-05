@@ -972,10 +972,11 @@ describe('spec-guard prove', () => {
 
   it('writes a versioned JSON document', async () => {
     const { code, out } = await run(['docs/rules.md', '--json']);
-    const document = JSON.parse(out) as { formatVersion: number; ok: boolean; summary: object; results: Array<{ outcome: string; spec: object }> };
-    expect(document.formatVersion).toBe(1);
+    const document = JSON.parse(out) as { schemaVersion: number; ok: boolean; summary: object; results: Array<{ outcome: string; spec: object }> };
+    expect(document.schemaVersion).toBe(2);
     expect(document.ok).toBe(false);
-    expect(document.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, inactive: 0 });
+    // The rules counted, then the findings by severity: the survivor an error, the unprovable rule a note.
+    expect(document.summary).toEqual({ specs: 1, total: 3, killed: 1, survived: 1, unprovable: 1, inactive: 0, errors: 1, warnings: 0, notes: 1 });
     expect(document.results.map((result) => [result.outcome, result.spec])).toEqual([
       ['killed', { file: 'docs/rules.md', line: 1, column: 1 }],
       ['survived', { file: 'docs/rules.md', line: 2, column: 1 }],
@@ -1282,12 +1283,37 @@ describe('the report, rendered', () => {
       tool: 'spec-guard',
       toolVersion: '0.0.0',
       command: 'prove',
-      schemaVersion: 1,
-      formatVersion: 1,
+      schemaVersion: 2,
       ok: false,
       root: ROOT,
       durationMs: 1234.568,
-      summary: REPORT.summary,
+      // Two survivors and an unreadable directive are errors; the unprovable rule a note.
+      summary: { ...REPORT.summary, errors: 3, warnings: 0, notes: 1 },
+      // A rule that survived, then one no violation could be made for, in
+      // report order, then a directive that could not be read.
+      findings: [
+        ...REPORT.results
+          .filter((result) => result.outcome === 'survived' || result.outcome === 'unprovable')
+          .map((result) => ({
+            rule: result.outcome === 'survived' ? 'rule-cannot-fail' : 'rule-unprovable',
+            severity: result.outcome === 'survived' ? 'error' : 'note',
+            message: expect.stringMatching(new RegExp(`^${result.description.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: `)),
+            hint: result.outcome === 'survived' ? expect.stringMatching(/^narrow the rule until a violation fails it/) : "check that the rule's target and glob reach the files it is about",
+            file: 'docs/rules.md',
+            line: result.location.line,
+            column: 1,
+          })),
+        {
+          rule: 'invalid-directive',
+          severity: 'error',
+          message: 'Unknown attribute "expct".',
+          hint: 'fix the directive: nothing it states is checked until it can be read',
+          file: 'docs/typo.md',
+          line: 9,
+          column: 1,
+          raw: '<!-- @assert-count expct="1"\n  target="src" -->',
+        },
+      ],
       specFiles: REPORT.specFiles,
       results: REPORT.results.map((result) => ({
         outcome: result.outcome,
@@ -1306,16 +1332,6 @@ describe('the report, rendered', () => {
             ? { rule: 'rule-unprovable', severity: 'note', hint: "check that the rule's target and glob reach the files it is about" }
             : {}),
       })),
-      errors: [
-        {
-          spec: { file: 'docs/typo.md', line: 9, column: 1 },
-          message: 'Unknown attribute "expct".',
-          raw: '<!-- @assert-count expct="1"\n  target="src" -->',
-          rule: 'invalid-directive',
-          severity: 'error',
-          hint: 'fix the directive: nothing it states is checked until it can be read',
-        },
-      ],
       specWarnings: [],
       maskedDirectives: [],
       inactiveSpecs: REPORT.inactiveSpecs,

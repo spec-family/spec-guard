@@ -48,7 +48,7 @@ src/db/client.ts
 - **`--depth <n>`** stops `n` imports away; cycles are safe.
 - **`--ignore-status`** lists rules from documents not in force, which are
   otherwise counted, as `query` does.
-- **`--json`** is versioned by `formatVersion`.
+- **`--json`** is versioned by `schemaVersion`.
 - **Exit 2** for a path that does not exist, and for a run of `impact` in which
   no spec matched, as `query` does: the dependents are still written, but "no
   rules" over no specs is nothing measured. `--allow-empty` asks for the

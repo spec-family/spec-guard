@@ -84,7 +84,7 @@ patterns that left a family unread. `--json` says which of the three that
 are no citation it was, beside `"ok": false`: `nothingRead`,
 `unreadComments` or `unreadFamily`.
 
-`--json` (versioned by `formatVersion`), `--format sarif`, `--format github`
+`--json` (versioned by `schemaVersion`), `--format sarif`, `--format github`
 and `--format gitlab` carry the same findings; `spec-guard cites src lib/a.ts`
 reads only those paths.
 [ADR-0017](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0017-citations-in-comments.md) has the design, and what is

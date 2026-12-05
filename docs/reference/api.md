@@ -53,7 +53,8 @@ and is there for a caller who wants to try a change of its own.
 
 `findCitations` and `impactOf` are `spec-guard cites` and `spec-guard impact`,
 and take an `io` as well; so do `loadRuleSet` and `queryRules`. Each command's
-JSON is the report its function returns, with a `formatVersion` in front.
+JSON is the report its function returns, with the family's envelope in front,
+`schemaVersion` among it.
 
 A process that reads the specs again for every request, as the MCP server
 does, can keep what it parsed: pass one `createDocumentMemo()` as `documents`

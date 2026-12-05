@@ -25,6 +25,7 @@ import type {
   ProveOutcome,
   ProveReport,
   ProveResult,
+  SourceLocation,
   SpecWarning,
 } from './types.js';
 import type { RunResult } from './runner.js';
@@ -622,16 +623,16 @@ export function unreadFamilyClause(patterns: readonly string[] | undefined, refu
  * it; a field added does not. The family contract (spec-core's ADR-0005) asks
  * it of every machine-readable output. The run's document went without one
  * for eleven releases, and got it at 1, since nothing had been removed or
- * renamed in them.
+ * renamed in them. It is 2 since round 30, which removed `formatVersion` and
+ * `errors` and added `findings` (spec-core's ADR-0005, amended 2026-11-12).
  */
-export const RUN_FORMAT_VERSION = 1;
+export const RUN_FORMAT_VERSION = 2;
 
 /**
  * The family's envelope, first in every JSON document a command writes for a
  * script (spec-core's ADR-0005, amended 2026-11-12): the tool, its release,
- * the command and the document's version. `schemaVersion` is
- * `formatVersion`'s value, written beside it while the format is frozen and
- * in its place after. The release is the caller's to give, as SARIF's is,
+ * the command and the document's version, `schemaVersion`, which took the
+ * place of `formatVersion` in round 30. The release is the caller's to give, as SARIF's is,
  * since nothing here reads the package's manifest.
  */
 export function envelope(command: string, schemaVersion: number, options: { version?: string } = {}): Record<'tool' | 'toolVersion' | 'command', string> & { schemaVersion: number } {
@@ -643,19 +644,37 @@ const FAILED_HINT = 'fix the code, or the rule if the decision it records has ch
 /** What to do about a directive that could not be read. */
 const INVALID_HINT = 'fix the directive: nothing it states is checked until it can be read';
 
+/** A finding in the family's shape (spec-core's ADR-0005, amended 2026-11-12), at the place its directive is written. */
+function finding(rule: string, severity: 'error' | 'note', message: string, hint: string, location: SourceLocation) {
+  return { rule, severity, message, hint, file: location.relativeFile, line: location.line, column: location.column };
+}
+
+/** A directive that could not be read, as a finding, with the directive as written beside it. */
+function errorFinding(error: DirectiveError) {
+  return { ...finding('invalid-directive', 'error', error.message, INVALID_HINT, error.location), raw: error.raw };
+}
+
 /**
- * A directive that could not be read, for a script: where, what, and as
- * written, with the family's `rule`, `severity` and `hint` beside them.
+ * A run's findings, one for each defect: an assertion that failed, then a
+ * directive that could not be read. A passed assertion is no finding. The
+ * run's `--json` and the MCP server's `check_architecture` both write them.
  */
-function errorJson(error: DirectiveError) {
-  return {
-    spec: { file: error.location.relativeFile, line: error.location.line, column: error.location.column },
-    message: error.message,
-    raw: error.raw,
-    rule: 'invalid-directive',
-    severity: 'error',
-    hint: INVALID_HINT,
-  };
+export function runFindings(report: Pick<RunResult, 'results' | 'errors'>) {
+  return [
+    ...report.results.filter((result) => !result.ok).map((result) => finding(result.kind, 'error', `${result.description}: ${result.message}`, FAILED_HINT, result.location)),
+    ...report.errors.map(errorFinding),
+  ];
+}
+
+/**
+ * The findings counted by severity, as the family's `summary` counts them
+ * (spec-core's ADR-0005, amended 2026-11-12). Written beside a document's own
+ * counts, whose names none of these take. A run and prove find nothing
+ * that is a warning.
+ */
+function severityCounts(findings: ReadonlyArray<{ severity: 'error' | 'note' }>): { errors: number; warnings: number; notes: number } {
+  const count = (severity: 'error' | 'note'): number => findings.filter((entry) => entry.severity === severity).length;
+  return { errors: count('error'), warnings: 0, notes: count('note') };
 }
 
 /** A report's grammar for a script: its mode, and under strict what it allows. */
@@ -666,10 +685,10 @@ function grammarJson(grammar: Grammar | undefined): { mode: Grammar['mode']; all
 
 /** Machine-readable output for CI consumers. */
 export function formatJson(report: RunResult, options: { version?: string } = {}): string {
+  const findings = runFindings(report);
   return JSON.stringify(
     {
       ...envelope('check', RUN_FORMAT_VERSION, options),
-      formatVersion: RUN_FORMAT_VERSION,
       ok: report.ok,
       // Present only when it is why `ok` is false, as `config` is present
       // only when something came from a configuration.
@@ -681,7 +700,10 @@ export function formatJson(report: RunResult, options: { version?: string } = {}
       // reads it here rather than trust a configuration it cannot see.
       grammar: grammarJson(report.grammar),
       durationMs: Math.round(report.durationMs * 1000) / 1000,
-      summary: report.summary,
+      // The assertions counted, then the findings by severity.
+      summary: { ...report.summary, ...severityCounts(findings) },
+      // `results` holds every assertion run, passed or not.
+      findings,
       specFiles: report.specFiles,
       // Written only when a pattern matched no file, as JSON leaves out what
       // is undefined: the document of a run whose every pattern matched is
@@ -724,7 +746,6 @@ export function formatJson(report: RunResult, options: { version?: string } = {}
         // family's words; a passed one is no finding, and says none of them.
         ...(result.ok ? {} : { rule: result.kind, severity: 'error', hint: FAILED_HINT }),
       })),
-      errors: report.errors.map(errorJson),
       warnings: report.warnings,
       specWarnings: specWarningsJson(report.specWarnings),
       maskedDirectives: maskedJson(report.maskedDirectives),
@@ -1079,24 +1100,50 @@ export function formatProve(report: ProveReport, options: ReporterOptions): stri
 /**
  * The version of `spec-guard prove --json`'s document. A field removed or
  * renamed moves it; a field added does not.
+ * It is 2 since round 30, which removed `formatVersion` and `errors` and added `findings` (spec-core's ADR-0005, amended 2026-11-12).
  */
-export const PROVE_FORMAT_VERSION = 1;
+export const PROVE_FORMAT_VERSION = 2;
 
 /** What to do about a rule that survived `prove`, and about one no violation could be made for. */
 const SURVIVED_HINT = 'narrow the rule until a violation fails it: a target that reaches the code, a glob that names its files, a bound that can be crossed';
 const UNPROVABLE_HINT = "check that the rule's target and glob reach the files it is about";
 
+/** What a rule that survived or could not be proved says, in JSON, SARIF and an annotation alike. */
+function proveMessage(result: ProveResult): string {
+  const detail =
+    result.outcome === 'survived'
+      ? result.probes
+          .filter((probe) => probe.outcome === 'survived')
+          .map((probe) => `${probe.violation}, and it still passed: ${probe.message}`)
+          .join('; ')
+      : (result.unprovable as string);
+  return `${result.description}: ${detail}`;
+}
+
 /** What `spec-guard prove` found, for a script. */
 export function formatProveJson(report: ProveReport, options: { version?: string } = {}): string {
+  // A rule that survived, one no violation could be made for, then a
+  // directive that could not be read: a rule seen to fail is no finding.
+  const findings = [
+    ...report.results.flatMap((result) =>
+      result.outcome === 'survived'
+        ? [finding('rule-cannot-fail', 'error', proveMessage(result), SURVIVED_HINT, result.location)]
+        : result.outcome === 'unprovable'
+          ? [finding('rule-unprovable', 'note', proveMessage(result), UNPROVABLE_HINT, result.location)]
+          : [],
+    ),
+    ...report.errors.map(errorFinding),
+  ];
   return JSON.stringify(
     {
       ...envelope('prove', PROVE_FORMAT_VERSION, options),
-      formatVersion: PROVE_FORMAT_VERSION,
       ok: report.ok,
       ...(report.nothingVerified === true ? { nothingVerified: true } : {}),
       root: report.root,
       durationMs: Math.round(report.durationMs * 1000) / 1000,
-      summary: report.summary,
+      // The rules counted, then the findings by severity.
+      summary: { ...report.summary, ...severityCounts(findings) },
+      findings,
       specFiles: report.specFiles,
       unmatchedSpecs: report.unmatchedSpecs,
       results: report.results.map((result) => ({
@@ -1115,7 +1162,6 @@ export function formatProveJson(report: ProveReport, options: { version?: string
             ? { rule: 'rule-unprovable', severity: 'note', hint: UNPROVABLE_HINT }
             : {}),
       })),
-      errors: report.errors.map(errorJson),
       specWarnings: specWarningsJson(report.specWarnings),
       maskedDirectives: maskedJson(report.maskedDirectives),
       inactiveSpecs: report.inactiveSpecs,
@@ -1149,16 +1195,10 @@ export function formatProveSarif(report: ProveReport, options: { version?: strin
     .filter((result) => result.outcome !== 'killed')
     .map((result) => {
       const survived = result.outcome === 'survived';
-      const detail = survived
-        ? result.probes
-            .filter((probe) => probe.outcome === 'survived')
-            .map((probe) => `${probe.violation}, and it still passed: ${probe.message}`)
-            .join('; ')
-        : (result.unprovable as string);
       return {
         ruleId: survived ? 'rule-cannot-fail' : 'rule-unprovable',
         level: survived ? SARIF_LEVEL : 'note',
-        message: { text: `${result.description}: ${detail}` },
+        message: { text: proveMessage(result) },
         locations: [sarifLocation(result.location.relativeFile, result.location.line, result.location.column)],
         partialFingerprints: {
           specGuardAssertion: fingerprint([result.location.relativeFile, result.kind, result.description]),
@@ -1457,12 +1497,6 @@ export function proveAnnotations(report: ProveReport): Annotation[] {
     .filter((result) => result.outcome !== 'killed')
     .map((result): Annotation => {
       const survived = result.outcome === 'survived';
-      const detail = survived
-        ? result.probes
-            .filter((probe) => probe.outcome === 'survived')
-            .map((probe) => `${probe.violation}, and it still passed: ${probe.message}`)
-            .join('; ')
-        : (result.unprovable as string);
       return {
         rule: survived ? 'rule-cannot-fail' : 'rule-unprovable',
         identity: [survived ? 'rule-cannot-fail' : 'rule-unprovable', result.location.relativeFile, result.kind, result.description],
@@ -1470,7 +1504,7 @@ export function proveAnnotations(report: ProveReport): Annotation[] {
         severity: survived ? 'critical' : 'minor',
         file: result.location.relativeFile,
         line: result.location.line,
-        message: `${result.description}: ${detail}`,
+        message: proveMessage(result),
         hint: survived ? SURVIVED_HINT : UNPROVABLE_HINT,
       };
     });
@@ -1580,15 +1614,15 @@ export function formatCites(report: CitesReport, options: ReporterOptions): stri
 /**
  * The version of `spec-guard cites --json`'s document. A field removed or
  * renamed moves it; a field added does not.
+ * It is 2 since round 30, which removed `formatVersion` (spec-core's ADR-0005, amended 2026-11-12).
  */
-export const CITES_FORMAT_VERSION = 1;
+export const CITES_FORMAT_VERSION = 2;
 
 /** What `spec-guard cites` found, for a script. */
 export function formatCitesJson(report: CitesReport, options: { version?: string } = {}): string {
   return JSON.stringify(
     {
       ...envelope('cites', CITES_FORMAT_VERSION, options),
-      formatVersion: CITES_FORMAT_VERSION,
       ok: report.ok,
       ...(report.nothingRead === undefined ? {} : { nothingRead: true }),
       // Beside `ok: false`, as `nothingRead` is: which of `gaps` and
@@ -1848,15 +1882,15 @@ export function formatClaims(report: ClaimsReport, options: ReporterOptions): st
 /**
  * The version of `spec-guard claims --json`'s document. A field removed or
  * renamed moves it; a field added does not.
+ * It is 2 since round 30, which removed `formatVersion` (spec-core's ADR-0005, amended 2026-11-12).
  */
-export const CLAIMS_FORMAT_VERSION = 1;
+export const CLAIMS_FORMAT_VERSION = 2;
 
 /** What `spec-guard claims` found, for a script. */
 export function formatClaimsJson(report: ClaimsReport, options: { version?: string } = {}): string {
   return JSON.stringify(
     {
       ...envelope('claims', CLAIMS_FORMAT_VERSION, options),
-      formatVersion: CLAIMS_FORMAT_VERSION,
       ok: report.ok,
       totals: report.totals,
       claims: report.claims,

@@ -383,7 +383,7 @@ describe('tools/list', () => {
     }
     expect(listed.tools.map((entry) => (entry['outputSchema'] as { required: string[] }).required)).toEqual([
       ['root', 'specFiles', 'results', 'documents', 'errors'],
-      ['ok', 'paths', 'rules', 'failures', 'errors'],
+      ['tool', 'toolVersion', 'command', 'schemaVersion', 'ok', 'paths', 'rules', 'failures', 'findings'],
       ['root', 'results', 'rules'],
       ['ok', 'totals', 'claims', 'findings'],
     ]);
@@ -634,14 +634,30 @@ describe('check_architecture', () => {
     const structured = called.structuredContent as Record<string, unknown>;
     expect(called).not.toHaveProperty('isError');
     expect(structured).toMatchObject({
+      // The family's envelope: its own document, at its first version.
+      tool: 'spec-guard',
+      toolVersion: '9.9.9',
+      command: 'check_architecture',
+      schemaVersion: 1,
       ok: false,
       paths: null,
       rules: { inForce: 3, checked: 3, passed: 2, failed: 1 },
-      errors: [],
       inactiveSpecs: [{ file: 'docs/adr/0002-clocks.md', status: 'proposed', label: 'proposed', directives: 1 }],
       warnings: [],
       specWarnings: [],
     });
+    // The failure as a finding in the family's shape, as the run's --json writes it.
+    expect(structured['findings']).toEqual([
+      {
+        rule: 'assert-absence',
+        severity: 'error',
+        message: expect.stringMatching(/^"console.log" must not appear in src: /),
+        hint: 'fix the code, or the rule if the decision it records has changed',
+        file: 'docs/adr/0001-layers.md',
+        line: 9,
+        column: 1,
+      },
+    ]);
     expect(structured['failures']).toEqual([
       {
         document: 'docs/adr/0001-layers.md',
@@ -694,7 +710,7 @@ describe('check_architecture', () => {
     // Only a draft: nothing in force to check, which strict refuses, with the paths or without.
     for (const args of [{ paths: ['src'] }, {}]) {
       const drafted = await tool('check_architecture', args, { ...strict, patterns: ['docs/adr/0002-clocks.md'] });
-      expect(drafted.structuredContent).toMatchObject({ ok: false, nothingVerified: true, rules: { inForce: 0, checked: 0 }, failures: [], errors: [] });
+      expect(drafted.structuredContent).toMatchObject({ ok: false, nothingVerified: true, rules: { inForce: 0, checked: 0 }, failures: [], findings: [] });
       expect(drafted.content[0]?.text.split('\n').at(-1)).toBe('x no assertion was executed, so nothing was verified, which --strict refuses');
     }
     // Without strict it is said, and passes.
@@ -811,8 +827,20 @@ describe('check_architecture', () => {
         ok: false,
         rules: { inForce: 1, checked: 1, passed: 1, failed: 0 },
         failures: [],
-        errors: [{ file: 'docs/a.md', line: 4, message: '@assert-count requires expected="...", min="..." or max="...".' }],
+        findings: [
+          {
+            rule: 'invalid-directive',
+            severity: 'error',
+            message: '@assert-count requires expected="...", min="..." or max="...".',
+            hint: 'fix the directive: nothing it states is checked until it can be read',
+            file: 'docs/a.md',
+            line: 4,
+            column: 1,
+            raw: '<!-- @assert-count target="src" symbol="Y" -->',
+          },
+        ],
       });
+      expect(called.structuredContent).not.toHaveProperty('errors');
     } finally {
       await removeTempRepo(broken);
     }
@@ -889,17 +917,17 @@ describe('get_dependents', () => {
     const called = await tool('get_dependents', { paths: ['src/domain/user.ts'] });
     expect(called).not.toHaveProperty('isError');
     expect(timeless(called.structuredContent)).toEqual(timeless(await impactJson('src/domain/user.ts')));
-    expect(called.structuredContent).toMatchObject({ tool: 'spec-guard', toolVersion: '9.9.9', command: 'impact', schemaVersion: 1 });
+    expect(called.structuredContent).toMatchObject({ tool: 'spec-guard', toolVersion: '9.9.9', command: 'impact', schemaVersion: 2 });
 
     // And what that document holds: the file that imports it, with the
     // import, and the rules over both, the draft's counted and named.
     const structured = called.structuredContent as {
-      formatVersion: number;
+      schemaVersion: number;
       results: unknown[];
       rules: Array<{ kind: string; governs: string[] }>;
       withheld: unknown;
     };
-    expect(structured.formatVersion).toBe(1);
+    expect(structured.schemaVersion).toBe(2);
     expect(structured.results).toEqual([
       {
         path: 'src/domain/user.ts',
