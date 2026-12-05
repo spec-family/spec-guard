@@ -57,6 +57,10 @@ const LITERALS = [
   ['DIRECTIVE_SHAPE_RE', String.raw`<!--\s*@([a-zA-Z][\w-]*)`, 'g'],
   ['ATTRIBUTE_RE', String.raw`([a-zA-Z][\w-]*)(?:\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"'=<>` + '`' + String.raw`]+)))?`, 'g'],
   ['unescape', String.raw`\\(["'\\])`, 'g'],
+  ['SPACE_RE', String.raw`\s+`, 'y'],
+  ['NAME_RE', String.raw`[A-Za-z][\w-]*`, 'y'],
+  ['wordAt space', String.raw`\s`, ''],
+  ['strictProblem space before =', String.raw`^\s*=`, ''],
 ];
 
 /** Every regex the source holds, as Stryker's parser reads it: a literal, or a string handed to `new RegExp`. */

@@ -1046,8 +1046,11 @@ function hiddenComment(source: string, hidden: MaskedDirective & { at: number })
   };
 }
 
+/** The text from `at` to the end of its line, at `\n` or a lone `\r` as the scanner counts lines. */
 function firstLine(source: string, at: number): string {
-  return source.slice(at).split(/\r\n|\r|\n/, 1)[0]!;
+  const rest = source.slice(at);
+  const ends = [rest.indexOf('\n'), rest.indexOf('\r')].filter((end) => end !== -1);
+  return ends.length === 0 ? rest : rest.slice(0, Math.min(...ends));
 }
 
 /**

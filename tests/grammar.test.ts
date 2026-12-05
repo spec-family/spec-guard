@@ -110,6 +110,14 @@ describe('the comments a document is parsed into', () => {
     ]);
   });
 
+  it('ends an unclosed comment as written at its line, whatever ends the line', () => {
+    for (const end of ['\n', '\r\n', '\r']) {
+      const comments = parseDocument(`<!-- @assert-present file="a"${end}more${end}`, context).comments!;
+      expect(comments[0]!.raw, JSON.stringify(end)).toBe('<!-- @assert-present file="a"');
+    }
+    expect(parseDocument('<!-- @assert-present file="a"', context).comments![0]!.raw).toBe('<!-- @assert-present file="a"');
+  });
+
   it('keeps an unclosed comment of another tool, for the strict grammar alone', () => {
     const comments = parseDocument('<!-- @todo x\n<!-- @spec-link to="x"\n', context).comments!;
     expect(comments).toEqual([
