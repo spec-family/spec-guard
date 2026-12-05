@@ -155,8 +155,8 @@ touching code, a run that passed this way says so:
 ✔ every spec assertion holds
 ```
 
-Comment syntax is known for around 100 extensions across 12 families (JS/TS, C,
-C#, Rust, Go, Python-style `#`, shell `#`, YAML, SQL-style `--`, Lean 4,
+Comment syntax is known for around 100 extensions across 13 families (JS/TS, C,
+C#, Rust, Go, Python-style `#`, shell `#`, YAML, SQL-style `--`, Lean 4, PHP,
 markup - MSBuild project files included - and formats with no comments at
 all), for
 files known by their whole names (`Dockerfile`, `Makefile`, `Gemfile`,
@@ -169,8 +169,9 @@ like). What would hide real code if misread is tracked too:
 - **What only looks like either**: a Rust lifetime (`&'static str`), a C++ digit
   separator (`100'000`), a `#` inside a shell word (`${#items[@]}`), an
   apostrophe in a YAML value (`name: it's fine`), a `/*` in JSX text
-  (`<div>/*</div>`), and a Lean name with a prime (`h'`) or a comment
-  marker in guillemets (`«a -- b»`) all open nothing.
+  (`<div>/*</div>`), a Lean name with a prime (`h'`) or a comment marker in
+  guillemets (`«a -- b»`), and a PHP attribute (`#[Route('/x')]`) all open
+  nothing.
 
 Where spec-guard is unsure — an unknown extension, an unterminated literal — the
 text counts as code, and the report says which files it could not classify. A
@@ -188,7 +189,7 @@ a match. So a project names what the table does not know, in its
 - A key is an extension, a dot and one segment read in any case, or a whole
   file name, which is how a file with no extension is named.
 - A value is one of the profiles: `javascript`, `c-like`, `c#`, `rust`, `go`,
-  `hash`, `shell`, `yaml`, `sql-like`, `lean`, `markup` or `none`.
+  `hash`, `shell`, `yaml`, `sql-like`, `lean`, `php`, `markup` or `none`.
 - A file name comes before an extension, and the project's before the
   built-in table's, so `".m": "hash"` reads `.m` otherwise than as
   Objective-C; a `#!` line is read last, and only for a file with no

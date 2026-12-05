@@ -780,7 +780,7 @@ describe('a scan', () => {
     const named = await cites(files, { comments: { '.dsl': 'c-like', 'LICENSE-MIT': 'none' } });
     expect(found(named)).toEqual(['payments/sema.dsl:1:5 ghost-citation ADR-0099']);
     expect(named.unclassified).toEqual([]);
-    await expect(cites(files, { comments: { '.dsl': 'cpp' } })).rejects.toThrow(new CitesError('comments: ".dsl" for "cpp", which is no profile; a profile is one of javascript, c-like, c#, rust, go, hash, shell, yaml, sql-like, lean, markup, none'));
+    await expect(cites(files, { comments: { '.dsl': 'cpp' } })).rejects.toThrow(new CitesError('comments: ".dsl" for "cpp", which is no profile; a profile is one of javascript, c-like, c#, rust, go, hash, shell, yaml, sql-like, lean, php, markup, none'));
   });
 
   it('counts the unclassified extensions most common first, then by name', async () => {

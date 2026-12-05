@@ -89,6 +89,12 @@ export interface CommentSyntax {
    */
   primes: boolean;
   /**
+   * A `#` line comment does not open where a `[` follows it: in PHP 8
+   * `#[Route('/x')]` is an attribute, code whose contents, strings included,
+   * are read as any code is. Asked only once a `#` has opened a comment.
+   */
+  attributes: boolean;
+  /**
    * A line comment opens only where a word could start - at the start of a
    * line, or after a space or a tab - as in a shell, where `${#items[@]}` and
    * `$#` are code, and in YAML, where `a#b` is text.
@@ -198,6 +204,7 @@ const C_LIKE: CommentSyntax = {
   // change which wrong answer a misread file gets.
   digitSeparators: true,
   primes: false,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -263,6 +270,7 @@ const RUST: CommentSyntax = {
   lifetimes: true,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -291,6 +299,7 @@ const HASH: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -324,6 +333,7 @@ const SHELL: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: true,
   // A shell quote opens anywhere, and has to: in `dir='C:\'` and `echo a'b'`
   // the quote is mid-word, and a `#` inside one it did not open would comment
@@ -366,6 +376,7 @@ const YAML: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: true,
   wordQuotes: true,
   regexLiterals: false,
@@ -387,11 +398,36 @@ const SQL_LIKE: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
   jsxText: false,
   strings: QUOTES,
+};
+
+/**
+ * PHP: `//` and `#` to the end of the line, block comments unnested, and strings
+ * in `"`, `'` and backticks that take escapes and run over lines, as a PHP
+ * single-quoted string does where C's character literal does not. `#[` opens
+ * an attribute, not a comment: the `attributes` rule (ADR-0006, amended for
+ * PHP). A heredoc's body, a `?>` that ends a line comment and the HTML around
+ * `<?php` are not read as PHP reads them, and ADR-0006 says so.
+ */
+const PHP: CommentSyntax = {
+  name: 'php',
+  line: ['//', '#'],
+  block: [['/*', '*/']],
+  nested: false,
+  lifetimes: false,
+  digitSeparators: false,
+  primes: false,
+  attributes: true,
+  wordComments: false,
+  wordQuotes: false,
+  regexLiterals: false,
+  jsxText: false,
+  strings: [...QUOTES, { open: '`', close: '`', escape: true }],
 };
 
 /**
@@ -417,6 +453,7 @@ const LEAN: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: true,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -437,6 +474,7 @@ const MARKUP: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -461,6 +499,7 @@ const NO_COMMENTS: CommentSyntax = {
   lifetimes: false,
   digitSeparators: false,
   primes: false,
+  attributes: false,
   wordComments: false,
   wordQuotes: false,
   regexLiterals: false,
@@ -510,7 +549,7 @@ function register(syntax: CommentSyntax, extensions: readonly string[]): void {
 }
 
 register(JS_LIKE, ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']);
-register(C_LIKE, ['.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.java', '.kt', '.kts', '.scala', '.swift', '.dart', '.php', '.m', '.mm', '.zig']);
+register(C_LIKE, ['.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.java', '.kt', '.kts', '.scala', '.swift', '.dart', '.m', '.mm', '.zig']);
 register(C_SHARP, ['.cs', '.csx']);
 register(RUST, ['.rs']);
 register(GO, ['.go']);
@@ -521,6 +560,10 @@ register(SQL_LIKE, ['.sql', '.lua', '.hs', '.elm']);
 // Added in round 30: a `.lean` file was read as code, so a theorem named only
 // in a doc comment passed `@assert-count` (ADR-0006, amended for Lean).
 register(LEAN, ['.lean']);
+
+// Added in round 30: PHP was read as C, so a `#` comment was code and a
+// single-quoted string ended at its line (ADR-0006, amended for PHP).
+register(PHP, ['.php']);
 register(MARKUP, ['.html', '.htm', '.xml', '.svg', '.vue', '.svelte', '.md', '.markdown']);
 // MSBuild's files, and the rest of .NET's XML. A project file is where a
 // ProjectReference or a <Using Include> says what a project depends on, and a
@@ -959,7 +1002,7 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
   // character and concluded that the profiles must all be one object shape;
   // they still are, for the rules read at an opener. Nothing mutates a
   // profile, so these cannot go stale mid-scan.
-  const { line, block, strings: literals, nested, wordComments, regexLiterals, jsxText } = syntax;
+  const { line, block, strings: literals, nested, wordComments, attributes, regexLiterals, jsxText } = syntax;
   const starts = openingCharacters(syntax);
   let unterminated = false;
   let index = 0;
@@ -1001,7 +1044,10 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
         }
       } else {
         const lineToken = line.find((token) => startsWith(token));
-        if (lineToken !== undefined && (!wordComments || startsWord(source, start))) {
+        // PHP's `#[` is an attribute (ADR-0006, amended for PHP). The test of the
+        // token is equivalent to none in PHP, whose other line token is `//`,
+        // and the character after a `//` is `/`; it says which token is meant.
+        if (lineToken !== undefined && (!wordComments || startsWord(source, start)) && !(attributes && lineToken === '#' && source[start + 1] === '[')) {
           // A line comment is closed by the end of the file as legitimately as
           // by a newline, so running off the end is not a lost scan.
           const newline = source.indexOf('\n', start);

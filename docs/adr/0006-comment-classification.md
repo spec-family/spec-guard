@@ -526,3 +526,37 @@ branch, `scripts/lexer-differential.mjs` and `scripts/bench-lexer.mjs`):
 
 <!-- @assert-count target="src/comments.ts" symbol="primes: true" expected="1" reason="only Lean's identifiers take a quote" -->
 <!-- @assert-present file="tests/comments-lean.test.ts" reason="the red-team cases and the reproduction" -->
+
+## Amended 2026-12-05: PHP
+
+`.php` was read with the `c-like` profile, which gets PHP wrong twice. A `#`
+comment was code, so `# LegacyGateway was removed` failed an absence rule
+and satisfied a count. And `'` was a C character literal held to its line,
+where PHP's single-quoted string runs over lines: the string closed at the
+line's end, its next line was read as code, and a `//` or `/*` there opened
+a comment, reported as a lost scan and read wrong all the same.
+
+`.php` gets a profile of its own, `php`: `//` and `#` line comments, `/* */`
+unnested, and strings in `"`, `'` and backticks that take escapes and run over
+lines. Of the extensions `c-like` reads, only `.php` moves.
+
+**A new flag, `attributes`.** In PHP 8, `#[Route('/x')]` is an attribute:
+code. With the flag, a `#` followed by `[` opens no line comment, and the
+attribute's contents are read as any code is, strings included. It is asked
+only once a `#` has opened a line comment, never per character. An attribute
+is not read as a literal `#[` to `]`: that closes at the first `]`, the one in
+`#[Route('/x]')]` too, and the quote after it opens a string that runs over
+the code below, which a rule then does not see. Only `php` sets the flag:
+in Python, Ruby and the shell `#[` is a comment.
+
+**Known limits.**
+
+- A heredoc or nowdoc body (`<<<EOT` to `EOT;`) is read as code, so a `/*` in
+  one opens a comment. Reading it needs its label carried to its closing
+  line, a rule of a new kind.
+- `?>` ends a `//` or `#` comment in PHP; here the comment runs to the end of
+  its line.
+- HTML outside `<?php … ?>` is read as PHP, as it was.
+
+<!-- @assert-count target="src/comments.ts" symbol="attributes: true" expected="1" reason="only PHP reads #[ as code" -->
+<!-- @assert-present file="tests/comments-php.test.ts" reason="the attribute whose string holds a ], and the comments PHP writes" -->

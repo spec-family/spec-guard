@@ -123,7 +123,7 @@ describe('parseConfig', () => {
 
   it("reads a file's comment syntax by extension or file name, and refuses what names neither, or no profile", () => {
     expect(parseConfig(manifest({ comments: { '.dsl': 'c-like', '.DSL2': 'rust', 'LICENSE-MIT': 'none' } }))).toEqual({ comments: { '.dsl': 'c-like', '.DSL2': 'rust', 'LICENSE-MIT': 'none' } });
-    const profiles = 'javascript, c-like, c#, rust, go, hash, shell, yaml, sql-like, lean, markup, none';
+    const profiles = 'javascript, c-like, c#, rust, go, hash, shell, yaml, sql-like, lean, php, markup, none';
     expect(refusal(manifest({ comments: {} }))).toBe('package.json: "specGuard.comments" must be an object such as { ".dsl": "c-like" }, got an object.');
     expect(refusal(manifest({ comments: ['.dsl'] }))).toBe('package.json: "specGuard.comments" must be an object such as { ".dsl": "c-like" }, got an array.');
     expect(refusal(manifest({ comments: '.dsl' }))).toBe('package.json: "specGuard.comments" must be an object such as { ".dsl": "c-like" }, got ".dsl".');

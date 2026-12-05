@@ -22,6 +22,13 @@ is deprecated before it goes, is spec-core's
   fails (ADR-0006, amended 2026-12-05).
   Upgrading: declare what the rule was after, or give the rule
   `comments="include"` where the comment text is what it counts.
+- A `.php` file is read as PHP rather than as C: a `#` line comment is a
+  comment, a PHP 8 attribute `#[…]` stays code, and a single-quoted string runs
+  over lines. A match that stood only in a `#` comment no longer counts
+  (ADR-0006, amended 2026-12-05).
+  Upgrading: an `@assert-count` that a `#` comment satisfied needs the code it
+  was after, or `comments="include"`; a `.php` file the project wants read as
+  C again takes `"comments": { ".php": "c-like" }`.
 
 ## 0.35.0
 

@@ -49,7 +49,6 @@ describe('which language an extension is', () => {
     ['a.scala', 'c-like'],
     ['a.swift', 'c-like'],
     ['a.dart', 'c-like'],
-    ['a.php', 'c-like'],
     ['a.m', 'c-like'],
     ['a.mm', 'c-like'],
     ['a.zig', 'c-like'],
@@ -98,6 +97,7 @@ describe('which language an extension is', () => {
     ['a.json', 'none'],
     ['a.txt', 'none'],
     ['a.lean', 'lean'],
+    ['a.php', 'php'],
     ['a.csv', 'none'],
     ['a.tsv', 'none'],
     ['a.lock', 'none'],
@@ -132,6 +132,7 @@ describe('the profiles themselves', () => {
     ['yaml', { line: ['#'], block: [], nested: false }],
     ['sql-like', { line: ['--'], block: [['/*', '*/']], nested: false }],
     ['lean', { line: ['--'], block: [['/-', '-/']], nested: true }],
+    ['php', { line: ['//', '#'], block: [['/*', '*/']], nested: false }],
     ['markup', { line: [], block: [['<!--', '-->']], nested: false }],
     ['none', { line: [], block: [], nested: false }],
   ])('%s has exactly these delimiters', (name, shape) => {
@@ -142,7 +143,7 @@ describe('the profiles themselves', () => {
     // Two ways of answering "which language is this" is one more than the
     // number that can be right, so the by-name table is derived from the
     // by-extension one; this is the assertion that they agree.
-    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.md', 'a.json']) {
+    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.php', 'a.md', 'a.json']) {
       const syntax = syntaxFor(file);
       expect(syntaxNamed(syntax?.name ?? ''), file).toBe(syntax);
     }
@@ -197,7 +198,7 @@ describe('the profiles themselves', () => {
     expect(syntaxNamed(name)?.strings).toEqual(rules);
   });
 
-  const PROFILES = ['javascript', 'c-like', 'c#', 'rust', 'go', 'hash', 'shell', 'yaml', 'sql-like', 'lean', 'markup', 'none'];
+  const PROFILES = ['javascript', 'c-like', 'c#', 'rust', 'go', 'hash', 'shell', 'yaml', 'sql-like', 'lean', 'php', 'markup', 'none'];
 
   it.each([
     ['lifetimes', ['rust']],
@@ -207,6 +208,8 @@ describe('the profiles themselves', () => {
     // Lean alone: a quote after a word is a digit separator in C++ and a
     // character literal everywhere else.
     ['primes', ['lean']],
+    // PHP 8 alone: `#[` is an attribute there and a comment everywhere else.
+    ['attributes', ['php']],
     ['wordComments', ['shell', 'yaml']],
     // The shell's quotes open anywhere, because `dir='C:\'` needs them to.
     ['wordQuotes', ['yaml']],
@@ -217,7 +220,7 @@ describe('the profiles themselves', () => {
   });
 
   it('names every profile the table above walks', () => {
-    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.md', 'a.json']) {
+    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.php', 'a.md', 'a.json']) {
       expect(PROFILES, file).toContain(syntaxFor(file)?.name);
     }
   });
