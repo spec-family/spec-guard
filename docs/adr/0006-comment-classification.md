@@ -475,7 +475,7 @@ lean4 v4.36.0), not guessed:
 | `/- … -/`, `/-- … -/`, `/-! … -/` | block comment, nested | `/-` adds a level and `-/` takes one, whatever follows. A doc comment is a token to Lean and text to a reader. |
 | `"…"` | string, backslash escapes | a `\` before a line break, a string gap, is two characters skipped as any escape is |
 | `r"…"`, `r#"…"#` | raw string, the `hashes` rule Rust's uses | no escapes |
-| `'a'`, `'\n'`, `'\x41'` | character literal, escapes, held to its line | Lean takes a raw line break as a character too; holding the literal to its line costs at most that line, and a literal left open is a lost scan, reported |
+| `'a'`, `'\n'`, `'\x41'` | character literal, escapes, held to its line, opened only where it is whole | Lean reads a character only whole, one code point or one escape, and takes a raw line break as one too; a quote that is no whole character is the end of a token, `]'` of `xs[i]'h` or `×'` |
 | `«…»` | a literal with no escapes, over lines too | an identifier that holds anything up to `»`: code, holding no comment, as SQL's quoted identifier is |
 
 **A new flag, `primes`.** Lean's identifiers take `'`, so `x'`, `h''` and
@@ -489,8 +489,17 @@ the word. `\p{L}` and `\p{N}` hold Lean's letter-like blocks and its
 subscripts, and the test reads the last code point before the opener, so a
 script capital outside the BMP counts. `\p{L}` is wider than Lean's set by λ,
 Π and Σ, which never stand before a quote in Lean that compiles. A `"` is no
-letter, so `s!"…"` still opens its string after the `!`. Only `lean` sets the
-flag.
+letter, so `s!"…"` still opens its string after the `!`.
+
+The flag holds a third rule, found by the measurement below: a quote opens a
+character only where a whole character follows, `'a'`, `'\n'`, `'\x41'`
+or `'\u03bb'`. Lean reads its tokens longest first, and some end in a
+quote: `]'` of `xs[i]'h`, getElem with its proof, and `×'` of PSigma, and a
+library's notation adds more, `∑'`. Read as a character, each opened one
+that ran to the end of its line, 97 of lean4's files. The tokens are told by
+what a character is rather than listed, since a project's notation makes new
+ones, and Lean that compiles holds no quote that opens a character and leaves
+it open. Only `lean` sets the flag.
 
 The rule lives where `digitSeparators` and `wordQuotes` do, in the function
 that runs only where a literal would open, never per character: the per-character
@@ -505,21 +514,38 @@ branch, `scripts/lexer-differential.mjs` and `scripts/bench-lexer.mjs`):
 
 - Every other profile, over the repository and its `node_modules`, gave the
   same comment and literal ranges, file by file, as 0.35.0's lexer:
-  MEASURED_DIFFERENTIAL.
-- Over lean4's `src/` at v4.36.0, MEASURED_LEAN_FILES files: no file left a
-  comment, a string or a nesting level open, and no comment opened straight
-  after an identifier character.
+  7,862 files compared, none changed, in both runs (47540662982 and
+  47541491462).
+- Over lean4's `src/` at v4.36.0, 2,591 files, 29.1 MB and 42,326 comments:
+  no file left a comment, a string or a nesting level open. The first run found 97 that
+  did, each at a token that ends in a quote, which the third rule above
+  reads; it also held that no comment opens straight after a name, which
+  was wrong of the check, not the lexer: `List/-Π-/` is `List` and a
+  comment, since a Lean name ends before `/` and `-`.
 - The per-profile benchmark, medians of interleaved fresh processes against
-  0.35.0: MEASURED_BENCH.
+  0.35.0, seven runs each over 3,988 files and 26.8 MB of `node_modules`
+  JavaScript, in two runs whose `hash` and `shell` profiles ran the same
+  code, so that the spread between them is the runner's:
+
+  | Profile | First run | Second run |
+  | --- | --- | --- |
+  | javascript | -0.2% | -2.1% |
+  | c-like | -1.0% | +0.9% |
+  | rust | -2.1% | +0.4% |
+  | shell | +0.3% | +3.3% |
+  | hash | -1.0% | +4.4% |
+
+  The `lean` profile over lean4's `src/` reads 109 to 124 MB/s (266 and
+  235 ms for 29.1 MB), with no old profile to compare.
 
 **Known limits.**
 
 - An interpolated string `s!"… {f "x"} …"` with a quote inside its braces
   pairs its quotes wrongly: reading the term inside `{}` is a parser, and the
   lexer stays one pass, the limit JavaScript's nested template has. lean4's
-  `src/` holds MEASURED_INTERPOLATED such strings. A misread hides or opens a
-  comment only where a `--` or `/-` stands in the misread part, and not always
-  in the safe direction, which is why it is written here.
+  `src/` holds 75 such strings among its 3,482 interpolated ones. A misread
+  hides or opens a comment only where a `--` or `/-` stands in the misread
+  part, and not always in the safe direction, which is why it is written here.
 - `sorry`, `axiom` and `admit` are not looked for: whether a proof rests on
   one is a question Lean answers itself, with `#print axioms`, and a text rule
   that guessed would be a second, worse answer.

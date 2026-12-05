@@ -5,9 +5,9 @@
  * (ADR-0005), and a pattern written as a path into the tree held to files that
  * import by module name - a Python package in a src layout, a Go module path,
  * Rust's `crate::`, a C# namespace. Each passed `--strict` while checking
- * nothing. Each is now said beside the rule, as a warning that fails nothing
- * (spec-core's ADR-0009 holds a new failure until the format freeze ends),
- * and each pattern written right stays quiet.
+ * nothing. Each is now said beside the rule, and fails it under `--strict`
+ * and only there, as an unresolved reference does (ADR-0005, amended
+ * 2026-12-05); each pattern written right stays quiet.
  */
 
 import path from 'node:path';
@@ -34,10 +34,11 @@ const ALIASED = {
 };
 
 describe('a path alias', () => {
-  it('is said beside an import rule it passed, and fails nothing under --strict', async () => {
+  it('is said beside an import rule it would pass, and fails it under --strict', async () => {
     const [result] = await results(['<!-- @assert-import-absence module="src/db/**" target="src/domain" -->'], ALIASED);
 
-    expect(result!.ok).toBe(true);
+    expect(result!.ok).toBe(false);
+    expect(result!.message).toBe('expected no matches, found 0; 1 blind spot, named in the warnings, left imports unchecked');
     expect(result!.blindSpots).toEqual([
       {
         rule: 'unresolved-alias',
@@ -52,10 +53,35 @@ describe('a path alias', () => {
     );
   });
 
-  it('is said beside a layer rule it passed', async () => {
+  it('is counted in the plural beside another blind spot', async () => {
+    const [result] = await results(['<!-- @assert-import-absence module="src/db/**" target="src" -->'], {
+      ...ALIASED,
+      'src/db/pool.py': 'x = 1\n',
+      'src/domain/report.py': 'from db.pool import x\n',
+    });
+
+    expect(result!.ok).toBe(false);
+    expect(result!.blindSpots?.map((spot) => spot.rule).sort()).toEqual(['module-path-pattern', 'unresolved-alias']);
+    expect(result!.message).toMatch(/; 2 blind spots, named in the warnings, left imports unchecked$/);
+  });
+
+  it('is said, and fails nothing, without --strict', async () => {
+    const [imports, layers] = await results(
+      ['<!-- @assert-import-absence module="src/db/**" target="src/domain" -->', '<!-- @assert-layers order="src/domain/**, src/db/**" target="src" -->'],
+      ALIASED,
+      false,
+    );
+
+    expect([imports!.ok, layers!.ok]).toEqual([true, true]);
+    expect([imports!.blindSpots?.length, layers!.blindSpots?.length]).toEqual([1, 1]);
+    expect(imports!.message).not.toContain('blind spot');
+  });
+
+  it('is said beside a layer rule it would pass, and fails it under --strict', async () => {
     const [result] = await results(['<!-- @assert-layers order="src/domain/**, src/db/**" target="src" -->'], ALIASED);
 
-    expect(result!.ok).toBe(true);
+    expect(result!.ok).toBe(false);
+    expect(result!.message).toMatch(/; 1 blind spot, named in the warnings, left imports unchecked$/);
     expect(result!.blindSpots?.map((spot) => [spot.rule, spot.at])).toEqual([['unresolved-alias', ['src/domain/order.ts:1 @/db/client']]]);
     expect(result!.blindSpots?.[0]?.message).toContain('reaches no layer of this rule');
     expect(result!.blindSpots?.[0]?.hint).toBe('write the layer to match the alias as well, as "**/db/**" does, or import by a relative path');
@@ -157,7 +183,7 @@ describe('a pattern on a path, held to files that import by module name', () => 
       'src/shop/domain/order.py': 'import os\nfrom shop.infra.db import x\n',
     });
 
-    expect(result!.ok).toBe(true);
+    expect(result!.ok).toBe(false);
     expect(result!.blindSpots).toEqual([
       {
         rule: 'module-path-pattern',
@@ -345,11 +371,11 @@ describe('a pattern on a path, held to files that import by module name', () => 
     expect(result!.blindSpots?.[0]?.hint).toBe('a C# using names a namespace, never a folder: write the namespace as a using names it');
   });
 
-  it('is said once for every layer in the folder, and fails nothing the layer rule did not fail already', async () => {
+  it('is said once for every layer in the folder, and fails nothing without --strict that the layer rule did not fail already', async () => {
     const [result] = await results(['<!-- @assert-layers order="src/shop/domain/**, src/shop/infra/**" target="src" allow-empty="true" -->'], {
       'src/shop/infra/db.py': 'from shop.domain.order import Order\n',
       'src/shop/domain/order.py': 'from shop.infra.db import x\n',
-    });
+    }, false);
 
     expect(result!.ok).toBe(true);
     expect(result!.blindSpots?.map((spot) => spot.message)).toEqual([

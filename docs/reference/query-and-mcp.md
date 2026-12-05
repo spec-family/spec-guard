@@ -62,8 +62,8 @@ case, as Windows' and macOS's do, `query SRC/LOANS.JS` asks about
 server's tools name it so; a file still to make under `SRC/` is
 `src/new.ts`. On a filesystem that tells case apart a path is taken as
 written. A rule whose `target` or `file` is found only because the
-filesystem ignores case is said beside the rule, since on Linux it names
-nothing ([ADR-0012](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0012-query-and-mcp.md#amended-2026-11-12-a-path-in-another-case)).
+filesystem ignores case is a missing one, with the disk's spelling, since on
+Linux it names nothing ([ADR-0012](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0012-query-and-mcp.md#amended-2026-11-12-a-path-in-another-case)).
 
 ## The MCP server
 
