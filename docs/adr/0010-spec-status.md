@@ -722,3 +722,50 @@ A document that already had a status keeps it: a list item could only become
 the label where no other form, and no earlier label line, had decided.
 
 <!-- @assert-count target="src/parser.ts" symbol="(?:[-*+][ \t]+)?" expected="1" reason="the label may open a bullet list item, as MADR 2 writes it" -->
+
+## Amended 2026-12-06: where the status stands, as spec-graph reads it
+
+spec-graph and spec-guard read the same four forms, and spec-core's ADR-0005
+(round 30) records where in each the status stands. spec-guard read less of
+three of them, so a document spec-graph showed as retired kept running its
+rules here. Each is read as spec-graph reads it now, inside spec-guard's own
+closed list: there is no new list of words, and a word spec-guard does not
+know keeps its document in force, as it does everywhere.
+
+- **A `## Status` section is a history.** adr-tools writes `Accepted`, and
+  `Superseded by [2. Two](0002-two.md)` below it when a later decision
+  replaces this one. A later paragraph or list entry that opens with a word
+  retiring the document - `superseded`, `deprecated`, `rejected`,
+  `archived`, `deferred` - is its status, and a first line that already
+  retires it is kept. `draft` and `proposed` do not win from a later line,
+  since an amendment proposed later does not take a decision back out of
+  force, and a line that only continues a paragraph or an entry is not read
+  for a word.
+- **A section of a list alone is read to its end**, as a history is written
+  oldest first: the last entry that begins with a word is the status, and a
+  retiring entry anywhere wins. Prose beside the list makes the section read
+  from its first line, as before.
+- **Struck text and a list marker that open a value are no part of it**: in
+  `~~Accepted~~ Superseded by ADR-2` the struck word is what the status was,
+  and `- Draft` in a table cell is `Draft`.
+- **A table written across is read.** In the preamble, one row under a
+  header one of whose cells is a status key, `| Status | Date | Deciders |`
+  over `| Deprecated | 2024-01-01 | A, B |`, gives the cell under the key,
+  whatever the number of columns. A header with an empty cell, or with a
+  column that names other documents (`ID`, `ADR`, `Ref` and the rest, as
+  spec-graph's registers have them), is a key-value table or a register, and
+  is not read across. Two columns with the key at the left read both ways,
+  and the key-value reading of before decides unless only the row under the
+  key withholds the document.
+
+Where the two tools differ, the last entry's word is one spec-guard does not
+know: spec-graph passes over that entry and reads the one before it, and
+spec-guard keeps the document in force and its rules run, which errs toward
+checking and never toward a false green.
+
+Not taken: spec-graph's rule for a value in braces. MADR's template writes
+`{proposed | rejected | accepted | ...}`, which begins with no word, so
+spec-guard keeps the document in force and says its status cannot be read:
+the warning a template's field left unfilled should raise.
+
+<!-- @assert-count target="src/parser.ts" symbol="const RETIRING_STATUSES" expected="1" reason="the words that win from a later line are one list, inside the closed list" -->

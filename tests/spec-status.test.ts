@@ -1055,7 +1055,6 @@ describe('a status given in a table', () => {
 
   it('reads no table of more columns, none after the first section, and no cell that only begins with the key', () => {
     expect(parseStatus('# ADR-1\n\n| Status | Draft | Note |\n| --- | --- | --- |\n')).toBeUndefined();
-    expect(parseStatus('# ADR-1\n\n| Status |\n| --- |\n| Draft |\n')).toBeUndefined();
     expect(parseStatus('# ADR-1\n\n## Context\n\n| Status | Draft |\n| --- | --- |\n')).toBeUndefined();
     expect(parseStatus('# ADR-1\n\n| Status of the migration | Draft |\n| --- | --- |\n')).toBeUndefined();
     expect(parseStatus('# ADR-1\n\n| `Status` | Draft |\n| --- | --- |\n')).toBeUndefined();

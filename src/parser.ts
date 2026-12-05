@@ -177,7 +177,8 @@ export const ALLOWED_ATTRIBUTES: Record<DirectiveKind, ReadonlySet<string>> = {
  * way for a document to go dark, and a rule that stops being enforced without
  * anyone deciding so is the failure this tool exists to prevent. Anything else -
  * an unrecognised word, a misspelling, no status at all - stays in force. See
- * ADR-0010 and its amendment.
+ * ADR-0010 and its amendment. `draft` and `proposed` stand first, the two
+ * that may yet come into force: `RETIRING_STATUSES` is the rest.
  */
 export const INACTIVE_STATUSES: ReadonlySet<string> = new Set([
   'draft',
@@ -188,6 +189,22 @@ export const INACTIVE_STATUSES: ReadonlySet<string> = new Set([
   'archived',
   'deferred',
 ]);
+
+/**
+ * The withholding words that retire a document, and so win from a later line
+ * of its status section: the closed list but its first two, `draft` and
+ * `proposed`, which withhold a document that may yet come into force, and a
+ * later line that says so does not win (ADR-0010, amended 2026-12-06). Taken
+ * from the list, so that no second list of the words stands beside it.
+ */
+const RETIRING_STATUSES: ReadonlySet<string> = new Set([...INACTIVE_STATUSES].slice(2));
+
+/**
+ * The headers that make a table a register of other documents, its rows
+ * theirs: a column that names each one, as spec-graph's registers do
+ * (`ID_COLUMNS` there). A table written across with one of them is not read.
+ */
+const IDENTIFIER_HEADERS: ReadonlySet<string> = new Set(['id', 'ids', 'ref', 'reference', 'key', 'no', 'number', '#', 'adr', 'rfc', 'kep', 'oi', 'decision', 'spec', 'specification']);
 
 /** What a table's left cell may name the status by: `Status`, and `State`, which tables of that form write as often. */
 const TABLE_STATUS_KEYS: ReadonlySet<string> = new Set(['status', 'state']);
@@ -224,18 +241,40 @@ const STATUS_LABEL_RE = /^[ \t]{0,3}(?:[-*+][ \t]+)?(?:(\*\*|__)status(?:\1[ \t]
  */
 function toStatus(raw: string, source: SpecStatus['source']): SpecStatus | undefined {
   const trimmed = raw.trim();
+  const shown = opensListItem(trimmed) ? trimmed.slice(2).trimStart() : trimmed;
   // The word is read through any leading emphasis, so `**Superseded** by
   // ADR-0007` is superseded rather than nothing at all - which is what a rule
   // that required the markers to balance made of it.
-  const word = /^[*_]*([a-zA-Z]+)/.exec(trimmed);
+  const word = /^[*_]*([a-zA-Z]+)/.exec(withoutStruck(shown));
   if (!word) return undefined;
   // The label loses emphasis only when it wraps the whole line. `**Draft**` is
   // a status written in bold and reads better without the markers; "Superseded
   // by *ADR-0007*" is a sentence with emphasis inside it, and taking one marker
   // off each end would put a half-mangled line in the report.
-  const label = unwrapped(trimmed);
+  const label = unwrapped(shown);
   const value = (word[1] as string).toLowerCase();
   return { value, label, source, active: !INACTIVE_STATUSES.has(value) };
+}
+
+/** Whether a value opens with a list marker, `-`, `*` or `+` and a space or tab, which is no part of it. */
+function opensListItem(text: string): boolean {
+  return (text[0] === '-' || text[0] === '*' || text[0] === '+') && (text[1] === ' ' || text[1] === '\t');
+}
+
+/**
+ * A value without the struck text that opens it, which is what the status
+ * was: `~~Accepted~~ Superseded by ADR-2` is superseded, as spec-graph reads
+ * it (ADR-0010, amended 2026-12-06).
+ */
+function withoutStruck(text: string): string {
+  let rest = text;
+  while (rest.startsWith('~~')) {
+    const close = rest.indexOf('~~', 2);
+    // Stryker disable next-line ConditionalExpression,UnaryOperator: struck text never closed leaves a "~" first either way, before which no word begins
+    if (close === -1) return rest;
+    rest = rest.slice(close + 2).trimStart();
+  }
+  return rest;
 }
 
 /** A text without the emphasis that wraps the whole of it, if any does. */
@@ -569,13 +608,26 @@ function tomlStatus(raw: string, lineAt: (offset: number) => number): Declared |
 const NOT_READ_BELOW = '; a status written elsewhere in the document is not read in its place';
 
 /**
- * A `## Status` section, whose value is the first line of prose under it,
- * before the next heading.
+ * A `## Status` section, whose value is its first line of prose, or a later
+ * line that retires the document, or, in a section of a list alone, its last
+ * entry that begins with a word.
  *
  * The section is a heading the scanner reads - ATX or setext, at any level, and
  * never one inside code or a comment, which is where a template keeps a
  * `## Status` it has not filled in. Its text is compared whole, so `## Status
  * of the migration` is a section about something else.
+ *
+ * A status section is often a history. adr-tools writes `Accepted`, and
+ * `Superseded by [2. Two](0002-two.md)` below it when a later decision
+ * replaces this one; a list writes `- Proposed`, `- Accepted`. So a later
+ * paragraph or list entry that opens with a word retiring the document is
+ * its status, and a first line that already retires it is kept; `draft` and
+ * `proposed` do not win from a later line, and a line that only continues a
+ * paragraph or an entry is not read for one. A section of a list alone is
+ * read to its end, as histories are written oldest first: the last entry
+ * that begins with a word is the status. A word spec-guard does not know
+ * keeps the document in force there as anywhere, where spec-graph passes
+ * over an entry whose word it does not know (ADR-0010, amended 2026-12-06).
  *
  * A section that is there decides, as front matter's key does: one whose value
  * cannot be read - nothing under it before the next heading, or a line that
@@ -597,11 +649,34 @@ function fromHeading(scan: MarkdownScan): StatusReading | undefined {
   const next = scan.headings[at + 1];
   const subject = `the status under the heading "${heading.text}"`;
   const view = scan.masks.structure;
+  const read = (reading: { line: number; text: string }): StatusReading =>
+    decided(toStatus(reading.text, 'heading'), reading.line, reading.text, subject, NOT_READ_BELOW);
+  let first: { line: number; text: string } | undefined;
+  let last: { line: number; text: string } | undefined;
+  // Whether every line that opens a paragraph is a list entry.
+  let onlyList = true;
+  let fresh = true;
   for (const line of scan.lines.slice(heading.endLine, next === undefined ? undefined : next.line - 1)) {
-    const candidate = view.slice(line.start, line.end).trim();
-    if (candidate.length > 0) return decided(toStatus(candidate, 'heading'), line.line, candidate, subject, NOT_READ_BELOW);
+    const text = view.slice(line.start, line.end).trim();
+    if (text.length === 0) {
+      fresh = true;
+      continue;
+    }
+    const entry = opensListItem(text);
+    const opens = fresh || entry;
+    if (!entry && fresh) onlyList = false;
+    fresh = false;
+    // Stryker disable next-line StringLiteral: only the word is read here, which the source does not decide
+    const status = toStatus(text, 'heading');
+    const reading = { line: line.line, text };
+    if (entry && status !== undefined) last = reading;
+    const retires = opens && status !== undefined && RETIRING_STATUSES.has(status.value);
+    // A first line that retires the document says what any later one could.
+    if (retires) return read(reading);
+    first ??= reading;
   }
-  return decided(undefined, heading.line, '', subject, NOT_READ_BELOW);
+  const settled = onlyList && last !== undefined ? last : first;
+  return settled === undefined ? decided(undefined, heading.line, '', subject, NOT_READ_BELOW) : read(settled);
 }
 
 /**
@@ -614,33 +689,56 @@ function preambleEnd(scan: MarkdownScan): number {
 }
 
 /**
- * A table of two columns in the preamble, one of whose rows - the header row
- * among them - names the status in its left cell and gives it in its right:
- * `| Status | Accepted |`, as the header row or under one.
+ * A table in the preamble that names the status: of two columns, one of whose
+ * rows - the header row among them - names it in its left cell and gives it
+ * in its right, `| Status | Accepted |`; or written across, one row under a
+ * header one of whose cells names it and whose others are names of their
+ * own, `| Status | Date |` over `| Superseded | 2024-01-01 |`. A header that
+ * names other documents, `| ADR | Status |`, makes a register, which is not
+ * read.
  *
  * It ranks where a `## Status` section does, after one, before the label:
- * front matter still decides first. Two columns and the preamble are what
- * make it this document's status. A table of more columns, or one further
- * down, is a register of other documents or a legend of what each word means,
- * whose status column is theirs; neither is read, whatever it holds. The left
- * cell is compared whole, without the emphasis that wraps it and in any case,
- * so `**Status**` names the status and `Status of the migration` does not; the
- * right cell is read with code and comments masked, as a section's line is.
- * The first row that names it decides, readable or not, as a section does.
+ * front matter still decides first. The preamble, and two columns or one
+ * row, are what make it this document's status. A table of more columns and
+ * more rows, or one further down, is a register of other documents or a
+ * legend of what each word means, whose status column is theirs; neither is
+ * read, whatever it holds. A key is compared whole, without the emphasis that
+ * wraps it and in any case, so `**Status**` names the status and `Status of
+ * the migration` does not; a value is read with code and comments masked, as
+ * a section's line is. The first table that names it decides, readable or
+ * not, as a section does.
+ *
+ * Two columns with the key at the left and one row read both ways. The
+ * header row read as a key and its value, as before, decides, unless only
+ * the row under the key withholds the document: spec-graph reads a table
+ * across with any number of columns, and spec-guard takes out of force only
+ * what spec-graph retires (ADR-0010, amended 2026-12-06).
  */
 function fromTable(scan: MarkdownScan): StatusReading | undefined {
   const end = preambleEnd(scan);
   const view = scan.masks.structure;
+  const textOf = (cell: TableCell | undefined): string => (cell === undefined ? '' : view.slice(cell.start, cell.end).trim());
+  const names = (cell: TableCell): boolean => TABLE_STATUS_KEYS.has(unwrapped(cell.text).toLowerCase());
+  // Stryker disable next-line StringLiteral: only whether it is in force is read, which the source does not decide
+  const withholds = (text: string): boolean => toStatus(text, 'table')?.active === false;
   // `<` and `<=` read alike: the scanner makes no row of a heading's line, so
   // no table starts on the one that ends the preamble.
-  for (const table of scan.tables.filter((candidate) => candidate.line < end && candidate.headers.length === 2)) {
-    for (const row of [{ cells: table.headers, line: table.line }, ...table.rows]) {
+  for (const table of scan.tables.filter((candidate) => candidate.line < end)) {
+    const keyAt = table.headers.findIndex(names);
+    const row = table.rows.length === 1 ? table.rows[0] : undefined;
+    // Every header a name of its own: not empty, as a header over keys and
+    // values can be, and not one that names other documents. The key is one.
+    const named = (cell: TableCell): boolean => cell.text.length > 0 && !IDENTIFIER_HEADERS.has(unwrapped(cell.text).toLowerCase());
+    const across = keyAt === -1 || row === undefined || !table.headers.every(named) ? undefined : { text: textOf(row.cells[keyAt]), line: row.line };
+    let reading = across;
+    if (table.headers.length === 2 && !(keyAt === 1 && across !== undefined)) {
       // Every row has a cell: the scanner ends a table at a line with none.
-      const [key, value] = row.cells as readonly [TableCell, TableCell | undefined];
-      if (!TABLE_STATUS_KEYS.has(unwrapped(key.text).toLowerCase())) continue;
-      const text = value === undefined ? '' : view.slice(value.start, value.end).trim();
-      return decided(toStatus(text, 'table'), row.line, text, 'the status in the table', NOT_READ_BELOW);
+      const keyed = [{ cells: table.headers, line: table.line }, ...table.rows].find((candidate) => names(candidate.cells[0]!));
+      if (keyed === undefined) continue;
+      const value = { text: textOf(keyed.cells[1]), line: keyed.line };
+      reading = across !== undefined && !withholds(value.text) && withholds(across.text) ? across : value;
     }
+    if (reading !== undefined) return decided(toStatus(reading.text, 'table'), reading.line, reading.text, 'the status in the table', NOT_READ_BELOW);
   }
   return undefined;
 }
