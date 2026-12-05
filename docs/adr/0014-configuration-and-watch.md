@@ -1555,3 +1555,24 @@ subdirectory. Where the root holds no `.git`, the nearest directory above it
 that does is the repository's top, and the specs match there, the message
 names the top and the `--root` that reads it. The root is not moved: a run
 reads where it was told to (round 29).
+
+## Amended 2026-12-05: `roots`
+
+`roots` is the family's key for the folders where module names start
+(spec-core's ADR-0005, which names spec-graph's `orientation.roots`, the
+folders a bare file name is looked up in, as a narrower key of its own). In
+spec-guard it is a list of folders, root-relative, tried in the order written,
+and Lean reads it (ADR-0008, amended 2026-12-05).
+
+- **One string is one folder on every system:** no glob, which would make a
+  root a set of folders with no order among them; no `.`, `..` or empty
+  segment, no backslash and nothing absolute; none twice. Each is a
+  configuration error, exit 2, naming the entry.
+- **A folder that is not there refuses the run**, exit 2, as a malformed
+  configuration does: modules would be resolved nowhere, and each rule that
+  reads them would pass on names alone. It is checked when a run or a proof
+  starts, where the tree is read.
+- **No flag.** A project's layout is not one run's choice, as `comments` is
+  not; `prove` and a watch session read it as a run does.
+
+<!-- @assert-count target="src/config.ts" symbol="function rootsIssue(" expected="1" reason="a roots entry names one folder" -->

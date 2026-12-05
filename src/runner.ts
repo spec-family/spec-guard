@@ -37,6 +37,7 @@ import {
   toPosix,
 } from "./glob.js";
 import { nodeIo, type Io } from "./io.js";
+import { NO_MEMO } from "./memo.js";
 import {
   buildGraph,
   cyclicComponents,
@@ -144,6 +145,12 @@ export interface RunOptions {
    * built-in table (ADR-0006, amended 2026-11-07).
    */
   comments?: Readonly<Record<string, string>>;
+  /**
+   * The folders where module names start, root-relative, in the order they
+   * are tried (the configuration's `roots`; ADR-0008, amended for Lean). A
+   * folder that is not there refuses the run.
+   */
+  roots?: readonly string[];
   /**
    * Paths no assertion looks at, in the gitignore form `exclude="..."` takes,
    * added to every directive that takes `exclude`. `@assert-present` names its
@@ -1520,7 +1527,7 @@ async function executeImportAssertion(
       // works everywhere, the raw one so a Python or C# author can write the
       // dotted path they see in their own source, and the modules a dotted one
       // sits under, so `module="App.Db"` covers `App.Db.Client` as `App/Db` does.
-      return moduleNames(reference.specifier, file, reference.namespace).some(matchesModule);
+      return moduleNames(reference.specifier, file, reference.namespace, reference.resolved).some(matchesModule);
     });
     if (hit) {
       matches.push({
@@ -1543,7 +1550,7 @@ async function executeImportAssertion(
     ...listed(aliasBlindSpot(aliases, "pattern", options.maxSnippets)),
     ...(await modulePathBlindSpots(query.modules, analysed, {
       languages: MODULE_LANGUAGES,
-      names: (file, reference) => moduleNames(reference.specifier, file, reference.namespace),
+      names: (file, reference) => moduleNames(reference.specifier, file, reference.namespace, reference.resolved),
       io: options.io,
       root: options.root,
       describe: (patterns) => `module ${patterns.length === 1 ? "pattern" : "patterns"} ${patterns.map((pattern) => `"${pattern}"`).join(" and ")}`,
@@ -1585,7 +1592,7 @@ async function executeImportAssertion(
 }
 
 /** The languages whose imports name a module by something other than its path from the root. */
-const MODULE_LANGUAGES: readonly ModuleLanguage[] = ["python", "go", "rust", "csharp"];
+const MODULE_LANGUAGES: readonly ModuleLanguage[] = ["python", "go", "rust", "csharp", "lean"];
 
 function listed<T>(value: T | null): T[] {
   return value === null ? [] : [value];
@@ -1788,7 +1795,7 @@ async function finishLayers(
     ...listed(aliasBlindSpot(report.aliases, "layer", options.maxSnippets)),
     ...(await modulePathBlindSpots(order, read.analysed, {
       languages: MODULE_LANGUAGES.filter((language) => language !== "csharp"),
-      names: (file, reference) => referenceForms(reference.specifier, file, reference.namespace),
+      names: (file, reference) => referenceForms(reference.specifier, file, reference.namespace, reference.resolved),
       io: options.io,
       root: options.root,
       describe: (patterns) => `${patterns.length === 1 ? "layer" : "layers"} ${patterns.map((pattern) => `"${pattern}"`).join(" and ")}`,
@@ -2102,11 +2109,24 @@ async function runEngine(preference: EnginePreference, io: Io | undefined): Prom
   return createCachedEngine(scanner, scanner);
 }
 
+/**
+ * Refuses a root that names no folder: the modules under it would be
+ * resolved nowhere, and each rule that reads them would pass on names alone.
+ */
+export async function checkRoots(root: string, roots: readonly string[], io: Io): Promise<void> {
+  for (const folder of roots) {
+    if ((await io.stat(path.resolve(root, folder)))?.isDirectory() !== true) {
+      throw new Error(`"roots" names "${folder}", which is no folder under ${root}: module names cannot start there`);
+    }
+  }
+}
+
 /** Reads, parses and executes every directive found in the given spec files. */
 export async function runSpecGuard(options: RunOptions): Promise<RunResult> {
   const startedAt = performance.now();
   const root = path.resolve(options.root ?? process.cwd());
   const io = options.io ?? nodeIo;
+  await checkRoots(root, options.roots ?? [], io);
   const specs = await (options.documents?.read(options.patterns, root, io, options.ignoreStatus) ??
     readSpecs(options.patterns, root, io, undefined, options.ignoreStatus));
   const plan = planRun(specs, root, options);
@@ -2121,7 +2141,7 @@ export async function runSpecGuard(options: RunOptions): Promise<RunResult> {
     strictTargets: options.strictTargets ?? false,
     allowEmptyScope: options.allowEmptyScope ?? false,
     maxSnippets: options.maxSnippets ?? DEFAULT_MAX_SNIPPETS,
-    imports: createImportIndex(io),
+    imports: createImportIndex(io, NO_MEMO, { root, roots: options.roots ?? [] }),
     hasFiles: createScopeProbe(io),
     tree: createTreeIndex(root, io),
   };

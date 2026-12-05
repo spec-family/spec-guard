@@ -41,7 +41,7 @@ import type { Assertion, AssertionResult, ConfigUse } from './types.js';
 /** The options a session's run takes: a run's, less the engine it never uses. */
 export type SessionRunOptions = Pick<
   RunOptions,
-  'allowMissingTargets' | 'strictTargets' | 'allowEmptyScope' | 'maxSnippets' | 'includeSpecs' | 'defaultSkips' | 'ignoreStatus' | 'concurrency' | 'exclude'
+  'allowMissingTargets' | 'strictTargets' | 'allowEmptyScope' | 'maxSnippets' | 'includeSpecs' | 'defaultSkips' | 'ignoreStatus' | 'concurrency' | 'exclude' | 'roots'
 >;
 
 /** What one run of a session is asked to do. */
@@ -74,7 +74,7 @@ export interface SessionOptions {
   /** What decides whether a rule's last result can be reused. */
   identify?: (assertion: Assertion, run: SessionRunOptions) => string;
   /** The per-run caches a rule executes with. */
-  caches?: (root: string, door: Io, memo: Memo) => RuleCaches;
+  caches?: (root: string, door: Io, memo: Memo, roots: readonly string[]) => RuleCaches;
 }
 
 /** The caches one execution of one rule reads through. */
@@ -87,11 +87,12 @@ export type RuleCaches = Pick<ExecuteOptions, 'engine' | 'imports' | 'hasFiles' 
  * under another name: a second rule served from the first one's walk would skip
  * the reads, and with them the record of what it depends on.
  */
-export function ruleCaches(root: string, door: Io, memo: Memo): RuleCaches {
+// Stryker disable next-line ArrayDeclaration: a session passes its run's roots; the default is for a caller that has none, and a root that names no folder holds no module
+export function ruleCaches(root: string, door: Io, memo: Memo, roots: readonly string[] = []): RuleCaches {
   const scanner = createJavaScriptEngine(door, memo);
   return {
     engine: createCachedEngine(scanner, scanner),
-    imports: createImportIndex(door, memo),
+    imports: createImportIndex(door, memo, { root, roots }),
     hasFiles: createScopeProbe(door),
     tree: createTreeIndex(root, door),
   };
@@ -190,7 +191,7 @@ export function createSession(options: SessionOptions): Session {
     const reads = new Set<FactKey>();
     const door = facts.view(reads);
     const result = await executeAssertion(assertion, {
-      ...cachesFor(root, door, memo),
+      ...cachesFor(root, door, memo, run.roots ?? []),
       root,
       io: door,
       allowMissingTargets: run.allowMissingTargets ?? false,
