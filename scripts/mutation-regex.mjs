@@ -48,7 +48,7 @@ const SUITE = ['tests/spec-status.test.ts', 'tests/parser.test.ts', 'tests/parse
 // and lines are read by spec-core's scanner now, which this repository copies
 // and never mutates (ADR-0015). Its own sweep holds them.
 const LITERALS = [
-  ['STATUS_LABEL_RE', String.raw`^[ \t]{0,3}(?:(\*\*|__)status(?:\1[ \t]*:|[ \t]*:\1)|status[ \t]*:)(.*)`, 'i'],
+  ['STATUS_LABEL_RE', String.raw`^[ \t]{0,3}(?:[-*+][ \t]+)?(?:(\*\*|__)status(?:\1[ \t]*:|[ \t]*:\1)|status[ \t]*:)(.*)`, 'i'],
   ['toStatus word', String.raw`^[*_]*([a-zA-Z]+)`, ''],
   ['unwrapped', String.raw`^(\*{1,2}|_{1,2})(.*)\1$`, ''],
   ['TOML_BARE_KEY', String.raw`[A-Za-z0-9_-]`, ''],
