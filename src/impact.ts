@@ -108,7 +108,7 @@ export interface ReverseGraph {
 }
 
 /** What each language is called in a sentence. */
-const LANGUAGE_NAMES: Readonly<Record<Exclude<ModuleLanguage, 'python'>, string>> = { go: 'Go', rust: 'Rust', csharp: 'C#' };
+const LANGUAGE_NAMES: Readonly<Record<Exclude<ModuleLanguage, 'python'>, string>> = { go: 'Go', rust: 'Rust', csharp: 'C#', lean: 'Lean' };
 
 /** How a language's references are named where a report counts them. */
 const UNFOLLOWED: Readonly<Record<ModuleLanguage, string>> = {
@@ -116,6 +116,7 @@ const UNFOLLOWED: Readonly<Record<ModuleLanguage, string>> = {
   go: 'Go import',
   rust: 'Rust use',
   csharp: 'C# using',
+  lean: 'Lean import',
 };
 
 /**

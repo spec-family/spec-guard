@@ -285,6 +285,25 @@ describe('an import rule', () => {
     expect(result.outcome).toBe('killed');
   });
 
+  // A test of its own, not a row of the table above: a row added there moves
+  // the table's tests in the incremental file, and a sweep reads each twice.
+  it('reads a Lean package as a run does: with no roots, a srcDir leaves its files unresolved', async () => {
+    const files = {
+      'proofs/lakefile.lean': 'package proofs where\n  srcDir := "src"\n',
+      'proofs/src/Proofs/Pi/Item.lean': '',
+      'proofs/src/Proofs/Program.lean': 'import Std\n',
+    };
+    const result = await one('<!-- @assert-import-absence target="proofs/src" module="proofs/src/Proofs/Pi/**" -->', files, { strictTargets: true });
+    expect(result.outcome).toBe('unprovable');
+    expect(result.unprovable).toContain('2 references could not be resolved');
+  });
+
+  it('writes a Lean import by the module name, as a header holds it', async () => {
+    expect(importLine('.lean', 'Proofs.Pi')).toBe('import Proofs.Pi\n');
+    const result = await one('<!-- @assert-import-absence target="app" module="Proofs.Pi" -->', { 'app/A.lean': 'import Std\n' });
+    expect(result.outcome).toBe('killed');
+  });
+
   it('tries each language the scope is written in, once each, until one fails the rule', async () => {
     // C# cannot spell left-pad in a using, so the files in C# come to nothing, and
     // two of them must not crowd out the one language that can.
@@ -720,6 +739,7 @@ describe('what the survivors of a sweep asked for', () => {
     expect(importLine('.pyi', 'app/db')).toBe('import app.db\n');
     expect(importLine('.py', 'app/db')).toBe('import app.db\n');
     expect(importLine('.rs', 'crate/db')).toBe('use crate::db;\n');
+    expect(importLine('.lean', 'formal/Proofs/Pi/Item')).toBe('import formal.Proofs.Pi.Item\n');
     expect(importLine('.cs', 'App/Db')).toBe('using App.Db;\n');
     expect(importLine('.ts', 'src/db')).toBe("import 'src/db';\n");
   });

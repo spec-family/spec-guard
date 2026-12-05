@@ -15,7 +15,7 @@ matches a mention in a comment, and it misses `export * from '../db'`.
 <!-- @assert-import-count target="src" module="axios" max="1" -->
 ```
 
-These read the dependency rather than the text, in **five languages**:
+These read the dependency rather than the text, in **six languages**:
 
 | Language | Extensions | Reads |
 | --- | --- | --- |
@@ -24,9 +24,10 @@ These read the dependency rather than the text, in **five languages**:
 | Go | `.go` | `import "x"` and grouped `import ( ... )`, including `.`, `_` and a package name as Go writes one, beyond ASCII too |
 | Rust | `.rs` | `use a::{b, c}` with nested groups, `pub use` and `extern crate`, in every spelling rustc's grammar takes: white space and comments between the tokens, a raw identifier, `self` at the end of a path |
 | C# | `.cs .csx` | `using`, `using static`, `global using`, `using X = A.B`, `global::` and extern-alias qualifiers, and a using relative to its namespace, in every spelling the C# grammar takes: white space and comments between the tokens, a name written with `@` or an escape, `using static unsafe` and a generic type, and each type an alias or a `using static` holds, its type arguments and the elements of a tuple among them |
+| Lean 4 | `.lean` | the header alone: `module` and `prelude`, then each `[public \| private] [meta] import [all] A.B`, a `«…»` segment read without its guillemets; the first token that begins no import ends it, so the word in a string, a doc comment or the body is none ([Lean](#lean-4---a-proof-library-held-to-its-structure)) |
 
 No parser and no new dependency. JavaScript gets a full tokenizer because a
-module reference can appear anywhere in an expression; the other four are read
+module reference can appear anywhere in an expression; the other five are read
 by masking comments and string literals with the classifier from
 [ADR-0006](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0006-comment-classification.md) and then reading statements
 off what is left. Tree-sitter would have cost 94 MB unpacked against this
@@ -138,6 +139,7 @@ stops it being mistaken for a complete answer.
   | Go | `module="internal/infra/**"` over `github.com/acme/shop/internal/infra` | `module="**/internal/infra"` |
   | Rust | `module="src/infra/**"` over `crate::infra::db` | `module="crate::infra"` |
   | C# | `module="src/Shop.Infra/**"` over `using Shop.Infra;` | `module="Shop.Infra"` |
+  | Lean, no lakefile above | `module="formal/Proofs/**"` over `import Proofs.Pi` | `"roots": ["formal"]` in the configuration, or `module="Proofs/**"` |
 - **A file that can hold no import is in neither count**: JSON in any of its
   spellings (`.json`, `.jsonc`, `.json5`, `.jsonl`, `.ndjson`), `.csv`, `.tsv`,
   `.txt`, `.svg`, and anything binary, a NUL in its bytes, as an image or a
@@ -261,6 +263,47 @@ Keep build output out of every rule in `.spec-guard.json`:
 `UseArtifactsOutput` (.NET 8 and later), `TestResults` is where `dotnet test`
 writes, and `.vs` holds Visual Studio's caches. A front end in the same tree
 adds its own, such as Nuxt's `.output`; `node_modules` is skipped already.
+
+## Lean 4 - a proof library held to its structure
+
+A Lean import names a module from its package's source folder:
+`import Proofs.Pi.Item` is `formal/Proofs/Pi/Item.lean` when `formal/` holds
+the package's lakefile. So a rule may name a Lean module either way: as it is
+imported, `module="Proofs/Pi/**"` (a glob writes the dots as slashes), or by
+its path into the tree, `module="formal/Proofs/Pi/**"`.
+
+- **Where a module's file is.** The configuration's `roots` first, in the
+  order written, then the nearest folder at or above the importing file that
+  holds `lakefile.toml` or `lakefile.lean`, which is Lake's own default. The
+  first that holds `<root>/A/B.lean` names the module, and its path from the
+  root becomes one of the import's names. A module no root holds, Lean's own
+  or a dependency's, keeps the names it is imported by and no local path.
+- **A lakefile is never parsed.** `lakefile.lean` is a Lean program. One that
+  says `srcDir` puts the source somewhere spec-guard does not read from it:
+  each file under it says so, which `--strict` fails, until `roots` names the
+  folder.
+- **Two roots that hold one module** are read as the first, and a note names
+  both files, which `--strict` fails: which one Lake builds is the lakefile's
+  to say.
+
+```json
+{ "roots": ["formal"] }
+```
+
+A recipe for a proof library, its rules in an ADR beside the proofs:
+
+```md
+<!-- @assert-count target="formal/Proofs" symbol="theorem soundness" min="1" reason="the soundness theorem is stated" -->
+<!-- @assert-import-absence target="formal/Proofs" module="Mathlib/**" reason="Lean core only, no Mathlib" -->
+<!-- @assert-layers target="formal/Proofs" order="formal/Proofs/Core/**, formal/Proofs/Pi/**" reason="the core does not depend on the Π fragment" -->
+```
+
+The count reads Lean's comments as comments ([attributes](attributes.md#comments---the-note-about-a-deletion-is-not-the-deletion)),
+so a theorem named only in a doc comment counts for nothing. Whether a proof
+rests on `sorry` or an axiom is not a text rule's question: Lean answers it
+itself, `#print axioms soundness` in CI, and spec-guard looks for neither.
+A cycle rule reads JavaScript and TypeScript alone, and Lean refuses an
+import cycle when it builds.
 
 ## `@assert-import-cycle` - no file depends on itself
 

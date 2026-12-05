@@ -28,7 +28,7 @@ import { createMemo, type Memo } from './memo.js';
 import { layerMatcher } from './layers.js';
 import { overlayIo, readOnce, type TreeEdit } from './overlay.js';
 import { governs, within } from './rules.js';
-import { createScopeProbe, DEFAULT_CONCURRENCY, DEFAULT_MAX_SNIPPETS, elapsed, executeAssertion, planRun, type RunOptions } from './runner.js';
+import { checkRoots, createScopeProbe, DEFAULT_CONCURRENCY, DEFAULT_MAX_SNIPPETS, elapsed, executeAssertion, planRun, type RunOptions } from './runner.js';
 import { readSpecs, specPath } from './specs.js';
 import { createTreeIndex, expandPartner } from './structure.js';
 import type {
@@ -52,6 +52,7 @@ export type ProveOptions = Pick<
   | 'includeSpecs'
   | 'defaultSkips'
   | 'comments'
+  | 'roots'
   | 'exclude'
   | 'ignoreStatus'
   | 'concurrency'
@@ -96,7 +97,7 @@ function execute(assertion: Assertion, io: Io, context: Context): Promise<Assert
     strictTargets: options.strictTargets ?? false,
     allowEmptyScope: options.allowEmptyScope ?? false,
     maxSnippets: DEFAULT_MAX_SNIPPETS,
-    imports: createImportIndex(io, memo),
+    imports: createImportIndex(io, memo, { root, roots: options.roots ?? [] }),
     hasFiles: createScopeProbe(io),
     tree: createTreeIndex(root, io),
   });
@@ -360,6 +361,8 @@ export function importLine(extension: string, module: string): string {
   if (extension === '.py' || extension === '.pyi') return `import ${module.replaceAll('/', '.')}\n`;
   if (extension === '.go') return `package prove\n\nimport "${module}"\n`;
   if (extension === '.rs') return `use ${module.replaceAll('/', '::')};\n`;
+  // At the top of a header, the one place Lean reads an import.
+  if (extension === '.lean') return `import ${module.replaceAll('/', '.')}\n`;
   return `using ${module.replaceAll('/', '.')};\n`;
 }
 
@@ -642,6 +645,7 @@ export async function proveSpecGuard(options: ProveOptions): Promise<ProveReport
   const startedAt = performance.now();
   const root = path.resolve(options.root ?? process.cwd());
   const io = readOnce(options.io ?? nodeIo);
+  await checkRoots(root, options.roots ?? [], io);
   const plan = planRun(await readSpecs(options.patterns, root, io, undefined, options.ignoreStatus), root, options);
   const context: Context = { root, io, options };
 

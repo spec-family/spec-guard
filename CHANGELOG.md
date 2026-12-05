@@ -71,17 +71,43 @@ is deprecated before it goes, is spec-core's
   Upgrading: an `@assert-count` that a `#` comment satisfied needs the code it
   was after, or `comments="include"`; a `.php` file the project wants read as
   C again takes `"comments": { ".php": "c-like" }`.
+- **A status label may open a bullet list item.** `* Status: superseded`, as
+  MADR 2 writes its metadata, is read: marker `-`, `*` or `+` and a space or
+  tab, at most three spaces in, not an ordered or nested item; the first label
+  decides, as before (ADR-0010, amended 2026-12-05, and spec-core's ADR-0005).
+  A MADR 2 record that says it is superseded, deprecated, deferred,
+  proposed, draft, rejected or archived stops running its rules, as
+  spec-graph reads it.
+  Upgrading: a record whose rules should keep running says `accepted`, or is
+  run with `--ignore-status`.
+
+### Added
+
+- **Lean 4 imports** are read, the sixth language of the import rules: the
+  header alone, `module` and `prelude` then each `[public | private] [meta]
+  import [all] A.B`, stopping at the first token that begins no import. A
+  module's file is looked up under the configuration's `roots`, then the
+  nearest folder holding a lakefile, so a rule may name a Lean module as
+  imported (`Proofs/Pi/**`) or by its path (`formal/Proofs/Pi/**`). A module
+  two roots hold, or a lakefile that sets `srcDir` with no `roots`, is a note,
+  which `--strict` fails (ADR-0008, amended 2026-12-05).
+- **`roots`**, the family's configuration key for the folders where module
+  names start: a list of root-relative folders, tried in order. An entry that
+  is a glob, absolute, has a backslash, `.` or `..`, is written twice or names
+  no folder is a configuration error, exit 2 (ADR-0014, amended 2026-12-05).
 
 ### Changed
 
-- A status label that opens a bullet list item, `* Status: superseded` as MADR 2
-  writes its metadata, is read: marker `-`, `*` or `+` and a space, at most
-  three spaces in, not an ordered or nested item (ADR-0010, amended
-  2026-12-05). A MADR 2 record that says it is superseded, deprecated, deferred,
-  proposed, draft, rejected or archived stops running its rules, as spec-graph
-  reads it.
-  Upgrading: a record whose rules should keep running says `accepted`, or is
-  run with `--ignore-status`.
+- **A package's manifest holds no import.** An import rule over a package's
+  folder no longer counts its manifest, lock or toolchain file as one whose
+  imports were not read, so `--strict` passes over `lakefile.toml` and
+  `lean-toolchain`, and over `Cargo.toml`, `Cargo.lock` and
+  `rust-toolchain`, which failed it before. A `.toml` file is known by its
+  extension; `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `Pipfile`,
+  `poetry.lock`, `uv.lock` and `yarn.lock` by their whole names (ADR-0005,
+  amended 2026-12-06).
+  Upgrading: an `exclude` written only to pass `--strict` over one of these
+  can go.
 
 ### Fixed
 
