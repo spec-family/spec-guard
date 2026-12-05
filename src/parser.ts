@@ -852,6 +852,24 @@ function wordAt(body: string, at: number): string {
  * can be read otherwise than it was written. Which names a kind takes is the
  * lenient grammar's question too, and answered there.
  */
+/**
+ * What follows the first backslash in a value that the lenient grammar would
+ * undo, or undefined: one before a quote, a backslash or the end of the value,
+ * where it would escape the closing quote. Every other backslash both grammars
+ * keep as it is written, so a value strict accepts has one reading under
+ * either, and a parse need not know the grammar (ADR-0021).
+ */
+function escapeIn(value: string): string | undefined {
+  for (let at = value.indexOf('\\'); at !== -1; at = value.indexOf('\\', at + 1)) {
+    const next = value[at + 1];
+    if (next === undefined) return 'its closing quote';
+    if (next === '\\') return 'a backslash';
+    if (next === '"') return 'a double quote';
+    if (next === "'") return 'a single quote';
+  }
+  return undefined;
+}
+
 export function strictProblem(kind: string, body: string): string | undefined {
   if (kind !== kind.toLowerCase()) return `the kind "@${kind}" is not in lowercase: write "@${kind.toLowerCase()}"`;
   const seen = new Set<string>();
@@ -877,11 +895,16 @@ export function strictProblem(kind: string, body: string): string | undefined {
         : `"${name}" has no value: write ${name}="true"`;
     }
     at += 1;
-    if (body[at] === "'") return `the value of "${name}" is in single quotes: write ${name}="..."`;
-    if (body[at] !== '"') return `the value of "${name}" is not quoted: write ${name}="..."`;
-    const close = body.indexOf('"', at + 1);
-    if (close === -1) return `the value of "${name}" is never closed with "`;
-    if (body.slice(at + 1, close).includes('\\')) return `the value of "${name}" has a backslash in it, which the strict grammar does not read: write the value without one, or leave the strict grammar`;
+    const quote = body[at];
+    if (quote !== '"' && quote !== "'") return `the value of "${name}" is not quoted: write ${name}="..."`;
+    const close = body.indexOf(quote, at + 1);
+    if (close === -1) return `the value of "${name}" is never closed with ${quote}`;
+    const value = body.slice(at + 1, close);
+    // One quoting for each value: double, and single only for a value that
+    // holds a double quote, which then holds no single one.
+    if (quote === "'" && !value.includes('"')) return `the value of "${name}" is in single quotes, which only a value holding " takes: write ${name}="..."`;
+    const escape = escapeIn(value);
+    if (escape !== undefined) return `the value of "${name}" has a backslash before ${escape}, which the lenient grammar reads as an escape: write the value without it, or leave the strict grammar`;
     at = close + 1;
   }
 }

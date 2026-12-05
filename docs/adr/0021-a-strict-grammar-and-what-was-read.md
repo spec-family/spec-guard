@@ -43,12 +43,24 @@ on the command line, which turns strict on and keeps a strict configuration's
 
 The strict grammar is an allowlist, not a list of refusals. A directive is
 exactly `<!--`, optional space, `@`, a kind in lowercase, then each attribute
-after a space as `name="value"`, the name in lowercase and written once, the
-value any characters but `"` and a backslash, newlines among them, then
+after a space as `name="value"`, the name in lowercase and written once, then
 optional space and `-->`. Whatever else is written is refused, as an invalid
 directive, exit 1, in the words of what it is: a kind or name not in
 lowercase, a value quoted otherwise or not at all, an attribute written twice,
-text between attributes, space around `=`, a backslash, a comment never closed.
+text between attributes, space around `=`, a backslash read as an escape, a
+comment never closed.
+
+A value has one quoting and no escape, so each is read one way:
+
+- **Double quotes, or single for a value that holds a `"`.** The value runs to
+  the next quote of its kind, newlines among it. `symbol='"dependencies"'` is
+  the one spelling of that value; `symbol='x'` is refused, `x` holding no `"`.
+  A value with both quotes in it has no strict spelling.
+- **A backslash is the character it is**, `\b` and `\t` included, except
+  before a backslash, a quote or the value's end, where the lenient grammar
+  reads it as an escape, and those are refused. So no value ends in a
+  backslash, and a value strict accepts reads the same under the lenient
+  grammar.
 An invalid directive and not a warning, since a rule that is not read as
 written is not checked. Which names a kind takes is the lenient grammar's
 question too, and it answers it in its own words.
@@ -106,7 +118,8 @@ keys being there. `query`, the MCP server and SARIF are unchanged.
 ### One parse, either grammar
 
 The parser keeps each directive-shaped comment as written, with what the strict
-grammar refuses in it, whatever the grammar. The grammar is applied where the
+grammar refuses in it, whatever the grammar. Where strict reads a directive, its
+values are the lenient grammar's, since no escape is left in them to undo. The grammar is applied where the
 run knows it, and refuses before a directive resolves, so a document in a
 watch session or the MCP server is parsed once, and its memo, keyed by bytes
 and paths, serves either grammar.
@@ -117,12 +130,16 @@ and paths, serves either grammar.
   `directives` rather than the Markdown.
 - The lenient default is unchanged: no run turns red without opting in. An
   entry under Added, not Breaking.
-- A value cannot hold a `"` or a backslash under strict, so a rule that
-  counts a quoted string, `symbol='"dependencies"'`, or a regular expression
-  with `\b` in it has no strict spelling. This repository has six such rules
-  and stays lenient: reading its specs by the strict grammar refuses those
-  six and nothing else. A spelling for them is a decision of its own, since
-  every escape is a second reading of a value.
+- This repository reads its specs by the strict grammar, with `allow:
+  ["regex"]`. A first draft refused every backslash and every single quote,
+  which left six of its rules with no spelling: four that count a quoted
+  string and two regular expressions with `\b`. Refusing only the backslash
+  that is an escape, and taking single quotes for a value that holds a `"`,
+  spells all six as they were written; one rule that wrote `\\t` for the
+  two characters `\t` now writes `\t`.
+- A value holding both `"` and `'`, or a backslash before a quote, has no
+  strict spelling. An escape would give it one, and every escape is a second
+  reading of a value; none of this repository's rules needs one.
 
 <!-- @assert-count target="src/parser.ts" symbol="export function strictProblem(" expected="1" reason="the strict grammar is one function, an allowlist" -->
 <!-- @assert-count target="src/grammar.ts" symbol="export function directiveRecords(" expected="1" reason="what became of each directive is read from the report's lists" -->

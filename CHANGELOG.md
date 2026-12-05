@@ -79,10 +79,11 @@ is deprecated before it goes, is spec-core's
 - **A strict directive grammar**, opt-in: `"grammar": "strict"` in the
   configuration, `{ "mode": "strict", "allow": ["regex"] }`, or
   `--strict-grammar`. It reads a directive only as a lowercase kind and
-  lowercase `name="value"` pairs, each once, with no backslash in a value,
-  and refuses the rest as an invalid directive: another quoting, a bare
-  attribute, text between attributes, a comment never closed, and `regex` or
-  `ignore-case` that `allow` does not name. The lenient grammar stays the
+  lowercase `name="value"` pairs, each once, in double quotes, or single for
+  a value that holds a `"`, with no backslash the lenient grammar would read
+  as an escape, and refuses the rest as an invalid directive: another
+  quoting, a bare attribute, text between attributes, a comment never closed,
+  and `regex` or `ignore-case` that `allow` does not name. The lenient grammar stays the
   default (ADR-0021).
 - **`directives` and `grammar` in the JSON report**, under either grammar:
   each directive-shaped comment of every spec read, its attributes as

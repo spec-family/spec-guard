@@ -67,18 +67,20 @@ should not fail on a stray character. A gate that acts on the verdict needs
 more: that each rule was read as it was written, and which rules were read at
 all. `"grammar": "strict"` in the configuration, or `--strict-grammar`, reads
 a directive only as `<!--`, a lowercase kind, each attribute after a space as
-`name="value"` with a lowercase name written once and a value with no `"` and
-no backslash, then `-->`. Anything else is an invalid directive, exit 1, in the
-words of what it is:
+`name="value"` with a lowercase name written once, then `-->`. A value is in
+double quotes, or in single quotes when it holds a `"`, as `symbol='"dependencies"'`,
+and a backslash in it is the character it is, `\b` included, except where
+the lenient grammar would read it as an escape. Anything else is an invalid
+directive, exit 1, in the words of what it is:
 
 | Written | Under the strict grammar |
 | --- | --- |
 | `@Assert-Count`, `Target="src"` | not in lowercase |
-| `symbol='x'`, `symbol=x`, `allow-empty` | quoted otherwise than `"..."`, or no value |
+| `symbol='x'`, `symbol=x`, `allow-empty` | single quotes around a value with no `"`, no quotes, or no value |
 | `target="a" target="b"` | written twice; the lenient grammar keeps the last |
 | `target="src", symbol="x"` | `,` stands where only `name="value"` may |
 | `target = "src"` | space around `=` |
-| `symbol="TODO"` | a backslash: write the value without one, or leave strict |
+| `symbol="a\\b"`, `symbol="a\'b"`, `symbol="a\"` | a backslash before a backslash, a quote or the closing quote, which the lenient grammar reads as an escape |
 | `<!-- @assert-count ...` with no `-->` | never closed, as is another tool's `<!-- @spec-...` |
 | `regex="true"`, `ignore-case="true"` | each widens a match past its literal text: refused unless `allow` names it |
 

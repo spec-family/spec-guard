@@ -39,10 +39,15 @@ describe('strictProblem: what the strict grammar refuses', () => {
     ['assert-count', ' target="src"symbol="x"', '"symbol="x"" follows what is before it with no space: put one between'],
     ['assert-count', ' allow-empty', '"allow-empty" has no value: write allow-empty="true"'],
     ['assert-count', ' target = "src"', '"target" has space around its "=": write target="..."'],
-    ['assert-count', " symbol='x'", 'the value of "symbol" is in single quotes: write symbol="..."'],
+    ['assert-count', " symbol='x'", 'the value of "symbol" is in single quotes, which only a value holding " takes: write symbol="..."'],
+    ['assert-count', " symbol='x", "the value of \"symbol\" is never closed with '"],
     ['assert-count', ' symbol=x', 'the value of "symbol" is not quoted: write symbol="..."'],
     ['assert-count', ' symbol="x', 'the value of "symbol" is never closed with "'],
-    ['assert-count', ' symbol="\\bx\\b"', 'the value of "symbol" has a backslash in it, which the strict grammar does not read: write the value without one, or leave the strict grammar'],
+    ['assert-count', ' symbol="x\\"', 'the value of "symbol" has a backslash before its closing quote, which the lenient grammar reads as an escape: write the value without it, or leave the strict grammar'],
+    ['assert-count', ' symbol="\\\\t"', 'the value of "symbol" has a backslash before a backslash, which the lenient grammar reads as an escape: write the value without it, or leave the strict grammar'],
+    ['assert-count', " symbol='\"x\\\"'", 'the value of "symbol" has a backslash before a double quote, which the lenient grammar reads as an escape: write the value without it, or leave the strict grammar'],
+    ['assert-count', ' symbol="x\\\'y"', 'the value of "symbol" has a backslash before a single quote, which the lenient grammar reads as an escape: write the value without it, or leave the strict grammar'],
+    ['assert-count', ' symbol="a\\b\\\\"', 'the value of "symbol" has a backslash before a backslash, which the lenient grammar reads as an escape: write the value without it, or leave the strict grammar'],
     ['assert-count', ' target="src"\n<!-- @assert-absence symbol="y" ', 'it is never closed before the next comment opens: close it with -->'],
   ])('@%s%s', (kind, body, problem) => {
     expect(strictProblem(kind, body)).toBe(problem);
@@ -56,6 +61,9 @@ describe('strictProblem: what the strict grammar refuses', () => {
     ['\ttarget=""', 'a tab, and an empty value'],
     [' symbol="<!-- @assert-x -->a"', 'a comment opening inside a value'],
     [" symbol=\"it's\"", 'a single quote inside a value'],
+    [' symbol="\\bx\\b" regex="true"', 'a backslash before a letter, which both grammars keep'],
+    [" symbol='\"dependencies\"'", 'a value holding a double quote, in single quotes'],
+    [" symbol='a=\"' target=\"src\"", 'single quotes, then double'],
   ])('reads %j: %s', (body) => {
     expect(strictProblem('assert-count', body)).toBeUndefined();
   });
@@ -91,7 +99,7 @@ describe('the comments a document is parsed into', () => {
     ].join('\n');
     const comments = parseDocument(source, context).comments!;
     expect(comments.map(({ location, kind, notRead, strict }) => ({ line: location.line, kind, notRead, strict }))).toEqual([
-      { line: 2, kind: 'assert-count', notRead: undefined, strict: 'the value of "symbol" is in single quotes: write symbol="..."' },
+      { line: 2, kind: 'assert-count', notRead: undefined, strict: 'the value of "symbol" is in single quotes, which only a value holding " takes: write symbol="..."' },
       { line: 3, kind: 'assert-absence', notRead: 'inside code span', strict: undefined },
       { line: 6, kind: 'assert-bogus', notRead: undefined, strict: undefined },
       { line: 7, kind: 'assert-absence', notRead: 'never closed', strict: 'it is never closed: close it with -->' },
@@ -147,7 +155,7 @@ describe('a run under the strict grammar', () => {
     const strict = await run(spec, { grammar: STRICT });
     expect(strict.ok).toBe(false);
     expect(strict.errors.map((error) => [error.location.line, error.message])).toEqual([
-      [1, 'Under the strict grammar, the value of "symbol" is in single quotes: write symbol="...".'],
+      [1, 'Under the strict grammar, the value of "symbol" is in single quotes, which only a value holding " takes: write symbol="...".'],
     ]);
     expect(strict.results.map((result) => [result.location.line, result.ok])).toEqual([[2, true]]);
     expect(strict.grammar).toEqual(STRICT);
