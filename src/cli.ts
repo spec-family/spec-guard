@@ -16,7 +16,7 @@ import type { Readable } from 'node:stream';
 
 import { ClaimsError, findClaimsReport, type ClaimsConfig } from './claims.js';
 import { CitesError, findCitations } from './cites.js';
-import { CONFIG_KEYS, ConfigError, engineNamed, findConfig, type ConfigKey, type ProjectConfig } from './config.js';
+import { CONFIG_KEYS, ConfigError, engineNamed, findConfig, grammarOf, type ConfigKey, type ProjectConfig } from './config.js';
 import { formatImpact, formatImpactJson, impactOf } from './impact.js';
 import { excludeListError, expandSpecs, patternListError, specPatternError, toPosix } from './glob.js';
 import { nodeIo, readText, watchTree } from './io.js';
@@ -54,7 +54,7 @@ import { DEFAULT_CONCURRENCY, DEFAULT_MAX_SNIPPETS, runSpecGuard, splitList, typ
 import type { IgnoreStatus } from './specs.js';
 import { createSession, runWatch } from './watch.js';
 import type { EnginePreference } from './engine.js';
-import type { CiteFamily, ConfigUse } from './types.js';
+import type { CiteFamily, ConfigUse, Grammar } from './types.js';
 
 export const EXIT_OK = 0;
 export const EXIT_FAILED = 1;
@@ -138,6 +138,15 @@ export interface CliOptions {
   comments?: Record<string, string>;
   /** The folders where module names start, from a configuration; there is no flag. */
   roots?: string[];
+  /** The configuration's `grammar`. */
+  grammar?: Grammar;
+  /**
+   * `--strict-grammar`: the strict grammar whatever the configuration says,
+   * with the configuration's `allow` when it is strict there too. Its own
+   * field, since a flag that set `grammar` would override the configuration
+   * and drop that list.
+   */
+  strictGrammar: boolean;
   /** Paths no assertion looks at, beside each directive's own exclude. */
   exclude: string[];
   /** `--ignore-status` either way, or the configuration's `ignoreStatus`, a list of spec patterns among its values. */
@@ -229,6 +238,8 @@ Options
       --exclude <globs>   Paths no assertion looks at, beside each directive's exclude; repeatable
       --ignore-status     Execute directives in documents not in force too (see Directives)
       --include-specs     Also count matches inside the spec files themselves
+      --strict-grammar    Read a directive only as name="value" pairs written one way, and
+                          refuse the rest (see Configuration)
       --max-snippets <n>  Failure snippets per assertion (default: ${DEFAULT_MAX_SNIPPETS})
       --concurrency <n>   Assertions executed, or rules proved, in parallel, 1 or more (default: ${DEFAULT_CONCURRENCY})
       --depth <n>         impact: follow dependents at most n imports away (default: all)
@@ -270,7 +281,7 @@ Options
 Configuration
   package.json in the root can hold specs, exclude, engine, strict,
   allowMissingTargets, allowEmptyScope, ignoreStatus, includeSpecs, defaultSkips,
-  comments, roots, maxSnippets and concurrency under "specGuard"; a root with no package.json can
+  comments, roots, grammar, maxSnippets and concurrency under "specGuard"; a root with no package.json can
   keep them in .spec-guard.json instead, but not in both. A flag wins over the
   file, every on/off option there also takes its opposite (--no-strict,
   --default-skips, ...), and --exclude= with nothing clears exclude.
@@ -283,6 +294,9 @@ Configuration
   file name, as one of c-like, javascript, c#, rust, go, hash, shell, yaml,
   sql-like, lean, php, markup or none. "roots": ["formal"] names the folders where
   Lean's module names start, when a lakefile beside them is not where they do.
+  "grammar": "strict" reads each directive only as lowercase name="value" pairs,
+  each once, with no backslash, and refuses the rest; { "mode": "strict", "allow":
+  ["regex", "ignore-case"] } lets a rule write those two, which widen a match.
 
 Directives
   <!-- @assert-absence target="src/" symbol="LegacyGateway" exclude="src/legacy/**" -->
@@ -367,6 +381,7 @@ function positiveInteger(name: string, value: string): number {
  */
 const NOT_FOR: Record<Exclude<Command, 'check'>, ReadonlySet<string>> = {
   query: new Set([
+    '--strict-grammar',
     '--verbose',
     '--watch',
     '--fail-fast',
@@ -388,6 +403,7 @@ const NOT_FOR: Record<Exclude<Command, 'check'>, ReadonlySet<string>> = {
   // specs, as a query answers them: nothing is run, so nothing about running
   // applies. `--allow-empty` does: the dependents are an answer without specs.
   impact: new Set([
+    '--strict-grammar',
     '--verbose',
     '--watch',
     '--fail-fast',
@@ -412,6 +428,7 @@ const NOT_FOR: Record<Exclude<Command, 'check'>, ReadonlySet<string>> = {
   // nothing about how rules run applies, and a document's status is the
   // answer rather than something to ignore.
   cites: new Set([
+    '--strict-grammar',
     '--verbose',
     '--watch',
     '--fail-fast',
@@ -435,6 +452,7 @@ const NOT_FOR: Record<Exclude<Command, 'check'>, ReadonlySet<string>> = {
   // `ignoreStatus` says otherwise, which the command line can override as it
   // can for every other command (ADR-0010, amended 2026-11-11).
   claims: new Set([
+    '--strict-grammar',
     '--spec',
     '--allow-missing-targets',
     '--no-allow-missing-targets',
@@ -510,6 +528,7 @@ export function parseArgs(argv: readonly string[], cwd: string): CliOptions {
     exclude: [],
     ignoreStatus: false,
     strictTargets: false,
+    strictGrammar: false,
     allowEmptyScope: false,
     printBaseline: false,
     includeSpecs: false,
@@ -679,6 +698,9 @@ export function parseArgs(argv: readonly string[], cwd: string): CliOptions {
         options.includeSpecs = name === '--include-specs';
         set.add('includeSpecs');
         break;
+      case '--strict-grammar':
+        options.strictGrammar = true;
+        break;
       case '--allow-empty':
         options.allowEmpty = true;
         break;
@@ -835,6 +857,7 @@ const PROVE_KEYS: ReadonlySet<ConfigKey> = new Set<ConfigKey>([
   'defaultSkips',
   'comments',
   'roots',
+  'grammar',
 ]);
 
 /** Where each key of a configuration lands on the command line's options. */
@@ -871,6 +894,9 @@ const SETTERS: { [Key in ConfigKey]-?: (options: CliOptions, value: NonNullable<
   },
   roots: (options, value) => {
     options.roots = [...value];
+  },
+  grammar: (options, value) => {
+    options.grammar = grammarOf(value);
   },
   maxSnippets: (options, value) => {
     options.maxSnippets = value;
@@ -937,6 +963,12 @@ async function configure(options: CliOptions, io: CliIO): Promise<{ use: ConfigU
   }
 }
 
+/** The grammar a run reads: `--strict-grammar` turns strict on and keeps a strict configuration's `allow`. */
+export function grammarFor(options: CliOptions): Grammar | undefined {
+  if (!options.strictGrammar) return options.grammar;
+  return { mode: 'strict', allow: options.grammar?.mode === 'strict' ? options.grammar.allow : [] };
+}
+
 /** The run a set of command-line options asks for. */
 function runOptionsOf(options: CliOptions): Omit<RunOptions, 'patterns' | 'root' | 'select'> {
   return {
@@ -947,6 +979,7 @@ function runOptionsOf(options: CliOptions): Omit<RunOptions, 'patterns' | 'root'
     defaultSkips: options.defaultSkips,
     comments: options.comments,
     roots: options.roots,
+    grammar: grammarFor(options),
     exclude: options.exclude,
     ignoreStatus: options.ignoreStatus,
     strictTargets: options.strictTargets,
@@ -1192,6 +1225,7 @@ async function runProve(options: CliOptions, io: CliIO, use: ConfigUse | undefin
         defaultSkips: options.defaultSkips,
         comments: options.comments,
         roots: options.roots,
+        grammar: grammarFor(options),
         exclude: options.exclude,
         ignoreStatus: options.ignoreStatus,
         concurrency: options.concurrency,

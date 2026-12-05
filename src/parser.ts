@@ -41,6 +41,7 @@ import {
 import { lineStarts as documentLineStarts } from './vendor/spec-core/text/lines.js';
 import type {
   Directive,
+  DirectiveComment,
   DirectiveError,
   DirectiveKind,
   MaskedContext,
@@ -49,6 +50,7 @@ import type {
   SourceLocation,
   SpecStatus,
   SpecWarning,
+  WrittenAttribute,
 } from './types.js';
 
 /** Every directive spec-guard understands. */
@@ -812,6 +814,72 @@ function unescape(value: string): string {
   return value.replace(/\\(["'\\])/g, '$1');
 }
 
+/** The attributes of a directive's body as written, in order, a repeated one each time. */
+export function writtenAttributes(input: string): WrittenAttribute[] {
+  const written: WrittenAttribute[] = [];
+  for (const match of input.matchAll(ATTRIBUTE_RE)) {
+    const name = match[1]!.toLowerCase();
+    if (match[2] !== undefined) written.push({ name, value: unescape(match[2]), quoting: 'double' });
+    else if (match[3] !== undefined) written.push({ name, value: unescape(match[3]), quoting: 'single' });
+    else if (match[4] !== undefined) written.push({ name, value: unescape(match[4]), quoting: 'unquoted' });
+    else written.push({ name, value: 'true', quoting: 'bare' });
+  }
+  return written;
+}
+
+const SPACE_RE = /\s+/y;
+const NAME_RE = /[A-Za-z][\w-]*/y;
+
+/** The text at `at`, up to the next space, for a message to quote. */
+function wordAt(body: string, at: number): string {
+  return body.slice(at).split(/\s/, 1)[0]!;
+}
+
+/**
+ * What the strict grammar refuses in a directive, as a clause, or undefined
+ * for a directive it reads. ADR-0021.
+ *
+ * An allowlist: a lowercase kind, then each attribute after a space as
+ * `name="value"`, the name lowercase and written once, the value without
+ * a `"` or a backslash, then only space. Whatever the lenient grammar would
+ * skip, guess or undo is a refusal here, since each is a place where a rule
+ * can be read otherwise than it was written. Which names a kind takes is the
+ * lenient grammar's question too, and answered there.
+ */
+export function strictProblem(kind: string, body: string): string | undefined {
+  if (kind !== kind.toLowerCase()) return `the kind "@${kind}" is not in lowercase: write "@${kind.toLowerCase()}"`;
+  const seen = new Set<string>();
+  let at = 0;
+  for (;;) {
+    SPACE_RE.lastIndex = at;
+    const spaced = SPACE_RE.test(body);
+    if (spaced) at = SPACE_RE.lastIndex;
+    if (at === body.length) return undefined;
+    if (body.startsWith('<!--', at)) return 'it is never closed before the next comment opens: close it with -->';
+    NAME_RE.lastIndex = at;
+    const named = NAME_RE.exec(body);
+    if (named === null) return `"${wordAt(body, at)}" stands where only name="value" may: remove it`;
+    if (!spaced) return `"${wordAt(body, at)}" follows what is before it with no space: put one between`;
+    const name = named[0];
+    at = NAME_RE.lastIndex;
+    if (name !== name.toLowerCase()) return `the attribute "${name}" is not in lowercase: write "${name.toLowerCase()}"`;
+    if (seen.has(name)) return `"${name}" is written twice: write it once`;
+    seen.add(name);
+    if (body[at] !== '=') {
+      return /^\s*=/.test(body.slice(at))
+        ? `"${name}" has space around its "=": write ${name}="..."`
+        : `"${name}" has no value: write ${name}="true"`;
+    }
+    at += 1;
+    if (body[at] === "'") return `the value of "${name}" is in single quotes: write ${name}="..."`;
+    if (body[at] !== '"') return `the value of "${name}" is not quoted: write ${name}="..."`;
+    const close = body.indexOf('"', at + 1);
+    if (close === -1) return `the value of "${name}" is never closed with "`;
+    if (body.slice(at + 1, close).includes('\\')) return `the value of "${name}" has a backslash in it, which the strict grammar does not read: write the value without one, or leave the strict grammar`;
+    at = close + 1;
+  }
+}
+
 /** Parses `name="value"` pairs; bare `name` is shorthand for `name="true"`. */
 export function parseAttributes(input: string): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -857,6 +925,8 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
   // (round 29); a file of `\n` or `\r\n` is counted as it was.
   const starts = documentLineStarts(source);
   const masked = directivesView(source, scan);
+  const comments: Array<DirectiveComment & { at: number }> = [];
+  let end = 0;
 
   DIRECTIVE_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -864,6 +934,7 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
     const kind = (match[1] as string).toLowerCase();
     const body = match[2] as string;
     const raw = source.slice(match.index, match.index + match[0].length);
+    end = DIRECTIVE_RE.lastIndex;
     const position = locate(starts, match.index);
     const location: SourceLocation = {
       file: context.file,
@@ -871,6 +942,13 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
       line: position.line,
       column: position.column,
     };
+    if (kind.startsWith('assert')) {
+      const problem = strictProblem(match[1]!, body);
+      comments.push({ at: match.index, location, kind, attributes: writtenAttributes(body), raw, ...(problem === undefined ? {} : { strict: problem }) });
+    } else if (kind.startsWith('spec-') && body.includes('<!--')) {
+      // Another tool's comment: its attributes are its own, and only its shape is read here.
+      comments.push({ at: match.index, location, kind, attributes: [], raw, strict: 'it is never closed before the next comment opens: close it with -->' });
+    }
 
     if (!KINDS.has(kind)) {
       // Only complain about things that clearly meant to be a directive.
@@ -908,13 +986,18 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
     ...(problem === undefined ? [] : [{ location: at(problem.line), kind: 'unreadable-status', message: problem.message, hint: UNREADABLE_STATUS_HINT } satisfies SpecWarning]),
     ...unclosedBlocks(scan).map(({ line, message }) => ({ location: at(line), kind: 'unclosed-block', message } satisfies SpecWarning)),
   ];
+  const unclosed = unclosedDirective(source, masked, end, starts, context);
+  if (unclosed !== undefined) comments.push(unclosed);
   const hidden = maskedDirectives(source, masked, scan, starts, context);
+  for (const one of hidden) comments.push(hiddenComment(source, one));
+  comments.sort((a, b) => a.at - b.at);
   return {
     directives,
     errors,
+    ...(comments.length === 0 ? {} : { comments: comments.map(({ at: _at, ...comment }) => comment) }),
     ...(status === undefined ? {} : { status }),
     ...(warnings.length === 0 ? {} : { warnings }),
-    ...(hidden.length === 0 ? {} : { masked: hidden }),
+    ...(hidden.length === 0 ? {} : { masked: hidden.map(({ at: _at, ...one }) => one) }),
   };
 }
 
@@ -932,14 +1015,67 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
  * documents without one; it could decide nothing this one does not, and it
  * saved nothing measurable (ADR-0002).
  */
-function maskedDirectives(source: string, view: string, scan: MarkdownScan, starts: readonly number[], context: ParseContext): MaskedDirective[] {
-  const found: MaskedDirective[] = [];
+function maskedDirectives(source: string, view: string, scan: MarkdownScan, starts: readonly number[], context: ParseContext): Array<MaskedDirective & { at: number }> {
+  const found: Array<MaskedDirective & { at: number }> = [];
   for (const match of source.matchAll(DIRECTIVE_SHAPE_RE)) {
     if (view.startsWith('<!--', match.index) || !(match[1] as string).toLowerCase().startsWith('assert')) continue;
     const { line, column } = locate(starts, match.index);
-    found.push({ location: { file: context.file, relativeFile: context.relativeFile, line, column }, inside: maskedBy(scan, match.index - scan.bom) });
+    found.push({ at: match.index, location: { file: context.file, relativeFile: context.relativeFile, line, column }, inside: maskedBy(scan, match.index - scan.bom) });
   }
   return found;
+}
+
+/** Why no grammar reads a directive-shaped comment with no `-->` after it. */
+export const NEVER_CLOSED = 'never closed';
+
+const SHAPE_AT_RE = new RegExp(DIRECTIVE_SHAPE_RE.source);
+
+/** A directive-shaped comment in code, as written: documentation, which no grammar reads or refuses. */
+function hiddenComment(source: string, hidden: MaskedDirective & { at: number }): DirectiveComment & { at: number } {
+  const sticky = new RegExp(DIRECTIVE_RE.source, 'y');
+  sticky.lastIndex = hidden.at;
+  const match = sticky.exec(source);
+  return {
+    at: hidden.at,
+    location: hidden.location,
+    kind: SHAPE_AT_RE.exec(source.slice(hidden.at))![1]!.toLowerCase(),
+    attributes: match === null ? [] : writtenAttributes(match[2] as string),
+    raw: match === null ? firstLine(source, hidden.at) : match[0],
+    notRead: `inside ${hidden.inside}`,
+  };
+}
+
+function firstLine(source: string, at: number): string {
+  return source.slice(at).split(/\r\n|\r|\n/, 1)[0]!;
+}
+
+/**
+ * A directive-shaped comment after the last one that closes, which therefore
+ * never does: `<!-- @assert-...` or another tool's `<!-- @spec-...` with no
+ * `-->` after it. One that a later comment's `-->` closes is read with it,
+ * and the strict grammar refuses the `<!--` inside it. The first such opening
+ * is the comment; any after it are in its text.
+ */
+function unclosedDirective(source: string, view: string, from: number, starts: readonly number[], context: ParseContext): (DirectiveComment & { at: number }) | undefined {
+  const shape = new RegExp(DIRECTIVE_SHAPE_RE.source, 'g');
+  shape.lastIndex = from;
+  let match: RegExpExecArray | null;
+  let kind = '';
+  do {
+    match = shape.exec(view);
+    if (match === null) return undefined;
+    kind = match[1]!.toLowerCase();
+  } while (!kind.startsWith('assert') && !kind.startsWith('spec-'));
+  const { line, column } = locate(starts, match.index);
+  return {
+    at: match.index,
+    location: { file: context.file, relativeFile: context.relativeFile, line, column },
+    kind,
+    attributes: [],
+    raw: firstLine(source, match.index),
+    strict: 'it is never closed: close it with -->',
+    notRead: NEVER_CLOSED,
+  };
 }
 
 const BLOCKS: Readonly<Record<Block['kind'], MaskedContext>> = { fenced: 'fenced code', indented: 'indented code', html: 'raw HTML' };

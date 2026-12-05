@@ -177,7 +177,7 @@ describe('a run with a pattern that matched no file beside one that did', () => 
     const report = JSON.parse(json.out.join('\n')) as Record<string, unknown>;
     expect(report).toMatchObject({ formatVersion: 1, ok: true, summary: { specs: 1, total: 1, passed: 1 }, specFiles: ['docs/a.md'], unmatchedSpecs: ['gone', 'old/*.md'] });
     // After the files that were read, where a reader of one looks for the other.
-    expect(Object.keys(report).slice(10, 12)).toEqual(['specFiles', 'unmatchedSpecs']);
+    expect(Object.keys(report).slice(11, 13)).toEqual(['specFiles', 'unmatchedSpecs']);
 
     const sarif = await cli(root, ['docs', 'gone', '--format', 'sarif', '--engine', 'js']);
     expect([sarif.code, sarif.err]).toEqual([EXIT_ERROR, [refusal('gone')]]);

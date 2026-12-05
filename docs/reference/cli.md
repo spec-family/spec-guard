@@ -40,6 +40,7 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 | `--exclude <globs>` | Paths no assertion looks at, beside each directive's own `exclude`. Repeatable; replaces the configuration's list, and `--exclude=` clears it. Separators with nothing between them, `","`, are refused |
 | `--ignore-status` / `--no-ignore-status` | Execute directives in documents not in force too: draft, proposed, rejected, deprecated, superseded or archived |
 | `--include-specs` / `--no-include-specs` | Also count matches inside the spec files themselves |
+| `--strict-grammar` | Read each directive by the strict grammar, and refuse what it does not read: the configuration's `grammar` turned strict, its `allow` kept ([the strict grammar](directives.md#the-strict-grammar-and-what-was-read)) |
 | `--max-snippets <n>` | Failure snippets per assertion (default 5) |
 | `--concurrency <n>` | Search passes in flight at once, 1 or more (default 8); for `prove`, the rules proved at once |
 | `--depth <n>` | `impact` only: follow dependents at most `n` imports away (default: all) |

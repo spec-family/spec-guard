@@ -86,6 +86,7 @@ describe('parseConfig', () => {
       defaultSkips: false,
       comments: { '.dsl': 'c-like', 'LICENSE-MIT': 'none' },
       roots: ['formal', 'lib/src'],
+      grammar: { mode: 'strict', allow: ['regex'] },
       maxSnippets: 0,
       concurrency: 1,
       cites: [{ id: 'ADR-{n}', files: 'docs/adr/{n}-*.md' }],
@@ -136,7 +137,7 @@ describe('parseConfig', () => {
 
   it('refuses an unknown key, and lists the keys there are', () => {
     expect(refusal(manifest({ stict: true }))).toBe(
-      'package.json: unknown option "stict" in "specGuard". Options are specs, exclude, engine, strict, allowMissingTargets, allowEmptyScope, ignoreStatus, includeSpecs, defaultSkips, comments, roots, maxSnippets, concurrency, cites, claims.',
+      'package.json: unknown option "stict" in "specGuard". Options are specs, exclude, engine, strict, allowMissingTargets, allowEmptyScope, ignoreStatus, includeSpecs, defaultSkips, comments, roots, grammar, maxSnippets, concurrency, cites, claims.',
     );
     // Not a way to reach an object's prototype, either.
     expect(refusal('{"specGuard": {"__proto__": {"strict": true}}}')).toMatch(/^package\.json: unknown option "__proto__"/);
@@ -417,8 +418,10 @@ describe('flags that a configuration can set', () => {
           process.cwd(),
         ).fromCommandLine,
       ].sort(),
-      // Every key but cites, claims, comments and roots, which name documents, files and folders and have no flag.
-    ).toEqual(CONFIG_KEYS.filter((key) => key !== 'cites' && key !== 'claims' && key !== 'comments' && key !== 'roots').sort());
+      // Every key but cites, claims, comments and roots, which name documents, files and folders and have no flag, and
+      // grammar, which --strict-grammar turns strict without setting, so that a strict configuration's allow stays.
+    ).toEqual(CONFIG_KEYS.filter((key) => key !== 'cites' && key !== 'claims' && key !== 'comments' && key !== 'roots' && key !== 'grammar').sort());
+    expect([...parseArgs(['--strict-grammar'], process.cwd()).fromCommandLine]).toEqual([]);
     expect([...parseArgs(['--spec', 'a.md'], process.cwd()).fromCommandLine]).toEqual(['specs']);
     expect([...parseArgs(['query', 'src', '--spec', 'a.md'], process.cwd()).fromCommandLine]).toEqual(['specs']);
   });
@@ -476,6 +479,7 @@ describe('applyConfig', () => {
     defaultSkips: false,
     comments: { '.dsl': 'c-like' },
     roots: ['formal'],
+    grammar: 'strict',
     maxSnippets: 9,
     concurrency: 3,
     cites: [{ id: 'ADR-{n}', files: 'docs/adr/{n}-*.md' }],
@@ -499,13 +503,14 @@ describe('applyConfig', () => {
       defaultSkips: false,
       maxSnippets: 9,
       concurrency: 3,
+      grammar: { mode: 'strict', allow: [] },
     });
   });
 
   it('leaves every option the command line set, either way, and names it as overridden', () => {
     const options = parseArgs(['a.md', '--exclude=', '--engine', 'js', '--no-strict', '--no-allow-missing-targets', '--no-allow-empty-scope', '--no-ignore-status', '--no-include-specs', '--default-skips', '--max-snippets', '2', '--concurrency', '4'], cwd);
-    // comments and roots have no flag, so no command line sets them.
-    expect(applyConfig(options, everything, 'pkg/package.json')).toEqual({ file: 'pkg/package.json', applied: ['comments', 'roots'], overridden: RUN_KEYS.filter((key) => key !== 'comments' && key !== 'roots') });
+    // comments, roots and grammar have no flag that sets them.
+    expect(applyConfig(options, everything, 'pkg/package.json')).toEqual({ file: 'pkg/package.json', applied: ['comments', 'roots', 'grammar'], overridden: RUN_KEYS.filter((key) => key !== 'comments' && key !== 'roots' && key !== 'grammar') });
     expect(options).toMatchObject({
       patterns: ['a.md'],
       exclude: [],

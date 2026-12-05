@@ -60,6 +60,61 @@ this page, never executes it.
 - **Line numbers stay exact.** Masking preserves every offset and line
   terminator.
 
+## The strict grammar, and what was read
+
+The grammar above is lenient on purpose: a rule written by hand in prose
+should not fail on a stray character. A gate that acts on the verdict needs
+more: that each rule was read as it was written, and which rules were read at
+all. `"grammar": "strict"` in the configuration, or `--strict-grammar`, reads
+a directive only as `<!--`, a lowercase kind, each attribute after a space as
+`name="value"` with a lowercase name written once and a value with no `"` and
+no backslash, then `-->`. Anything else is an invalid directive, exit 1, in the
+words of what it is:
+
+| Written | Under the strict grammar |
+| --- | --- |
+| `@Assert-Count`, `Target="src"` | not in lowercase |
+| `symbol='x'`, `symbol=x`, `allow-empty` | quoted otherwise than `"..."`, or no value |
+| `target="a" target="b"` | written twice; the lenient grammar keeps the last |
+| `target="src", symbol="x"` | `,` stands where only `name="value"` may |
+| `target = "src"` | space around `=` |
+| `symbol="TODO"` | a backslash: write the value without one, or leave strict |
+| `<!-- @assert-count ...` with no `-->` | never closed, as is another tool's `<!-- @spec-...` |
+| `regex="true"`, `ignore-case="true"` | each widens a match past its literal text: refused unless `allow` names it |
+
+```json
+{ "grammar": { "mode": "strict", "allow": ["regex"] } }
+```
+
+A directive in code stays documentation, under either grammar. The lenient
+grammar stays the default and reads as it always has.
+
+`--format json` writes, under either grammar, `grammar`, `{ "mode": "lenient" }`
+or `{ "mode": "strict", "allow": [...] }`, and `directives`: each
+directive-shaped comment `<!-- @assert...` of every spec read, in file and
+document order, run or not.
+
+```json
+{ "spec": { "file": "docs/adr/0006.md", "line": 466, "column": 1 },
+  "kind": "assert-count",
+  "attributes": [{ "name": "target", "value": "src/comments.ts", "quoting": "double" }],
+  "outcome": "passed" }
+```
+
+- `attributes` are in written order, a repeated one each time, the name
+  lowercased and the value unescaped as it is read, with `quoting`
+  `double`, `single`, `unquoted` or `bare`: enough for a gate's own policy
+  with no parser of its own.
+- `outcome` is `passed` or `failed`, as its entry in `results`; `invalid`,
+  with the `reason` its entry in `errors` gives; or `not-run`, with a
+  `reason`: `inside fenced code` and the rest of `maskedDirectives`,
+  `inactive document (status: superseded)`, `never closed`, `not selected`,
+  or `--fail-fast` stopping the run first.
+
+A reader tells a release that writes both by the keys being there; neither
+moves `schemaVersion`
+([ADR-0021](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0021-a-strict-grammar-and-what-was-read.md)).
+
 ## `@assert-absence` - this symbol is gone
 
 ```md

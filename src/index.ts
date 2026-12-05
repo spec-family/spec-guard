@@ -272,6 +272,7 @@ export type { Annotation, GitlabSeverity, ReporterOptions } from './reporter.js'
 export type {
   Assertion,
   AssertionResult,
+  AttributeQuoting,
   BaselineEntry,
   Bounds,
   CiteFamily,
@@ -282,9 +283,13 @@ export type {
   CitesReport,
   ConfigUse,
   Directive,
+  DirectiveComment,
   DirectiveError,
   DirectiveKind,
+  DirectiveOutcome,
+  DirectiveRecord,
   EngineName,
+  Grammar,
   ImportQuery,
   InactiveSpec,
   MaskedContext,
@@ -308,4 +313,5 @@ export type {
   StructureClaim,
   StructureQuery,
   TreeChange,
+  WrittenAttribute,
 } from './types.js';

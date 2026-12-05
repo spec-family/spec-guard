@@ -14,7 +14,8 @@ import { citeFilesError, citeIdError } from './cites.js';
 import { commentTable } from './comments.js';
 import type { EnginePreference } from './engine.js';
 import { excludeListError, patternListError, specPatternError } from './glob.js';
-import type { CiteFamily } from './types.js';
+import { WIDENING_ATTRIBUTES } from './grammar.js';
+import type { CiteFamily, Grammar } from './types.js';
 
 /** The name the options sit under in `package.json`. */
 export const CONFIG_KEY = 'specGuard';
@@ -49,6 +50,12 @@ export interface ProjectConfig {
    * (ADR-0008, amended for Lean).
    */
   roots?: string[];
+  /**
+   * The directive grammar: `"lenient"`, the default, `"strict"`, or
+   * `{ "mode": "strict", "allow": ["regex"] }` with the attributes that widen
+   * a match a strict rule may write (ADR-0021).
+   */
+  grammar?: GrammarConfig;
   maxSnippets?: number;
   concurrency?: number;
   /** The documents code comments cite, for `spec-guard cites`: an id template and the files it names. */
@@ -58,6 +65,15 @@ export interface ProjectConfig {
 }
 
 export type ConfigKey = keyof ProjectConfig;
+
+/** The configuration's `grammar`, as written. */
+export type GrammarConfig = 'lenient' | 'strict' | { mode: 'lenient' | 'strict'; allow?: string[] };
+
+/** The grammar a configuration's `grammar` names, its `allow` read only under strict. */
+export function grammarOf(value: GrammarConfig): Grammar {
+  if (typeof value === 'string') return { mode: value, allow: [] };
+  return value.mode === 'strict' ? { mode: 'strict', allow: [...(value.allow ?? [])] } : { mode: 'lenient', allow: [] };
+}
 
 /** Every key, in the order the documentation lists them. */
 export const CONFIG_KEYS: readonly ConfigKey[] = [
@@ -72,6 +88,7 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   'defaultSkips',
   'comments',
   'roots',
+  'grammar',
   'maxSnippets',
   'concurrency',
   'cites',
@@ -202,6 +219,8 @@ function checkValue(key: ConfigKey, value: unknown): string | null {
       return commentsIssue(value);
     case 'roots':
       return rootsIssue(value);
+    case 'grammar':
+      return grammarIssue(value);
     default:
       return typeof value === 'boolean' ? null : `must be true or false, got ${describe(value)}`;
   }
@@ -230,6 +249,36 @@ function rootsIssue(value: unknown): string | null {
       : (value as string[]).indexOf(entry) !== index ? 'a folder named twice'
       : null;
     if (problem !== null) return `has ${JSON.stringify(entry)} in it, which is ${problem}`;
+  }
+  return null;
+}
+
+/** The keys the object form of `grammar` takes, and no others. */
+const GRAMMAR_KEYS: readonly string[] = ['mode', 'allow'];
+
+/**
+ * What is wrong with a `grammar`, or null.
+ *
+ * `allow` names attributes from a closed list, once each, and only beside
+ * `"mode": "strict"`: beside lenient it would allow what is never refused,
+ * and say a project reads its rules more strictly than it does.
+ */
+function grammarIssue(value: unknown): string | null {
+  const expected = `must be "lenient", "strict" or { "mode": "strict", "allow": [...] }, got ${describe(value)}`;
+  if (value === 'lenient' || value === 'strict') return null;
+  if (!isObject(value)) return expected;
+  const unknown = Object.keys(value).find((key) => !GRAMMAR_KEYS.includes(key));
+  if (unknown !== undefined) return `has "${unknown}", which it does not take: it takes mode and allow`;
+  if (value.mode !== 'lenient' && value.mode !== 'strict') return `has a mode that must be "lenient" or "strict", got ${describe(value.mode)}`;
+  const allow: unknown = value.allow;
+  if (allow === undefined) return null;
+  if (value.mode !== 'strict') return 'has "allow" beside "mode": "lenient", which refuses nothing to allow: write "mode": "strict", or leave "allow" out';
+  if (!(Array.isArray(allow) && allow.every((entry): entry is string => typeof entry === 'string'))) {
+    return `has an "allow" that must be a list of ${WIDENING_ATTRIBUTES.join(' and ')}, got ${describe(allow)}`;
+  }
+  for (const [index, entry] of allow.entries()) {
+    if (!WIDENING_ATTRIBUTES.includes(entry)) return `has ${JSON.stringify(entry)} in "allow", which only ${WIDENING_ATTRIBUTES.join(' and ')} can be`;
+    if (allow.indexOf(entry) !== index) return `has ${JSON.stringify(entry)} twice in "allow"`;
   }
   return null;
 }
