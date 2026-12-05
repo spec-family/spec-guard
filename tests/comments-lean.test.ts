@@ -124,6 +124,49 @@ describe('a prime, which is part of a name', () => {
     expect(classify(source)).toEqual([false, true]);
   });
 
+  // Measured over lean4's src/: 97 files left a literal open at `xs[i]'h`,
+  // getElem with its proof, and `α ×' β`, PSigma. Each `'` is the end of a
+  // token Lean reads by its longest-token rule, and a character in Lean is
+  // only ever whole.
+  it.each([
+    ['getElem with a proof', "let v := a[i]'(Nat.lt_of h) -- NEEDLE"],
+    ['getElem with a named proof', "xs[i]'h -- it's NEEDLE"],
+    ['PSigma', "(x : α ×' Array γ) -- NEEDLE"],
+    ['a notation of a library', "∑' n, f n -- NEEDLE"],
+    ['a quote at the end of the source', "xs[i]'"],
+  ])('opens no literal at the quote of a token, %s', (_, source) => {
+    const { strings, unterminated } = lexRanges(source, lean);
+    expect(strings).toEqual([]);
+    expect(unterminated).toBe(false);
+    expect(classify(source)).toEqual(source.includes('NEEDLE') ? [true] : []);
+  });
+
+  it.each([
+    ["'a'"],
+    ["'λ'"],
+    ["'𝒜'"],
+    ["'\\n'"],
+    ["'\\''"],
+    ["'\\\\'"],
+    ["'\\x41'"],
+    ["'\\u03bb'"],
+  ])('reads %s as a whole character', (literal) => {
+    const source = `f ${literal} -- NEEDLE`;
+    expect(text(source, lexRanges(source, lean).strings)).toEqual([literal]);
+    expect(classify(source)).toEqual([true]);
+  });
+
+  it.each([
+    ["'ab' -- NEEDLE", 'two characters'],
+    ["'\\x4' -- NEEDLE", 'a short hexadecimal escape'],
+    ["'\\u03b' -- NEEDLE", 'a short unicode escape'],
+    ["'\n' -- NEEDLE", 'a line break'],
+    ["'' -- NEEDLE", 'nothing'],
+  ])('opens no literal at %j, which is %s', (source) => {
+    expect(lexRanges(source, lean).strings).toEqual([]);
+    expect(classify(source)).toEqual([true]);
+  });
+
   it('is no rule of any other profile', () => {
     // In C, `x'a'` is a character after a name: the quote opens a literal.
     const c = syntaxNamed('c-like')!;

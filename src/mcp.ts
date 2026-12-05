@@ -80,7 +80,7 @@ export const INSTRUCTIONS =
   'After changing files, call check_architecture with their paths to find violations before CI does; ' +
   'pass a file not yet saved, a spec among them, in contents, and a spec\'s own rules are checked when its path is given. ' +
   'Where the project labels its claims, check_claims holds each to the evidence its label asks for. ' +
-  'Rules in draft, proposed, rejected, deprecated, superseded or archived documents - the status written in English, such as status: superseded - are not in force and are only counted.';
+  'Rules in draft, proposed, rejected, deprecated, superseded, archived or deferred documents - the status written in English, such as status: superseded - are not in force and are only counted.';
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 
@@ -128,7 +128,7 @@ const GET_RULES = {
       },
       include_inactive: {
         type: 'boolean',
-        description: 'Also list rules from draft, proposed, rejected, deprecated, superseded and archived documents, the status written in English.',
+        description: 'Also list rules from draft, proposed, rejected, deprecated, superseded, archived and deferred documents, the status written in English.',
       },
     },
     additionalProperties: false,
@@ -194,7 +194,7 @@ const GET_DEPENDENTS = {
       },
       include_inactive: {
         type: 'boolean',
-        description: 'Also list rules from draft, proposed, rejected, deprecated, superseded and archived documents, the status written in English.',
+        description: 'Also list rules from draft, proposed, rejected, deprecated, superseded, archived and deferred documents, the status written in English.',
       },
       max_files: {
         type: 'integer',

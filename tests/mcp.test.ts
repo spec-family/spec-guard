@@ -434,14 +434,14 @@ describe('tools/list', () => {
         'After changing files, call check_architecture with their paths to find violations before CI does; ' +
         "pass a file not yet saved, a spec among them, in contents, and a spec's own rules are checked when its path is given. " +
         'Where the project labels its claims, check_claims holds each to the evidence its label asks for. ' +
-        'Rules in draft, proposed, rejected, deprecated, superseded or archived documents - the status written in English, such as status: superseded - are not in force and are only counted.',
+        'Rules in draft, proposed, rejected, deprecated, superseded, archived or deferred documents - the status written in English, such as status: superseded - are not in force and are only counted.',
     );
     expect(listed.tools[0]?.['inputSchema']).toEqual({
       type: 'object',
       properties: {
         path: { type: 'string', description: 'A file or directory, relative to the project root or absolute inside it. Give this or paths.' },
         paths: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'Several files or directories, each answered in turn. Give this or path.' },
-        include_inactive: { type: 'boolean', description: 'Also list rules from draft, proposed, rejected, deprecated, superseded and archived documents, the status written in English.' },
+        include_inactive: { type: 'boolean', description: 'Also list rules from draft, proposed, rejected, deprecated, superseded, archived and deferred documents, the status written in English.' },
       },
       additionalProperties: false,
     });
@@ -471,7 +471,7 @@ describe('tools/list', () => {
           description: 'Files or directories that exist, relative to the project root or absolute inside it.',
         },
         depth: { type: 'integer', minimum: 1, description: 'Follow dependents at most this many imports away. Omit to follow every one.' },
-        include_inactive: { type: 'boolean', description: 'Also list rules from draft, proposed, rejected, deprecated, superseded and archived documents, the status written in English.' },
+        include_inactive: { type: 'boolean', description: 'Also list rules from draft, proposed, rejected, deprecated, superseded, archived and deferred documents, the status written in English.' },
         max_files: { type: 'integer', minimum: 1, description: 'List at most this many dependents of each path, the nearest first, and count the rest in truncated. Default 200.' },
         summary: { type: 'boolean', description: 'Count the dependents of each path in truncated and list none of them.' },
       },

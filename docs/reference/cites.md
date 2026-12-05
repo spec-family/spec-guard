@@ -62,7 +62,7 @@ in the file name:
 - **Another project's ids are not checked**: `spec-core's ADR-0005`,
   `spec-graph ADR-0017` or `its ADR-12` name a document in another repository,
   and are counted instead.
-- **Stale** is `superseded`, `deprecated`, `rejected` or `archived`; a draft or
+- **Stale** is `superseded`, `deprecated`, `rejected`, `archived` or `deferred`; a draft or
   proposal cited from the code implementing it is not. The successor is read
   from the document's status line - `Superseded by ADR-0014` - and followed to
   the one in force.

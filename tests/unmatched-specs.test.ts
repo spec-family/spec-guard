@@ -781,10 +781,11 @@ describe('the help', () => {
     );
     expect(HELP).toContain(
       [
-        'document exits 2. A spec pattern that matches no file beside others that do is',
-        'named on stderr. Without "cites" in the configuration the families are read off',
-        'the specs, so one kept under that pattern was not read and no citation of it',
-        'was looked for: exit 1 under --strict. Families "cites" names lose nothing.',
+        'files match no document exits 2. A spec pattern that matches no file beside',
+        'others that do is named on stderr. Without "cites" in the configuration the',
+        'families are read off the specs, so one kept under that pattern was not read',
+        'and no citation of it was looked for: exit 1 under --strict. Families "cites"',
+        'names lose nothing.',
       ].join('\n'),
     );
   });

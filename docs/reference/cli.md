@@ -26,7 +26,7 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 | --- | --- |
 | `-r, --root <path>` | Codebase root that assertions resolve against, a directory (default: cwd). One that is not there, or is a file, is exit 2 from every command. Where no spec matched from a root inside a repository whose top holds matches, the message names the top and the `--root` that reads it |
 | `--spec <pattern>` | A spec glob or path, repeatable. `query` and `mcp` take their specs only from here. An empty one is refused: `.` is every Markdown file under the root. So is one that matches no file beside others that do (below) |
-| `-v, --verbose` | Print passing assertions too; for `claims`, where each label in prose is. `-v` says on stderr that it becomes `--version`, as it is in the family's other tools, in the release after the format freeze: write `--verbose` |
+| `--verbose` | Print passing assertions too; for `claims`, where each label in prose is. It has no short form: `-v` is `--version` (below) |
 | `--watch` | Report, then report again as the tree changes, until Ctrl+C |
 | `--fail-fast` | Stop at the first failing assertion |
 | `--json` | Machine-readable report on stdout (same as `--format json`). It starts with the family's envelope, `tool`, `toolVersion`, `command` and `schemaVersion`, and `formatVersion` beside them with `schemaVersion`'s value until the format freeze ends; a failed assertion and a directive that could not be read carry `rule`, `severity` and `hint` ([spec-core's ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)). Beside a `--format` that names another format it is refused (below) |
@@ -38,7 +38,7 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 | `--print-baseline` | Print the `baseline="..."` that would exempt today's violations, and exit |
 | `--no-default-skips` / `--default-skips` | Search `.git`, `.hg`, `.svn` and `node_modules` too, and the other git work trees below the root |
 | `--exclude <globs>` | Paths no assertion looks at, beside each directive's own `exclude`. Repeatable; replaces the configuration's list, and `--exclude=` clears it. Separators with nothing between them, `","`, are refused |
-| `--ignore-status` / `--no-ignore-status` | Execute directives in documents not in force too: draft, proposed, rejected, deprecated, superseded or archived |
+| `--ignore-status` / `--no-ignore-status` | Execute directives in documents not in force too: draft, proposed, rejected, deprecated, superseded, archived or deferred |
 | `--include-specs` / `--no-include-specs` | Also count matches inside the spec files themselves |
 | `--strict-grammar` | Read each directive by the strict grammar, and refuse what it does not read: the configuration's `grammar` turned strict, its `allow` kept ([the strict grammar](directives.md#the-strict-grammar-and-what-was-read)) |
 | `--max-snippets <n>` | Failure snippets per assertion (default 5) |
@@ -48,7 +48,7 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 | `--color` / `--no-color` | Force colour on or off. Without either flag, `NO_COLOR` set to anything turns it off; otherwise `FORCE_COLOR` turns it on, and `FORCE_COLOR=0` or `FORCE_COLOR=false` off; otherwise `TERM=dumb` turns it off; otherwise a terminal has colour. `NO_COLOR` or `FORCE_COLOR` set to nothing is as unset |
 | `--ascii` / `--no-ascii` | Write a report in ASCII, or with the marks, on any platform. Either wins over the environment. Without either, `SPEC_GUARD_ASCII` set to anything but nothing, `0` or `false` asks for ASCII; otherwise Windows decides as below |
 | `-h, --help` | Print the usage and the options, and exit 0 |
-| `--version` | Print the version, and exit 0 |
+| `-v, --version` | Print the version, and exit 0. `-v` is read only alone on the line, `spec-guard -v`, as it is in the family's other tools; beside anything else, as in `spec-guard check -v`, it is refused, exit 2, naming `--verbose`, which it was before round 30, so a script that still writes it so stops rather than prints a version and passes |
 
 ## Patterns
 
