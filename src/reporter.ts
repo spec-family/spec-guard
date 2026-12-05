@@ -1838,8 +1838,7 @@ export function formatClaimsJson(report: ClaimsReport, options: { version?: stri
       ok: report.ok,
       totals: report.totals,
       claims: report.claims,
-      // Every finding fails the check, which is the family's `error`.
-      findings: report.findings.map((finding) => ({ ...finding, severity: 'error' })),
+      findings: report.findings,
       prose: report.prose,
       files: report.files,
       unmatched: report.unmatched,

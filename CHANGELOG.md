@@ -73,6 +73,14 @@ is deprecated before it goes, is spec-core's
   Upgrading: a record whose rules should keep running says `accepted`, or is
   run with `--ignore-status`.
 
+### Fixed
+
+- **`check_claims` findings carry `severity`.** The MCP server's
+  `check_claims` answered without the family's `severity` on each finding,
+  which `spec-guard claims --json` writes; the finding carries
+  `"severity": "error"` itself now, so the two and SARIF read one value. The
+  CLI's JSON is unchanged.
+
 ## 0.35.0
 
 What an import or layer rule could not follow by path, a file over 20 MiB,

@@ -17,7 +17,7 @@ const REPORT: ClaimsReport = {
     { file: 'spec/a.md', line: 3, label: 'Implemented', evidence: ['spec/a.md:4'] },
     { file: 'spec/a.md', line: 5, label: 'Specified', evidence: [] },
   ],
-  findings: [{ rule: 'unevidenced-claim', file: 'spec/a.md', line: 1, column: 3, label: 'Implemented', message: 'M1', hint: 'H1' }],
+  findings: [{ rule: 'unevidenced-claim', file: 'spec/a.md', line: 1, column: 3, label: 'Implemented', message: 'M1', hint: 'H1', severity: 'error' }],
   prose: [],
   files: ['spec/a.md'],
   unmatched: ['spec/none/*.md', 'specs/*.md'],
@@ -111,8 +111,9 @@ describe('the report for a script', () => {
       ok: false,
       totals: { Implemented: 2, Specified: 1 },
       claims: REPORT.claims,
-      // Every finding fails the check: the family's error.
-      findings: REPORT.findings.map((finding) => ({ ...finding, severity: 'error' })),
+      // Every finding fails the check: the family's error, after the hint as
+      // the CLI has written it since the field was added.
+      findings: [{ rule: 'unevidenced-claim', file: 'spec/a.md', line: 1, column: 3, label: 'Implemented', message: 'M1', hint: 'H1', severity: 'error' }],
       prose: [],
       files: ['spec/a.md'],
       unmatched: ['spec/none/*.md', 'specs/*.md'],
