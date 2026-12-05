@@ -93,6 +93,22 @@ describe('a base report', () => {
   });
 });
 
+describe('a base report, at the edges of what it holds', () => {
+  const ENTRY_2 = 'the base report base.json holds a directive that is not as a run\'s report writes one: entry 2';
+
+  it('is refused, never thrown past, for an attribute that is null', () => {
+    expect(refusal(report({ directives: [directive('passed'), directive('passed', 'docs/a.md', [null] as never)] }))).toBe(ENTRY_2);
+  });
+
+  it('is refused for one attribute not as written beside one that is', () => {
+    expect(refusal(report({ directives: [directive('passed'), directive('passed', 'docs/a.md', [attribute('target', 'src'), attribute('symbol', 'X', 'backtick')])] }))).toBe(ENTRY_2);
+  });
+
+  it('is refused for a strict grammar that allows a name and something that is none', () => {
+    expect(refusal(report({ grammar: { mode: 'strict', allow: ['regex', 1] } }))).toBe('the base report base.json names no release or no grammar, as a run\'s report does');
+  });
+});
+
 describe('a base from another release or grammar', () => {
   const base = (fields: Partial<BaseReport> = {}): BaseReport => ({ toolVersion: '1.2.3', grammar: { mode: 'lenient', allow: [] }, passed: [], ...fields });
 
@@ -111,6 +127,9 @@ describe('a base from another release or grammar', () => {
     );
     expect(baseMismatch(base({ grammar: { mode: 'strict', allow: ['regex'] } }), { version: '1.2.3', grammar: { mode: 'strict', allow: [] } })).toBe(
       'the base report read the directives with the strict, allowing regex grammar and this proof reads them with the strict grammar, so every rule is proved',
+    );
+    expect(baseMismatch(base({ grammar: { mode: 'strict', allow: ['regex', 'ignore-case'] } }), { version: '1.2.3', grammar: { mode: 'lenient', allow: [] } })).toBe(
+      'the base report read the directives with the strict, allowing regex, ignore-case grammar and this proof reads them with the lenient grammar, so every rule is proved',
     );
   });
 });

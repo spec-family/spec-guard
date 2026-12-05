@@ -84,6 +84,18 @@ describe('a proof against a base, reported', () => {
     expect(formatProve(none, { color: false, verbose: false, ascii: true }).split('\n').at(-1)).toBe('o no rule changed since the base, so none was proved');
   });
 
+  it('paints a skipped rule and what is said of the base dim, as no finding, and a proof of the rest green', async () => {
+    const DIM = '\u001b[2m';
+    const GREEN = '\u001b[32m';
+    const RESET = '\u001b[0m';
+    const some = formatProve(await prove(`${ABSENT}\n${COUNT}`, [LEGACY]), { color: true, verbose: true, ascii: true }).split('\n');
+    expect(some.some((line) => line.startsWith(`${DIM}o${RESET} `) && line.includes('unchanged since the base, not proved'))).toBe(true);
+    expect(some.at(-2)).toContain(`${DIM}1 unchanged since the base${RESET}`);
+    expect(some.at(-1)).toBe(`${GREEN}+ every rule changed since the base was seen to fail${RESET}`);
+    const none = formatProve(await prove(ABSENT, [LEGACY]), { color: true, verbose: false, ascii: true }).split('\n');
+    expect(none.at(-1)).toBe(`${DIM}o no rule changed since the base, so none was proved${RESET}`);
+  });
+
   it('writes a skipped rule in JSON with why, and makes no finding of it', async () => {
     const report = await prove(ABSENT, [LEGACY]);
     const json = JSON.parse(formatProveJson(report)) as { summary: Record<string, number>; findings: unknown[]; results: Array<Record<string, unknown>> };
@@ -165,6 +177,7 @@ describe('spec-guard prove --base', () => {
     const root = await based(ABSENT);
     expect(await cli(root, ['docs/rules.md', '--base', 'base.json'])).toMatchObject({ code: EXIT_ERROR, err: [expect.stringContaining('Option --base applies only to spec-guard prove.')] });
     expect(await cli(root, ['prove', '--base', ''])).toMatchObject({ code: EXIT_ERROR, err: [expect.stringContaining('Option --base expects a run report written by --json, got "".')] });
+    expect(await cli(root, ['prove', '--base', ' '])).toMatchObject({ code: EXIT_ERROR, err: [expect.stringContaining('Option --base expects a run report written by --json, got " ".')] });
     expect(() => parseArgs(['prove', '--base', 'base.json', '--base', 'other.json'], root)).toThrow(UsageError);
     expect(() => parseArgs(['prove', '--base', 'base.json', '--base', 'other.json'], root)).toThrow(/--base "base\.json".*--base "other\.json"/);
     // The same file twice asks for one thing.
