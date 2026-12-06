@@ -1306,10 +1306,19 @@ export function scanContent(
   // boundaries of `\b` and of `word="true"` among them; ripgrep, which reads
   // code points, meets none. Text read from a file holds no second unit
   // without its first: a byte that is no UTF-8 is read as a lone first unit
-  // (`readBytes`), and UTF-8 that would encode a second is such bytes.
+  // (`readBytes`), and UTF-8 that would encode a second is such bytes. Only
+  // an empty match meets one: V8 starts no character there, and moves an
+  // index set there back to the first unit.
   const splits = (index: number): boolean => (content.charCodeAt(index) & 0xfc00) === 0xdc00;
-  let match: RegExpExecArray | null;
-  while ((match = regexp.exec(content)) !== null && match.index !== lineless) {
+  // Each match starts past the last one's start, so the walk meets each place
+  // of the text, its end included, at most once, and ends within a round a
+  // place. The bound holds a walk that would not end there: one over a
+  // regular expression without `g`, which meets its first match for ever, or
+  // one that no longer steps past an empty match.
+  // mutation-equivalent next-line AssignmentOperator `round += 1` -> `round -= 1`: each match starts past the last one's start, so `exec` finds no more within the bound
+  for (let round = 0; round <= content.length; round += 1) {
+    const match = regexp.exec(content);
+    if (match === null || match.index === lineless) break;
     if (splits(match.index)) {
       regexp.lastIndex = match.index + 1;
       continue;

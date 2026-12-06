@@ -283,14 +283,6 @@
   },
   {
    "file": "src/engine.ts",
-   "mutator": "ArrowFunction",
-   "original": "(index: number): number => index + (content.codePointAt(index)! > 0xffff ? 2 : 1)",
-   "replacement": "() => undefined",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/engine.ts",
    "mutator": "BlockStatement",
    "original": "{ // So that the context holds no file's text past its scan. Left out, the // next call replaces it: an equivalent mutant. BUDGET_CONTEXT.work = undefined; }",
    "replacement": "{}",
@@ -439,22 +431,6 @@
    "original": "`!${name}/`",
    "replacement": "``",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/engine.ts",
-   "mutator": "StringLiteral",
-   "original": "`${flags}u`",
-   "replacement": "``",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/engine.ts",
-   "mutator": "StringLiteral",
-   "original": "`g${options.ignoreCase ? 'i' : ''}`",
-   "replacement": "``",
-   "kind": "clock",
    "count": 1
   },
   {
@@ -948,14 +924,6 @@
   {
    "file": "src/polyglot.ts",
    "mutator": "StringLiteral",
-   "original": "'gmu'",
-   "replacement": "\"\"",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/polyglot.ts",
-   "mutator": "StringLiteral",
    "original": "`[${CSHARP_BLANK}${CSHARP_BREAK}]`",
    "replacement": "``",
    "kind": "clock",
@@ -965,14 +933,6 @@
    "file": "src/polyglot.ts",
    "mutator": "StringLiteral",
    "original": "`[${RUST_SPACE}]`",
-   "replacement": "``",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/polyglot.ts",
-   "mutator": "StringLiteral",
-   "original": "`^[${CSHARP_BLANK}]*#[^${CSHARP_BREAK}]*`",
    "replacement": "``",
    "kind": "clock",
    "count": 1
