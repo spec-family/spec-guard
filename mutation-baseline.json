@@ -136,6 +136,13 @@
   },
   {
    "file": "src/comments.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "start + 1",
+   "replacement": "start - 1",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
    "mutator": "ConditionalExpression",
    "original": "starts[source.charCodeAt(start)] !== 0",
    "replacement": "true",
@@ -147,6 +154,20 @@
    "original": "index < source.length",
    "replacement": "index <= source.length",
    "count": 3
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "EqualityOperator",
+   "original": "index < source.length",
+   "replacement": "index >= source.length",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "EqualityOperator",
+   "original": "index <= start",
+   "replacement": "index > start",
+   "count": 1
   },
   {
    "file": "src/comments.ts",
@@ -535,9 +556,30 @@
   },
   {
    "file": "src/graph.ts",
+   "mutator": "EqualityOperator",
+   "original": "component.length > 1",
+   "replacement": "component.length <= 1",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "MethodExpression",
+   "original": "Math.min(low.get(parent.node) as number, low.get(frame.node) as number)",
+   "replacement": "Math.max(low.get(parent.node) as number, low.get(frame.node) as number)",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
    "mutator": "MethodExpression",
    "original": "stronglyConnected(graph.nodes, graph.successors) .filter((component) => { const first = component[0] as string; // A file with no imports is not in the map at all; `?.` says so rather // than inventing an empty list for it to be absent from. return component.length > 1 || graph.successors.get(first)?.includes(first) === true; })",
    "replacement": "stronglyConnected(graph.nodes, graph.successors)",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ObjectLiteral",
+   "original": "{ node, next: 0 }",
+   "replacement": "{}",
    "count": 1
   },
   {
@@ -972,6 +1014,13 @@
    "mutator": "StringLiteral",
    "original": "\"include\"",
    "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/structure.ts",
+   "mutator": "LogicalOperator",
+   "original": "toPosix(path.relative(root, directory)) || '.'",
+   "replacement": "toPosix(path.relative(root, directory)) && '.'",
    "count": 1
   }
  ]
