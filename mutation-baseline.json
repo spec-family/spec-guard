@@ -27,22 +27,6 @@
   },
   {
    "file": "src/cites.ts",
-   "mutator": "Regex",
-   "original": "/^[\\p{L}\\p{N}_\\-/'’]$/u",
-   "replacement": "/[\\p{L}\\p{N}_\\-/'’]$/u",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/cites.ts",
-   "mutator": "Regex",
-   "original": "/^[\\p{L}\\p{N}_\\-/'’]$/u",
-   "replacement": "/^[\\p{L}\\p{N}_\\-/'’]/u",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/cites.ts",
    "mutator": "StringLiteral",
    "original": "''",
    "replacement": "\"Stryker was here!\"",
@@ -399,14 +383,6 @@
    "original": "Math.min(left.length, right.length)",
    "replacement": "Math.max(left.length, right.length)",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/engine.ts",
-   "mutator": "ObjectLiteral",
-   "original": "{ timeout: ms }",
-   "replacement": "{}",
-   "kind": "clock",
    "count": 1
   },
   {
@@ -919,22 +895,6 @@
    "original": "''",
    "replacement": "\"Stryker was here!\"",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/polyglot.ts",
-   "mutator": "StringLiteral",
-   "original": "`[${CSHARP_BLANK}${CSHARP_BREAK}]`",
-   "replacement": "``",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/polyglot.ts",
-   "mutator": "StringLiteral",
-   "original": "`[${RUST_SPACE}]`",
-   "replacement": "``",
-   "kind": "clock",
    "count": 1
   },
   {
