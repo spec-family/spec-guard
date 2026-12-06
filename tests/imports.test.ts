@@ -614,6 +614,11 @@ describe('line and column tracking', () => {
     expect(firstReference(source)?.line).toBe(6);
   });
 
+  it('reports the column after a block comment that ends partway along a line', () => {
+    const source = ['const a = 1; /* one', ' two', ' three */ import("./c.js");'].join('\n');
+    expect(firstReference(source)).toMatchObject({ line: 3, column: 11 });
+  });
+
   it('counts the lines a template literal spans', () => {
     const source = ['const t = `', 'one', 'two', '`;', "import { C } from './c.js';"].join('\n');
     expect(firstReference(source)?.line).toBe(5);
