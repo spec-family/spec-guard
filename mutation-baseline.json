@@ -172,7 +172,21 @@
   {
    "file": "src/comments.ts",
    "mutator": "StringLiteral",
+   "original": "'/-'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "StringLiteral",
    "original": "'/*'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "StringLiteral",
+   "original": "\"'\"",
    "replacement": "\"\"",
    "count": 1
   },
@@ -181,6 +195,13 @@
    "mutator": "EqualityOperator",
    "original": "at < source.length",
    "replacement": "at <= source.length",
+   "count": 1
+  },
+  {
+   "file": "src/dialect.ts",
+   "mutator": "StringLiteral",
+   "original": "`${flags}mv`",
+   "replacement": "``",
    "count": 1
   },
   {
