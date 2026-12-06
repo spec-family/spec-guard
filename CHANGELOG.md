@@ -261,9 +261,9 @@ is deprecated before it goes, is spec-core's
 - **The comment scanner ends under every mutant of its advance.** The
   scan's one advance point stepped past a character that opened nothing: a
   mutant that stepped it back, or left it where it was, read the same place
-  for ever, and Stryker's clock called a Timeout on it. The advance now
-  takes the greater of where the turn ended and the next character, and a
-  turn that has not moved fails with an internal error, so each of those
+  for ever, and Stryker's clock called a Timeout on it. A turn that has
+  not moved past its start after the advance now fails with an internal
+  error, so each of those
   mutants is a fast kill and leaves `mutation-baseline.json`. Development
   only: the same comments and strings are found.
 
