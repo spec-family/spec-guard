@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { reportHtml, type Report } from '../scripts/mutation-shards.mjs';
+import type { Report } from '../scripts/mutation-unmeasured.mjs';
 import { makeTempRepo, PROJECT_ROOT, removeTempRepo } from './helpers.js';
 
 const DIST = join(PROJECT_ROOT, 'dist');
@@ -85,12 +85,34 @@ describe('scripts/mutation-regex.mjs --check', () => {
   });
 });
 
+/**
+ * The page Stryker's HTML reporter writes around a report: the report as a
+ * script expression between two lines of its own, every `<` split out of its
+ * strings so that no source text can close the script. The family's runs
+ * keep the JSON alone (`merged.json`), and a page is what a run of Stryker
+ * with this repository's own configuration writes.
+ */
+const page = (report: Report): string => `<!DOCTYPE html>
+<html>
+<body>
+<mutation-test-report-app titlePostfix="Stryker"></mutation-test-report-app>
+<script>
+const app = document.querySelector('mutation-test-report-app');
+app.report = ${JSON.stringify(report).replace(/</g, '<"+"')};
+function updateTheme() {
+  document.body.style.backgroundColor = app.themeBackgroundColor;
+}
+</script>
+</body>
+</html>
+`;
+
 describe('scripts/mutation-equivalence.mjs --check', () => {
   const engine = read('src/engine.ts');
   /** A report with one survivor and one mutant killed in src/engine.ts, as swept from `source`. */
   const report = (source: string): Report => ({
     schemaVersion: '1',
-    thresholds: { high: 98, low: 95, break: 97 },
+    thresholds: { high: 98, low: 95, break: null },
     files: {
       'src/engine.ts': {
         language: 'typescript',
@@ -103,23 +125,23 @@ describe('scripts/mutation-equivalence.mjs --check', () => {
     },
     // The page holds the tests' sources, and this one quotes the two lines the
     // report sits between.
-    testFiles: { 'tests/mutation-shards.test.ts': { source: read('tests/mutation-shards.test.ts'), tests: [] } },
+    testFiles: { 'tests/replay-scripts.test.ts': { source: read('tests/replay-scripts.test.ts'), tests: [] } },
   });
 
   it('finds the control it runs before any survivor', () => {
     expect(check('mutation-equivalence.mjs', '--check')).toMatchObject({ code: 0, err: '' });
   });
 
-  it('reads the page the merge writes, though a test in it quotes the lines the report sits between', async () => {
-    const root = await tree({ 'index.html': reportHtml(report(engine), '/* elements */') });
+  it("reads the page Stryker's HTML reporter writes, though a test in it quotes the lines the report sits between", async () => {
+    const root = await tree({ 'index.html': page(report(engine)) });
     const { code, err, out } = check('mutation-equivalence.mjs', '--check', join(root, 'index.html'));
     expect({ code, err }).toEqual({ code: 0, err: '' });
     expect(out).toContain('1 survivors in 1 files');
   });
 
-  it('reads the JSON the merge writes beside the page', async () => {
-    const root = await tree({ 'mutation.json': JSON.stringify(report(engine)) });
-    const { code, err, out } = check('mutation-equivalence.mjs', '--check', join(root, 'mutation.json'));
+  it("reads the JSON report spec-core's workflow merges the shards into, merged.json", async () => {
+    const root = await tree({ 'merged.json': JSON.stringify(report(engine)) });
+    const { code, err, out } = check('mutation-equivalence.mjs', '--check', join(root, 'merged.json'));
     expect({ code, err }).toEqual({ code: 0, err: '' });
     expect(out).toContain('1 survivors in 1 files');
   });

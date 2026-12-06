@@ -1,11 +1,11 @@
 /**
- * What the mutation sweep does not read (scripts/mutation-unmeasured.mjs).
+ * What a mutation run does not read (scripts/mutation-unmeasured.mjs).
  *
  * Stryker passes over everything under a TypeScript `as`, and no report says
  * so: a mutant that was never made is in no column. The script counts the
- * places a mutator would have applied there, and the sweep's score step fails
- * a count above the one recorded as left. A count is only worth failing a
- * sweep for while it is of what Stryker would do, so it is held here to the
+ * places a mutator would have applied there, and the full run's `unmeasured`
+ * job fails a count above the one recorded as left. A count is only worth
+ * failing a run for while it is of what Stryker would do, so it is held here to the
  * instrumenter installed: over one source written with every kind of site,
  * Stryker makes no mutant under a cast, and with the casts taken away it
  * mutates exactly the places the script counted.
@@ -28,8 +28,7 @@ import { pathToFileURL } from 'node:url';
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { LEFT, loadParser, main, measure, treeSources, unmeasured, verdict, type Hidden, type Parse } from '../scripts/mutation-unmeasured.mjs';
-import type { Report } from '../scripts/mutation-shards.mjs';
+import { LEFT, loadParser, main, measure, treeSources, unmeasured, verdict, type Hidden, type Parse, type Report } from '../scripts/mutation-unmeasured.mjs';
 import mutationSuite from '../vitest.mutation.config.js';
 import { PROJECT_ROOT } from './helpers.js';
 
@@ -286,7 +285,7 @@ describe('this repository', () => {
   it('keeps no more under an `as` than it records as left', async () => {
     const { default: stryker } = (await import(pathToFileURL(path.join(PROJECT_ROOT, 'stryker.config.mjs')).href)) as { default: { mutate: string[] } };
     const sources = treeSources(stryker.mutate, PROJECT_ROOT);
-    // What a sweep mutates: this repository's own files, and not spec-core's copy.
+    // What a mutation run mutates: this repository's own files, and not spec-core's copy.
     expect(Object.keys(sources)).toContain('src/reporter.ts');
     expect(Object.keys(sources).filter((file) => file.startsWith('src/vendor/') || file === 'src/types.ts')).toEqual([]);
     const result = verdict(measure(sources, parse));
@@ -294,7 +293,7 @@ describe('this repository', () => {
     expect(LEFT).toBe(0);
   });
 
-  it("fails the sweep's score step for a merged report with more than that, and passes one without", async () => {
+  it("fails the full run's unmeasured job for a merged report with more than that, and passes one without", async () => {
     const entry = (source: string): Report['files'][string] => ({ language: 'typescript', source, mutants: [] });
     // A report is read and the summary appended through what the run is
     // handed, so nothing here is written to disk.
@@ -338,14 +337,15 @@ describe('this repository', () => {
     expect(summary).toEqual([]);
   });
 
-  it("runs in the sweep's score job, on the merged report, and is left out of a mutation run", () => {
-    const workflow = readFileSync(path.join(PROJECT_ROOT, '.github/workflows/mutation.yml'), 'utf8');
-    const score = workflow.slice(workflow.indexOf('\n  score:'));
-    const merge = score.indexOf('run: node scripts/mutation-shards.mjs merge reports/shards');
-    const count = score.indexOf('run: node scripts/mutation-unmeasured.mjs reports/mutation/mutation.json');
-    expect(merge).toBeGreaterThan(-1);
-    // After the merge, which writes the report it reads.
-    expect(count).toBeGreaterThan(merge);
+  it('runs after every full run, on the report its shards merged into, and is left out of a mutation run', () => {
+    // spec-core's workflow uploads the merged report as `mutation-report`,
+    // and this repository's weekly and release run reads it once the run has
+    // ended, passed or not: where the run found a new undetected mutant too,
+    // the report is what it read.
+    const workflow = readFileSync(path.join(PROJECT_ROOT, '.github/workflows/mutation.yml'), 'utf8').replace(/\r\n/g, '\n');
+    expect(workflow).toContain('  unmeasured:\n    needs: full\n    if: ${{ !cancelled() }}\n');
+    expect(workflow).toContain('          name: mutation-report\n          path: ${{ runner.temp }}/report\n');
+    expect(workflow).toContain('        run: node scripts/mutation-unmeasured.mjs "$RUNNER_TEMP/report/merged.json"\n');
     expect(mutationSuite.test?.exclude).toContain('tests/mutation-unmeasured.test.ts');
   });
 });

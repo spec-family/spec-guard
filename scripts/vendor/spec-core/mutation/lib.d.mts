@@ -1,0 +1,138 @@
+// Types for the tests that import scripts/mutation/lib.mjs, as far as they read it.
+
+export interface Location {
+  file: string;
+  sl: number;
+  sc: number;
+  el: number;
+  ec: number;
+}
+
+export interface Mutant extends Location {
+  mutator: string;
+  replacement: string;
+  status?: string | undefined;
+  reason?: string | undefined;
+}
+
+export interface Piece {
+  kind: 'unit' | 'tree';
+  root: Location;
+  locations: Location[];
+  mutants: Mutant[];
+}
+
+export interface Shard {
+  pieces: Piece[];
+  size: number;
+  cost: number;
+}
+
+export interface Share {
+  shard: number;
+  mutate: string[];
+  keep: string[];
+  units: string[];
+}
+
+export interface Directive {
+  file: string;
+  line: number;
+  target: number;
+  mutator: string;
+  original: string;
+  replacement: string;
+  reason: string;
+}
+
+export interface Tally {
+  Killed: number;
+  Timeout: number;
+  HitLimit: number;
+  Clock: number;
+  Survived: number;
+  NoCoverage: number;
+  Ignored: number;
+  CompileError: number;
+  RuntimeError: number;
+  Pending: number;
+}
+
+export interface BaselineEntry {
+  file: string;
+  mutator: string;
+  original: string;
+  replacement: string;
+  count: number;
+}
+
+export interface Baseline {
+  schemaVersion: 1;
+  entries: BaselineEntry[];
+}
+
+export interface ReportTest {
+  id: string;
+  name: string;
+  location?: { start: { line: number; column: number } } | undefined;
+}
+
+export interface ShardReport {
+  testFiles?: Record<string, { tests: ReportTest[]; [field: string]: unknown }> | undefined;
+  [field: string]: unknown;
+}
+
+export const SHARD_IGNORE_REASON: string;
+export const SHARD_IGNORER: string;
+export const PLAN_REPORTER: string;
+export const SHARD_FILE_ENV: string;
+export const PLAN_OUT_ENV: string;
+export const MUTATE_FILE_ENV: string;
+export const MAX_SHARDS: number;
+export const SHARD_MINUTES: number;
+export const CONCURRENCY: number;
+export const PIECE_LIMIT: number;
+export const MUTATOR_NAMES: string[];
+export const HIT_LIMIT_REASON: RegExp;
+export const CONFIG_FILE: string;
+export const EQUIVALENT_DIRECTIVE: string;
+export const EQUIVALENT_REASON_PREFIX: string;
+
+export function timeoutKind(m: { status?: string | undefined; reason?: string | undefined }): 'hit-limit' | 'clock';
+export function relative(root: string, file: string): string;
+export function fromReport(file: string, m: unknown): Mutant;
+export function locKey(l: Location): string;
+export function mutantKey(m: Mutant): string;
+export function within(inner: Location, outer: Location): boolean;
+export function overlaps(a: Location, b: Location): boolean;
+export function configProblems(config: Record<string, unknown>): string[];
+export function loadConfig(file: string): Promise<Record<string, unknown>>;
+export function loadConfigAt(root: string, commit: string): Promise<Record<string, unknown>>;
+export function mutatesWith(patterns: string[], root?: string): Promise<(file: string) => boolean>;
+export function mutatedFiles(root: string, patterns: string[]): Promise<string[]>;
+export function strykerDirectives(): Promise<{ directive: RegExp; comments(text: string, file: string): Promise<Array<{ type: 'CommentLine' | 'CommentBlock'; value: string; loc: { start: { line: number; column: number } } }>> }>;
+export function directiveProblems(root: string, files: string[]): Promise<string[]>;
+export function normalizeCode(text: string): string;
+export function codeSpan(text: string, i: number): { value: string; end: number } | undefined;
+export function parseEquivalentComment(line: string): { mutator: string; original: string; replacement: string; reason: string } | { problem: string };
+export function equivalentDirectives(root: string, files: string[]): { directives: Directive[]; problems: string[] };
+export function originalText(lines: string[], m: Location): string;
+export function matchEquivalent(root: string, mutants: Mutant[], directives: Directive[]): { named: Map<string, Directive>; unmatched: Directive[] };
+export function instrument(root: string, mutator: Record<string, unknown>, files: Map<string, true | Location[]>, ignorers?: unknown[]): Promise<Mutant[]>;
+export function hunkLines(diffText: string): Set<number>;
+export function inDiff(lines: Map<string, Set<number>>, m: Location): boolean;
+export function parsePatterns(text: string, files: string[]): Map<string, true | Location[]>;
+export function pieces(all: Mutant[], inScope: (m: Mutant) => boolean, limit: number): Piece[];
+export function dealPieces(list: Piece[], count: number, costOf: (m: Mutant) => number): Shard[];
+export function share(index: number, shard: Shard): Share;
+export function shareRanges(s: Share): Location[];
+export function shardIgnorer(root: string, s: Share | undefined): { shouldIgnore(nodePath: unknown): string | undefined };
+export function tally(list: Array<{ status?: string | undefined; reason?: string | undefined }>): Tally;
+export function undetected(m: { status?: string | undefined; reason?: string | undefined }): boolean;
+export function countProblems(expected: string[], actual: string[]): string[];
+export function baselineKey(lines: string[], m: Mutant): string;
+export function baselineFile(counts: Map<string, number>): Baseline;
+export function readBaseline(json: unknown): Map<string, number>;
+export function compareBaseline(baseline: Map<string, number>, current: Map<string, number>): { added: Array<[string, number]>; gone: Array<[string, number]> };
+export function testKey(file: string, test: ReportTest): string;
+export function mergeTests(reports: Array<ShardReport | undefined>): { testFiles: Record<string, { tests: ReportTest[] }>; local: Array<Map<string, string>> };

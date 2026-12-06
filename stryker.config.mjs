@@ -6,8 +6,10 @@
  * actually pinned down by an assertion. For a tool whose whole premise is
  * "assertions that really catch drift", that distinction is the product.
  *
- * See docs/adr/0003-mutation-testing.md for how a sweep is read, and why
- * vitest was held on 4 until Stryker's runner read 5.
+ * spec-core's ADR-0010 is the family's gate, which runs Stryker with this
+ * configuration and its own plugins on top; docs/adr/0003-mutation-testing.md
+ * has what it replaced here, and why vitest was held on 4 until Stryker's
+ * runner read 5.
  *
  * @type {import('@stryker-mutator/api/core').PartialStrykerOptions}
  */
@@ -20,13 +22,14 @@ export default {
   // mutant and would only add process-spawn time to every run.
   //
   // `related: false` runs the whole suite in the initial test run, where
-  // vitest's default runs only the test files that import a mutated file. With
-  // every file mutated at once that is nearly the same thing, but the full
-  // sweep runs in shards (scripts/mutation-shards.mjs), and "related" would
-  // then depend on which files a shard holds: a test that reaches a file other
-  // than through its imports could drop out of one shard and not the unsplit
-  // run. Coverage still narrows each mutant to the tests that reach it, and
-  // the configuration runs a mutant's quickest test files first.
+  // vitest's default runs only the test files that import a mutated file. The
+  // family's workflow hands each run of Stryker a few ranges of a few files (a
+  // pull request's changed lines, or one shard's share of every mutant), and
+  // "related" would then depend on which files a run holds: a test that
+  // reaches a file other than through its imports could drop out of one run
+  // and not out of another. Coverage still narrows each mutant to the tests
+  // that reach it, and the configuration runs a mutant's quickest test files
+  // first.
   vitest: { configFile: 'vitest.mutation.config.ts', related: false },
 
   // perTest is what makes this practical: ~12 relevant tests per mutant
@@ -37,7 +40,8 @@ export default {
   // src/vendor is spec-core's copy, measured by spec-core's own sweep under a
   // higher gate; mutating it here would pad or dilute this score with code this
   // repository does not own, and a fix would have to be made there anyway
-  // (ADR-0015). Every shard inherits this, the last one through mutateFor.
+  // (ADR-0015). The family's plan lists its mutants by these patterns, read
+  // from the configuration of a pull request's merge base.
   mutate: ['src/**/*.ts', '!src/types.ts', '!src/index.ts', '!src/vendor/**'],
 
   // Stryker's sandbox rewrites relative paths in a tsconfig that reaches
@@ -59,30 +63,29 @@ export default {
   htmlReporter: { fileName: 'reports/mutation/index.html' },
   clearTextReporter: { allowColor: false, maxTestsToLog: 0 },
 
-  // Deliberately generous. Stryker counts a timeout as a kill, so this value is
-  // a dial that silently sets the score: dropping it from 60s to 15s moved 220
-  // mutants from "survived" to "timed out" and lifted the score from 88.76% to
-  // 94.48% without adding a single test. Those mutants finish inside 60s and
-  // the suite passes when they do, so they had survived - the shorter clock was
-  // just calling slow code dead. 60s is roughly five times the whole suite, so
-  // reaching it means a mutant genuinely hangs.
+  // A mutant that hangs is a real detection when Stryker's hit counter ends
+  // it, and not when this clock does (spec-core's ADR-0010): a loop that no
+  // longer ends runs until the hit limit, a count that is the same on any
+  // runner. Every other Timeout is this clock's, `timeoutFactor` (1.5) times
+  // the covering tests' own time plus this, and fails the gate. Under the old
+  // sweeps Stryker counted every Timeout a kill, and the clock was a dial that
+  // set the score: dropping it from 60s to 15s moved 220 mutants from
+  // "survived" to "timed out" and lifted the score from 88.76% to 94.48%
+  // without adding a single test (ADR-0003). 60s is roughly five times the
+  // whole suite, so reaching it means a mutant hangs, and it sits above the
+  // mutation suite's own bound on a test and a hook, 30 seconds in
+  // vitest.mutation.config.ts: a mutant that leaves a test waiting on what
+  // never comes fails that test, a kill, before the clock ends the mutant.
+  // tests/mutation-order.test.ts holds the two bounds in that order.
   timeoutMS: 60000,
-  concurrency: 8,
-  // `break` is a regression guard, not an aspiration: it sits below the score CI
-  // measures so that losing ground fails the build, while ordinary refactoring
-  // does not trip it.
-  //
-  // Re-anchored to 97 against a CI measurement of 97.65%, and this is the first
-  // setting in the project's history where the *ceiling* is known rather than
-  // guessed at. Every one of the survivors was applied individually and run
-  // through a behavioural fingerprint: 29 turned out to be distinguishable and
-  // are now tested, and the 101 that remain produce byte-identical output. The
-  // count of survivors CI reports is exactly that 101.
-  //
-  // So 97.65% is not "where we got to", it is the top - and 0.65 of headroom,
-  // in line with the 0.61, 0.63 and 0.84 used before, is a real regression
-  // guard rather than a cushion. Anything that drops it is either a test
-  // deleted or a mutant nobody has looked at, and both deserve to fail the
-  // build. See ADR-0003.
-  thresholds: { high: 98, low: 95, break: 97 },
+  // No concurrency here: the family's workflow runs four mutants at once, one
+  // to each of the hosted runner's four cores (`--concurrency 4`), and any
+  // other run is left to Stryker, which sizes it to the host.
+  // The score is reported and never a gate: a pull request fails on a mutant
+  // of a line it changed that is undetected and unexplained, and the weekly
+  // run on one new against mutation-baseline.json (spec-core's ADR-0010;
+  // ADR-0003, amended 2026-12-06). The family's plan refuses a `break`. The
+  // last `break`, 97, stood under a measured 97.65% whose 101 survivors were
+  // each run through a behavioural fingerprint (ADR-0003).
+  thresholds: { high: 98, low: 95, break: null },
 };

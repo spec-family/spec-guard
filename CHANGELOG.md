@@ -185,6 +185,15 @@ is deprecated before it goes, is spec-core's
   script that reads a finding's line in such a file reads the new line. A
   caller of the library's `lineStarts` counts no empty line after a final
   line end.
+- **Mutation testing runs on the family's gate.** A pull request runs the
+  mutants of the lines it changes and fails on one that no test detects and
+  no comment explains, where the sweeps gated the whole tree's score at 97;
+  every mutant runs weekly and before each release against
+  `mutation-baseline.json`, and the release packs nothing until that run
+  passes. The sweeps on every push to main and on a tag, the incremental
+  file and the `break` are gone (spec-core's ADR-0010; ADR-0003 and
+  ADR-0019, amended 2026-12-06). Development tooling only: nothing
+  spec-guard checks or reports changed. Upgrading: nothing to do.
 
 ### Fixed
 

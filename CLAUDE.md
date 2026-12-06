@@ -66,41 +66,49 @@ The selfcheck reads the specs `package.json` names, `docs/**/*.md` and
 `README.md`, so a directive added, moved or deleted there changes what it
 executes: say so in the pull request.
 
-**Mutation testing runs only in GitHub Actions**, in `mutation.yml`: an
-incremental sweep on every pull request, the full sweep on main,
-both gated by the `break` in `stryker.config.mjs`. Do not run Stryker locally.
-For new or changed code, replay its likely mutants by hand: write the mutation
-into the source, run the test files that cover it, watch one fail, restore the
-source. A test file that fails to load counts as a survivor
-([ADR-0003](docs/adr/0003-mutation-testing.md)).
+**Mutation testing runs only in GitHub Actions**, through the family's gate
+(spec-core's
+[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[ADR-0003](docs/adr/0003-mutation-testing.md), amended 2026-12-06). A pull
+request runs the mutants of the lines it changes (the `mutation` job in
+`ci.yml`, which `all green` requires) and fails on one that no test detects
+and no comment explains, and on a Timeout of Stryker's clock; a Timeout of its
+hit counter, a mutant that looped, is caught. Every mutant runs weekly and
+before each release (`mutation.yml`) against `mutation-baseline.json`, and
+fails on one the record does not hold. Do not run Stryker locally. For new or
+changed code, replay its likely mutants by hand: write the mutation into the
+source, run the test files that cover it, watch one fail, restore the source.
+A test file that fails to load counts as a survivor. An equivalent mutant gets
+`` // mutation-equivalent next-line <Mutator> `<original>` -> `<replacement>`: <reason> ``
+right above its line, one comment a mutant; a `// Stryker disable next-line
+<Mutator>: <reason>` names one mutator and stands alone right above its line
+of code. `CONTRIBUTING.md` (Mutation testing) has the rest.
 
 Stryker makes no mutant of what stands under a TypeScript `as`, and no report
 says so. Nothing a mutator reads stands under one: put the cast on a name, or
 write `x!` for a lookup that cannot miss, `satisfies` for a value held to a
 type, `literal({ ... })` (`src/literal.ts`) for a table that needs its literal
 types. `tests/mutation-unmeasured.test.ts` fails a cast over anything else,
-and the sweep's last job does too (`scripts/mutation-unmeasured.mjs`;
+and the full run's `unmeasured` job does too (`scripts/mutation-unmeasured.mjs`;
 ADR-0003, amended 2026-10-12).
 
-A mutant's test files run the quickest first in a sweep
+A mutant's test files run the quickest first in a mutation run
 (`vitest.mutation.config.ts`), since Stryker stops at the first test that
 fails. A static mutant that survives or times out still runs them all, so a
-second added to the suite is a second for each of those in every sweep.
+second added to the suite is a second for each of those in every run.
 
 Vitest is on 5. ADR-0003 held it on 4 while Stryker's runner ran no test
 against a mutant on 5, and its amendment of 2026-11-09 lifts the hold:
 Stryker 10.1.1 reads vitest 5, and this repository's full sweep on 5 met
 spec-core's
 [ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md)
-conditions. A pull request that moves Stryker or vitest sweeps every mutant,
-since an incremental file is restored only by the toolchain that wrote it.
-The order keeps its own record of the file that failed last
-(`lastRun`), as vitest 5's cache does not, and a shard's workers share
+conditions. The order keeps its own record of the file that failed last
+(`lastRun`), as vitest 5's cache does not, and the workers of a run share
 it through a file in the sandbox, as they shared vitest 4's cache.
 
-The mutation `break` and the coverage floors in `vitest.config.ts` sit below
-the last measurement. They move up with the measurement and never down to make
-a change pass.
+The score is reported, never a gate: there is no `break`. The coverage floors
+in `vitest.config.ts` sit below the last measurement. They move up with the
+measurement and never down to make a change pass.
 
 Run a tool through `npm run <script>` or `npx --no-install <tool>`, never a
 bare `npx <name>`: before `npm ci` that fetches whatever the registry has
@@ -112,7 +120,7 @@ Names).
 
 Every job names the image it runs on, never a `-latest` label, which GitHub
 moves: the suite's matrix runs Ubuntu 24.04 and 26.04, and coverage, the
-sweep and the release stay on `ubuntu-24.04`, where their numbers were
+mutation runs and the release stay on `ubuntu-24.04`, where their numbers were
 measured. `tests/runner-images.test.ts` fails a label that names no image
 and a gate that leaves its own, and spec-core's
 [ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md)
@@ -126,8 +134,9 @@ has the labels and the steps that move an image.
   observe, taken from the README, the reference, an ADR or a documented
   message. Padding the mutation score with assertions that restate the
   implementation is worse than a lower number.
-- **A genuinely equivalent mutant gets no test** and a comment beside the code
-  saying why.
+- **A genuinely equivalent mutant gets no test** and a `mutation-equivalent`
+  comment right above its line saying why, which the gate holds to the mutant
+  it names.
 - **A test that writes to disk uses `makeTempRepo`** from `tests/helpers.ts`,
   which makes its tree under `tests/fixtures/.tmp` in a directory named for
   the process, and never changes a shared fixture: Stryker runs one test file
@@ -155,13 +164,15 @@ and an ADR amendment where the ADR records the behaviour.
 A release ([ADR-0019](docs/adr/0019-releases-are-staged-by-ci.md)):
 
 1. Merge the pull requests, each with its changelog entries.
-2. Wait for main's full mutation sweep, and replay every survivor it has that
-   the last release did not: killed, deleted, or shown equivalent with a
-   comment at the code and a record in ADR-0003.
+2. Run every mutant of main: dispatch `mutation.yml` there. Each undetected
+   mutant `mutation-baseline.json` does not hold is killed, explained beside
+   its line, or recorded from the run's `baseline.next.json`, in a pull
+   request, before the release's; the release runs every mutant again and
+   packs nothing until none is new.
 3. Open the release pull request, `release: <x.y.z>`, from a branch
    `release-<x.y.z>`: the version (in `package.json`, `package-lock.json` and
-   twice in `server.json`), `## Unreleased` renamed, and the sweep's figures in
-   the README and in a new section of ADR-0003. The maintainer merges it once
+   twice in `server.json`), `## Unreleased` renamed, and the full run's
+   figures in the README and in a new section of ADR-0003. The maintainer merges it once
    `all green` passes: main's ruleset takes no direct push (since 2026-11-12).
 4. Tag the merge commit `v<x.y.z>`, annotated, and push the tag. CI stages
    the version on npm with provenance.

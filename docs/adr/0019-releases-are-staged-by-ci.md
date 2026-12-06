@@ -358,3 +358,26 @@ neither narrows it to a pull request's three legs. `ci` fails when any job of
 ci.yml does, since its `all green` needs every one, and `verify` and
 `publish` wait on it with no condition that runs them after a failure.
 `tests/release-ci.test.ts` holds all three.
+
+## Amended 2026-12-06: the release runs every mutant
+
+The release waits for every mutant now. Its `sweep` job runs the tagged
+commit's mutants through `mutation.yml` and spec-core's workflow, after
+`check`, since the run installs and runs the commit's code, and `verify`
+needs it: nothing is packed from a commit with an undetected mutant
+`mutation-baseline.json` does not hold (spec-core's
+[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[ADR-0003](0003-mutation-testing.md), amended 2026-12-06).
+
+"Before the tag: main's full sweep" above waited for a sweep that main no
+longer runs: no push to main runs a mutant, and a pull request's gate runs
+those of the lines it changes. Step 2 is now a full run dispatched on main,
+whose new undetected mutants are killed, explained beside their line or
+recorded in the baseline, in a pull request before the release's. The
+alternative this record turned down, "the mutation sweep as a job in
+`release.yml`", was turned down as measuring again what the release commit
+recorded, a score that moved with the runner. The record holds mutants, by
+file, mutator, text and replacement, and a run either finds one it does not
+hold or does not; a Timeout of Stryker's clock, the verdict a runner moves,
+is undetected there, never a kill. A dry run runs every mutant too. No push
+of a tag runs the mutants any more.

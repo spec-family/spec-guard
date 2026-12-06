@@ -13,8 +13,9 @@ each:
   they are read, by spec-core's Markdown scanner, and spec files are left out
   of their own searches.
 - [ADR-0003](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0003-mutation-testing.md) -
-  mutation testing in CI gates the build, every survivor is replayed rather
-  than excused, and vitest was held on 4 until Stryker's runner read 5.
+  mutation testing in CI gates each pull request on the mutants of the lines
+  it changes, every survivor is killed or explained rather than excused, and
+  vitest was held on 4 until Stryker's runner read 5.
 - [ADR-0004](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0004-adaptive-engine.md) -
   `--engine auto` chooses per search group, by walking the target with a
   budget: the scanner under it, ripgrep over it.
@@ -62,6 +63,6 @@ each:
   `impact` reads the import graph backwards, with the rules in play, and lists
   what it could not follow.
 - [ADR-0019](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0019-releases-are-staged-by-ci.md) -
-  a release is a `v*` tag on main after its full mutation sweep, staged on npm
+  a release is a `v*` tag on main whose every mutant was run, staged on npm
   by CI with provenance and published only when the maintainer approves it with
   a second factor.

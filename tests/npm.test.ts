@@ -197,7 +197,7 @@ describe('a tool run through npx, in a tree that may not have it installed', () 
   const faults = (text: string): Array<string | null> => runsOf(text, 'x').map(faultOf);
 
   it.each([
-    ['          npx stryker run stryker.shard.config.mjs --concurrency 4'],
+    ['            npx stryker run "$SCRIPTS/stryker.mjs" --concurrency "$CONCURRENCY"'],
     ["run('npx', ['tsc', '-p', 'tsconfig.build.json', '--outDir', path.join(WORK, 'base')], { shell: true });"],
     ["execSync(`npx vitest run ${SUITE}`, { stdio: 'pipe' });"],
     ['"docs": "npx typedoc && node scripts/x.mjs"'],
@@ -224,7 +224,7 @@ describe('a tool run through npx, in a tree that may not have it installed', () 
   });
 
   it.each([
-    ['          npx --no-install stryker run stryker.shard.config.mjs --concurrency 4'],
+    ['            npx --no-install stryker run "$SCRIPTS/stryker.mjs" --concurrency "$CONCURRENCY"'],
     ["run('npx', ['--no-install', 'tsc', '-p', 'tsconfig.build.json'], { shell: true });"],
     ["execSync(`npx --no-install vitest run ${SUITE}`, { stdio: 'pipe' });"],
     ['started=$SECONDS; npx --no-install stryker run; echo done'],
@@ -253,9 +253,12 @@ describe('a tool run through npx, in a tree that may not have it installed', () 
   it('is looked for where this repository runs one: the workflows, the scripts and the configuration files', () => {
     // A directory that moved, or a line this file no longer reads, would leave
     // the checks below nothing to fail on.
-    expect(sources.map(([name]) => name)).toEqual(expect.arrayContaining(['ci.yml', 'mutation.yml', 'release.yml', 'package.json "test:mutation"', 'scripts/mutation-shards.mjs', 'stryker.shard.config.mjs']));
+    expect(sources.map(([name]) => name)).toEqual(expect.arrayContaining(['ci.yml', 'mutation.yml', 'release.yml', 'package.json "test:mutation"', 'scripts/mutation-unmeasured.mjs', 'stryker.config.mjs']));
+    // No workflow here runs a tool through npx since 2026-12-06, when
+    // spec-core's workflow took the mutation runs, and spec-core's tests hold
+    // its own. The scripts that replay mutants by hand still run two.
     const found = runs.map(({ where, flags, command }) => [where.split(':')[0], ...flags, command].join(' '));
-    expect(found).toEqual(expect.arrayContaining(['mutation.yml --no-install stryker', 'scripts/mutation-equivalence.mjs --no-install tsc', 'scripts/mutation-regex.mjs --no-install vitest']));
+    expect(found).toEqual(expect.arrayContaining(['scripts/mutation-equivalence.mjs --no-install tsc', 'scripts/mutation-regex.mjs --no-install vitest']));
   });
 
   it('is one npm stops at, where the command is not installed: `.npmrc` says `yes=false` for every command here', () => {

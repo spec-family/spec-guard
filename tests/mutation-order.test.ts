@@ -1,10 +1,10 @@
 /**
- * The order the mutation sweep runs a mutant's test files in
+ * The order a mutation run runs a mutant's test files in
  * (vitest.mutation.config.ts): the file that failed last, then the quickest.
  *
  * The order asks vitest's cache what vitest's own sequencer asks it of each
  * file's last run. A question the cache stopped answering would find nothing,
- * every file would count as never run, and the sweep would quietly go by
+ * every file would count as never run, and a run would quietly go by
  * size, at the cost the order was written to remove and with nothing failing.
  * So the questions are held here to those vitest's own sequencer asks, in the
  * version installed.
@@ -15,8 +15,8 @@
  * file by file and through vitest, in runs made as Stryker's runner makes
  * them.
  *
- * What the sweep reports is held here too, as vitest resolves it from the
- * same file.
+ * What a mutation run reports is held here too, as vitest resolves it from
+ * the same file, and so is the bound on a test under Stryker's clock.
  *
  * Not part of a mutation run: it tests nothing under `src/`, and no mutant is
  * under the order.
@@ -35,6 +35,10 @@ import mutationSuite, { lastRun, QuickestFirst, readRecord, RECORD_FILE, recordF
 import { makeTempRepo, removeTempRepo } from './helpers.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
+
+// The Stryker configuration, by a URL: the compiler is handed no JavaScript,
+// and would find no types for the file by its name.
+const { default: stryker } = (await import(pathToFileURL(join(ROOT, 'stryker.config.mjs')).href)) as { default: { vitest: unknown; timeoutMS?: number } };
 
 // What a worker's cache holds for each file after it last ran it: this
 // repository's two longest files and two of its shortest. The long ones take
@@ -376,10 +380,9 @@ describe("the order's record, shared through a file", () => {
 });
 
 describe('this repository', () => {
-  it('gives the order to the sweep, both tiers of it, and leaves `npm test` with vitest\'s own', async () => {
-    // One Stryker configuration serves the full sweep and a pull request's
-    // incremental one; each shard spreads it (stryker.shard.config.mjs).
-    const stryker = ((await import(pathToFileURL(resolve('stryker.config.mjs')).href)) as { default: { vitest: unknown } }).default;
+  it('gives the order to every mutation run, and leaves `npm test` with vitest\'s own', async () => {
+    // One Stryker configuration serves a pull request's gate and every full
+    // run; spec-core's workflow puts its plugins on top of it.
     expect(stryker.vitest).toEqual({ configFile: 'vitest.mutation.config.ts', related: false });
     expect(mutationSuite.test?.sequence).toEqual({ sequencer: QuickestFirst });
 
@@ -388,15 +391,15 @@ describe('this repository', () => {
     expect(unitSuite.test?.sequence).toBeUndefined();
   });
 
-  it("names the sweep's reporters, vitest's default and the order's record, and leaves `npm test` with those vitest gives it", () => {
+  it("names a mutation run's reporters, vitest's default and the order's record, and leaves `npm test` with those vitest gives it", () => {
     expect(mutationSuite.test?.reporters).toEqual(['default', lastRun]);
     expect(unitSuite.test?.reporters).toBeUndefined();
   });
 
-  it("has the sweep report through vitest's default reporter and the order's record alone on a runner, so that no mutant's run adds a summary or an annotation", () => {
+  it("has a mutation run report through vitest's default reporter and the order's record alone on a runner, so that no mutant's run adds a summary or an annotation", () => {
     // Where a suite names none, vitest adds its github-actions reporter on a
     // runner: it appended a summary of every run to the step's own, some
-    // 2,570 of them in the largest shard of main's sweep of 3b65529, and its
+    // 2,570 of them in the largest shard of main's old sweep of 3b65529, and its
     // `::error` commands in a crashed worker's output became two annotations
     // on shard 3 of that sweep, which passed (vitest.mutation.config.ts).
     // The record is the reporter given inline, as the test above has it.
@@ -406,14 +409,31 @@ describe('this repository', () => {
     expect(onARunner('vitest.config.ts')).toContain('github-actions');
   });
 
-  it('adds no test to a mutation run and takes none out of it but the four that can kill nothing', () => {
+  it('adds no test to a mutation run and takes none out of it but the five that can kill nothing', () => {
     expect(mutationSuite.test?.include).toEqual(unitSuite.test?.include);
     expect(mutationSuite.test?.exclude).toEqual([
       'tests/e2e.test.ts',
       'tests/replay-scripts.test.ts',
       'tests/mutation-order.test.ts',
       'tests/mutation-unmeasured.test.ts',
+      'tests/mutation-gate.test.ts',
       ...unitSuite.test!.exclude!,
     ]);
+  });
+});
+
+describe("the mutation suite's bound on a test", () => {
+  it("stops a test that waits on what never comes before Stryker's clock ends the mutant, so that it is a kill and not a Timeout the gate fails", () => {
+    // A Timeout of the clock is never caught (spec-core's ADR-0010), and the
+    // clock is `timeoutMS` over the covering tests' own time. A test's bound
+    // under it fails the test first. Raising the clock costs only the
+    // minutes a hung mutant waits; lowering a test's bound under what a
+    // slow runner takes would fail tests that pass.
+    expect(stryker.timeoutMS).toBeGreaterThanOrEqual(60_000);
+    const bounds = [mutationSuite.test?.testTimeout, mutationSuite.test?.hookTimeout];
+    for (const bound of bounds) {
+      expect(bound).toBeGreaterThan(0);
+      expect(bound).toBeLessThan(stryker.timeoutMS ?? 0);
+    }
   });
 });
