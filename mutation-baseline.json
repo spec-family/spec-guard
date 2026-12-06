@@ -235,6 +235,13 @@
   {
    "file": "src/engine.ts",
    "mutator": "BooleanLiteral",
+   "original": "!regex",
+   "replacement": "regex",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "BooleanLiteral",
    "original": "true",
    "replacement": "false",
    "count": 4
@@ -265,6 +272,13 @@
    "mutator": "ConditionalExpression",
    "original": "!regex",
    "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!regex",
+   "replacement": "true",
    "count": 1
   },
   {

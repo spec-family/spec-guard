@@ -216,6 +216,7 @@ export function tokenize(source: string): TokenizeResult {
       continue;
     }
     if (/\s/.test(char)) {
+      // Stryker disable next-line AssignmentOperator: stepping back reads the character before the space for ever, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
       index += 1;
       continue;
     }
