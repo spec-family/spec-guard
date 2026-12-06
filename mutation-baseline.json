@@ -147,14 +147,6 @@
   },
   {
    "file": "src/comments.ts",
-   "mutator": "ArithmeticOperator",
-   "original": "start + 1",
-   "replacement": "start - 1",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/comments.ts",
    "mutator": "ArrayDeclaration",
    "original": "[start, index]",
    "replacement": "[]",
@@ -192,14 +184,6 @@
    "replacement": "index >= source.length",
    "count": 1,
    "kind": "clock"
-  },
-  {
-   "file": "src/comments.ts",
-   "mutator": "EqualityOperator",
-   "original": "index <= start",
-   "replacement": "index > start",
-   "kind": "clock",
-   "count": 1
   },
   {
    "file": "src/comments.ts",
