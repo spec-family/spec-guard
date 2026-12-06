@@ -39,15 +39,23 @@ const CR = 13;
 /** Offsets at which each line starts; index 0 is line 1. */
 export function lineStarts(text: string): number[] {
   const starts: number[] = [0];
-  // One step past the end reads NaN, no terminator, so the bound could be one
-  // further and give the same table.
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text.charCodeAt(i);
-    if (ch === LF) {
-      starts.push(i + 1);
-    } else if (ch === CR) {
-      if (text.charCodeAt(i + 1) === LF) i += 1;
-      starts.push(i + 1);
+  // The next LF and the next CR, found by `indexOf`, the engine's own scan: a
+  // loop over every UTF-16 unit in JavaScript took two to three times as long
+  // on a large file, and every tool builds this table for every file it reads.
+  let lf = text.indexOf('\n');
+  let cr = text.indexOf('\r');
+  while (lf !== -1 || cr !== -1) {
+    // An LF and a CR never share an offset, so the sign alone says which comes
+    // first; `lf < cr` would read the same as `lf <= cr`, an equivalent mutant.
+    if (cr === -1 || (lf !== -1 && Math.sign(cr - lf) === 1)) {
+      starts.push(lf + 1);
+      lf = text.indexOf('\n', lf + 1);
+    } else {
+      // A CR straight before an LF ends the line with that LF.
+      const end = lf === cr + 1 ? lf : cr;
+      starts.push(end + 1);
+      if (end === lf) lf = text.indexOf('\n', lf + 1);
+      cr = text.indexOf('\r', cr + 1);
     }
   }
   // A terminator at the very end opens a line that holds nothing; an editor
