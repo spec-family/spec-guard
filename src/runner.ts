@@ -1051,7 +1051,16 @@ async function linkedInside(target: string, options: { root: string; io: Io }): 
   } catch {
     return target;
   }
-  // Stryker disable next-line MethodExpression,ConditionalExpression: on Linux, where the sweep runs, a miscased target has no real path, and a target the parser has made normal is its own real path unless a link leads elsewhere, so the comparison decides nothing there; tests/structure.test.ts kills both where case is ignored.
+  // On Linux, where the mutation runs run, a miscased target has no real
+  // path, and a target the parser has made normal is its own real path unless
+  // a link leads elsewhere, so whether the comparison holds decides nothing
+  // there: either answer is the target or a real path equal to it. Where case
+  // is ignored, tests/structure.test.ts kills these. A comparison that always
+  // holds is not one of them: it answers the target where a link leads
+  // elsewhere, and runs.
+  // mutation-equivalent next-line ConditionalExpression `real.toLowerCase() === written.toLowerCase()` -> `false`: on Linux the real path is the target here, as above
+  // mutation-equivalent next-line MethodExpression `real.toLowerCase()` -> `real.toUpperCase()`: on Linux the real path is the target here, as above
+  // mutation-equivalent next-line MethodExpression `written.toLowerCase()` -> `written.toUpperCase()`: on Linux the real path is the target here, as above
   return real.toLowerCase() === written.toLowerCase() ? target : real;
 }
 

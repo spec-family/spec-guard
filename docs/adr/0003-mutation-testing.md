@@ -3152,6 +3152,19 @@ round 29 this repository had 25 new ones before a release.
   this record has shown equivalent and explained in prose beside their code
   still survive, and the first baseline holds them; a pull request that
   changes one of their lines kills it or writes the precise comment.
+- **Four disables broke the family's rule** and are precise comments now, one
+  a mutant. The two of `all` in `src/imports.ts` each hid one mutant, a
+  cache's `set` emptied (`lakes.set(folder, lake);` and
+  `held.set(file, pending);` -> `;`), which answers as the lookup it saves
+  would. In `src/parser.ts` the disable of two mutators over
+  `if (close === -1) return rest;` hid three: `false` and `-1` -> `+1` are
+  equivalent, as struck text never closed then still leaves a `~` first,
+  and `true`, which returns struck text unread, now runs. In
+  `src/runner.ts` the disable of two over the comparison of the real and the
+  written path hid four: `false` and both `toUpperCase` mutants are
+  equivalent on Linux, where the runs run, and `true`, which answers the
+  target where a link leads elsewhere, now runs. A mutant that runs and
+  survives goes into the baseline.
 - **The scripts** are spec-core's `mutation` module, copied to
   `scripts/vendor/spec-core/` with a `VENDOR.json` of their own, apart from
   `src/vendor/spec-core/`; spec-core's workflow is called at the same

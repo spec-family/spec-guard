@@ -677,7 +677,7 @@ function lakeOf(io: Io, root: string, folder: string, lakes: Map<string, Promise
       if (folder === '.') return null;
       return lakeOf(io, root, path.posix.dirname(folder), lakes);
     })();
-    // Stryker disable next-line all: a cache, which answers as the lookup it saves would
+    // mutation-equivalent next-line CallExpression `lakes.set(folder, lake);` -> `;`: a cache, which answers as the lookup it saves would
     lakes.set(folder, lake);
   }
   return lake;
@@ -722,7 +722,7 @@ async function resolveRoots(
     // Stryker disable next-line ConditionalExpression: a cache, which answers as the lookup it saves would
     if (pending === undefined) {
       pending = io.stat(path.resolve(layout.root, file)).then((stats) => stats?.isFile() === true);
-      // Stryker disable next-line all: a cache, which answers as the lookup it saves would
+      // mutation-equivalent next-line CallExpression `held.set(file, pending);` -> `;`: a cache, which answers as the lookup it saves would
       held.set(file, pending);
     }
     return pending;

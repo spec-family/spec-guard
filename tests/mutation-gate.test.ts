@@ -6,7 +6,9 @@
  * No run says what it was never handed or never started for, so the
  * arrangement is held here. Every pull request runs the mutants of the lines
  * it changes, every mutant runs weekly and before a release, and the
- * workflow those runs call is the one the vendored scripts came with.
+ * workflow those runs call is the one the vendored scripts came with. The
+ * comments that leave a mutant out or explain it are held to the family's
+ * form here too, so that `npm test` says so before the plan does.
  *
  * This file reads the disk, and in a mutation run's sandbox the files it
  * would read are Stryker's copies: it is not in the mutation suite.
@@ -17,7 +19,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { configProblems, readBaseline } from '../scripts/vendor/spec-core/mutation/lib.mjs';
+import { configProblems, directiveProblems, mutatedFiles, readBaseline } from '../scripts/vendor/spec-core/mutation/lib.mjs';
 import vitestMutation from '../vitest.mutation.config.js';
 import { PROJECT_ROOT } from './helpers.js';
 
@@ -92,6 +94,16 @@ describe('what the gate mutates', () => {
     expect(configProblems({ ...stryker, thresholds: { break: 97 } })).toHaveLength(1);
     expect(stryker).not.toHaveProperty('concurrency');
   });
+
+  it("explains or leaves out a mutant only in the family's form, one mutator to a comment, each comment alone above its line and naming a mutant", async () => {
+    // Read with Stryker's own parser and its directive expression, as the
+    // plan reads them: a disable of several mutators, of `all`, with no
+    // reason, stacked, after code or in a block comment fails here, as does a
+    // `mutation-equivalent` comment that does not read as one.
+    const files = await mutatedFiles(PROJECT_ROOT, stryker.mutate);
+    expect(files).toContain('src/runner.ts');
+    expect(await directiveProblems(PROJECT_ROOT, files)).toEqual([]);
+  }, 60_000);
 
   it('keeps this file out of the mutation suite, where it would read the files as Stryker wrote them', () => {
     expect(vitestMutation.test?.exclude).toContain('tests/mutation-gate.test.ts');
