@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   measure:
-    # Where the sweep and the release were measured (spec-core's ADR-0008).
+    # Where the mutation runs and the release were measured (spec-core's ADR-0008).
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

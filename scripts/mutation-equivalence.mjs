@@ -30,8 +30,10 @@
  *   node scripts/mutation-equivalence.mjs [report] [fileFilter]
  *   node scripts/mutation-equivalence.mjs --check [report]
  *
- * The report is CI's: the `mutation-report` artifact of main's full sweep holds
- * `mutation.json` and the page, and either is read. Without one named, it is
+ * The report is CI's: the `mutation-report` artifact of a full run (mutation.yml,
+ * weekly and before each release) holds `merged.json`, the report spec-core's
+ * workflow merges the shards into. A report Stryker writes, its JSON or the
+ * page that carries it, is read too. Without one named, it is
  * reports/mutation/mutation.json.
  */
 import { execFileSync, execSync } from 'node:child_process';
@@ -80,7 +82,7 @@ function readReport(file) {
   try {
     text = readFileSync(file, 'utf8');
   } catch (error) {
-    throw new Refusal(`${file} cannot be read (${error.code}): name the mutation.json or the page of CI's mutation-report artifact`);
+    throw new Refusal(`${file} cannot be read (${error.code}): name the merged.json of CI's mutation-report artifact, or a report Stryker wrote`);
   }
   let json = text;
   if (!text.trimStart().startsWith('{')) {

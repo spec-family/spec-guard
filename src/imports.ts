@@ -216,6 +216,7 @@ export function tokenize(source: string): TokenizeResult {
       continue;
     }
     if (/\s/.test(char)) {
+      // Stryker disable next-line AssignmentOperator: stepping back reads the character before the space for ever, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
       index += 1;
       continue;
     }
@@ -397,6 +398,7 @@ export function tokenize(source: string): TokenizeResult {
     if (char === '{') braceDepth += 1;
     if (char === '}') braceDepth -= 1;
     tokens.push({ type: 'punct', value: char, line, column: column(index) });
+    // Stryker disable next-line AssignmentOperator: stepping back reads the same character for ever, pushing a token each time, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
     index += 1;
   }
 
@@ -677,7 +679,7 @@ function lakeOf(io: Io, root: string, folder: string, lakes: Map<string, Promise
       if (folder === '.') return null;
       return lakeOf(io, root, path.posix.dirname(folder), lakes);
     })();
-    // Stryker disable next-line all: a cache, which answers as the lookup it saves would
+    // mutation-equivalent next-line CallExpression `lakes.set(folder, lake);` -> `;`: a cache, which answers as the lookup it saves would
     lakes.set(folder, lake);
   }
   return lake;
@@ -722,7 +724,7 @@ async function resolveRoots(
     // Stryker disable next-line ConditionalExpression: a cache, which answers as the lookup it saves would
     if (pending === undefined) {
       pending = io.stat(path.resolve(layout.root, file)).then((stats) => stats?.isFile() === true);
-      // Stryker disable next-line all: a cache, which answers as the lookup it saves would
+      // mutation-equivalent next-line CallExpression `held.set(file, pending);` -> `;`: a cache, which answers as the lookup it saves would
       held.set(file, pending);
     }
     return pending;

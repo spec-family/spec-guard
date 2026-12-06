@@ -2140,7 +2140,6 @@ source line as before. No coverage is 3, as it was. The eight shards took
 13m18s, 15m28s, 14m52s, 10m51s, 12m48s, 13m56s, 14m10s and 5m50s, and the
 sweep 15m48s from the first job to the score.
 
-<!-- @assert-present file="scripts/mutation-shards.mjs,scripts/mutation-timeline.mjs,stryker.shard.config.mjs,tests/mutation-shards.test.ts" reason="the sweep is only one sweep if the merge that checks it exists" -->
 <!-- @assert-count target="stryker.config.mjs" symbol="related: false }" expected="1" reason="with related tests on, which tests a shard runs depends on the files it holds; see 0.9.0 in this ADR" -->
 <!-- @assert-absence target=".github/workflows" symbol="--ignoreStatic" reason="780 static mutants are 10% of the sweep; leaving them out lowers the gate" -->
 
@@ -3098,3 +3097,84 @@ the branch with `full`:
   slowest 20.0 against the job's 30. The record costs a worker one read and
   each run one write of a small file, seconds over a sweep, so the rest is
   the runners'.
+
+## Amended 2026-12-06: the family's mutation gate
+
+The sweeps and their `break` are gone. spec-guard runs the family's gate,
+which spec-core's
+[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md)
+records for the five repositories. A score gates the whole tree, so a pull
+request that left new survivors passed while the total stayed above 97: in
+round 29 this repository had 25 new ones before a release.
+
+- **A pull request** runs the mutants of the lines it adds or changes, from
+  its merge base with the branch it merges into, and fails on one that no
+  test detects and no comment explains, and on a Timeout of Stryker's clock.
+  A Timeout of Stryker's hit counter, a mutant that looped, is caught. The
+  `mutation` job in `ci.yml` calls spec-core's workflow for it, so `all
+  green` requires it, and on a push to main the job is skipped: main's
+  pushes run no mutant.
+- **Every mutant** runs weekly, Monday 05:00 UTC, and before each release,
+  from `mutation.yml`, against `mutation-baseline.json`: the undetected
+  mutants known, by file, mutator, text and replacement. One not in it turns
+  the run red, and blocks no pull request. The release packs nothing until
+  that run passes ([ADR-0019](0019-releases-are-staged-by-ci.md), amended
+  2026-12-06).
+- **What this entry ends.** The full sweep on every push to main, the
+  incremental sweep on pull requests and on a `v*` tag, its file, keyed on
+  the toolchain since the amendment of 2026-11-08, and the merge's `break`
+  of 97 on the score. `stryker.shard.config.mjs`,
+  `scripts/mutation-shards.mjs`, `scripts/mutation-timeline.mjs` and
+  `tests/mutation-shards.test.ts` go with them, as do
+  `scripts/mutation-survivors.mjs` and `scripts/mutation-timeouts.mjs`,
+  which read the sweep's HTML page: the run's report lists its undetected
+  mutants in `survivors.txt` and counts the two kinds of Timeout apart. The
+  score is reported and holds nothing.
+- **What stays.** `stryker.config.mjs` with its `mutate` list, `perTest`
+  coverage and `related: false`; the order of a mutant's test files and its
+  record (`vitest.mutation.config.ts`, the amendments of 2026-10-11,
+  2026-11-09 and 2026-11-12) and `tests/mutation-order.test.ts`;
+  `scripts/mutation-unmeasured.mjs`, which reads the full run's merged
+  report as it read the sweep's; and the scripts that replay mutants by hand,
+  `scripts/mutation-regex.mjs`, `scripts/mutation-equivalence.mjs` and
+  `scripts/mutation-probe.mjs` (the amendment of 2026-10-08), the second of
+  which reads the run's `merged.json` as it read the sweep's
+  `mutation.json`.
+- **Stryker's clock stays 60 seconds over the covering tests' own time**,
+  above the mutation suite's 30-second bound on a test and a hook. A test
+  left waiting on what never comes fails at 30 seconds, a kill, before the
+  clock calls the mutant a Timeout, which the sweep counted a kill and the
+  gate fails. `tests/mutation-order.test.ts` holds the two in that order.
+- **Equivalent mutants** are recorded beside their line, one at a time, by
+  `// mutation-equivalent next-line`, which still runs and fails the run when
+  a test kills it or it times out. A `// Stryker disable next-line` names
+  one mutator and stands alone right above its line of code. The mutants
+  this record has shown equivalent and explained in prose beside their code
+  still survive, and the first baseline holds them; a pull request that
+  changes one of their lines kills it or writes the precise comment.
+- **Four disables broke the family's rule** and are precise comments now, one
+  a mutant. The two of `all` in `src/imports.ts` each hid one mutant, a
+  cache's `set` emptied (`lakes.set(folder, lake);` and
+  `held.set(file, pending);` -> `;`), which answers as the lookup it saves
+  would. In `src/parser.ts` the disable of two mutators over
+  `if (close === -1) return rest;` hid three: `false` and `-1` -> `+1` are
+  equivalent, as struck text never closed then still leaves a `~` first,
+  and `true`, which returns struck text unread, now runs. In
+  `src/runner.ts` the disable of two over the comparison of the real and the
+  written path hid four: `false` and both `toUpperCase` mutants are
+  equivalent on Linux, where the runs run, and `true`, which answers the
+  target where a link leads elsewhere, now runs. A mutant that runs and
+  survives goes into the baseline.
+- **The scripts** are spec-core's `mutation` module, copied to
+  `scripts/vendor/spec-core/` with a `VENDOR.json` of their own, apart from
+  `src/vendor/spec-core/`; spec-core's workflow is called at the same
+  commit, which `tests/mutation-gate.test.ts` holds, and Dependabot leaves
+  that pin to a re-vendor.
+
+The first baseline is the full run of this change's branch. A release
+section from here on gives that run's figures where it gave the sweep's.
+The assertion under 0.12.1 that the merge's files exist went with them, and
+these take its place.
+
+<!-- @assert-present file="scripts/vendor/spec-core/VENDOR.json,scripts/vendor/spec-core/mutation/plan.mjs,scripts/vendor/spec-core/mutation/report.mjs,mutation-baseline.json,tests/mutation-gate.test.ts" reason="the gate is the family's only while its scripts, its record and the test that holds the workflow's pin to them exist" -->
+<!-- @assert-count target="stryker.config.mjs" symbol="break: null" expected="1" reason="the score is reported, never a gate; the family's plan refuses a break" -->

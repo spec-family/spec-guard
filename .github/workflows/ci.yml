@@ -5,14 +5,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # The release runs the whole matrix again on the commit it stages.
-  workflow_call:
 
-# Called by the release, `github.workflow` is the caller's name, so its CI has a
-# group of its own: a push to main cannot cancel a release rehearsal's CI.
+# A newer run of a pull request cancels its older one. A push to main, or a
+# run by hand, has a group of its own commit and cancels nothing, so no later
+# push ends it: the release reads main's run of the commit it stages rather
+# than running the matrix again (ADR-0019, amended 2026-12-06), and every
+# commit main was pushed to has one to read.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Nothing here writes to the repository; the SARIF upload asks for what it
 # needs on its own job. Stated rather than inherited, because the default is
@@ -45,9 +46,9 @@ jobs:
         # A pull request runs three of the twelve legs: the floor and the current
         # release on the gates' image, and the floor on Windows. macOS, whose
         # hosted runners GitHub could not always supply (2026-11-12), runs on
-        # main and in releases only. A push
-        # to main, a manual run and a release (which calls this workflow) run
-        # them all, so every leg still passes before a version is staged.
+        # main only. A push to main and a manual run run them all, and the
+        # release reads main's run of the commit it stages, so every leg
+        # still passes before a version is staged.
         # spec-core's ADR-0008, amended 2026-11-12, says why.
         exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-26.04"},{"node":"24"},{"os":"windows-2025-vs2026","node":"26"},{"os":"macos-26"}]' || '[]') }}
 
@@ -102,8 +103,8 @@ jobs:
   # Dogfooding the SARIF output: this is the surface that puts a broken
   # architecture rule on the offending line of a pull request, so it should be
   # exercised by the project that ships it rather than only by its tests.
-  # On one image, as coverage, the sweep and the release are: the one their
-  # numbers were measured on. Moving one is spec-core's ADR-0008.
+  # On one image, as coverage, the mutation runs and the release are: the one
+  # their numbers were measured on. Moving one is spec-core's ADR-0008.
   scan:
     name: code scanning
     runs-on: ubuntu-24.04
@@ -169,6 +170,24 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
 
+  # The mutation gate (spec-core's ADR-0010; ADR-0003, amended 2026-12-06):
+  # the mutants of the lines a pull request changes, from its merge base with
+  # the branch it merges into, and none of them undetected and unexplained.
+  # spec-core's workflow runs it with the scripts this repository vendors
+  # from the same commit, which tests/mutation-gate.test.ts holds together,
+  # and which Dependabot leaves to a re-vendor. It has no `paths:` filter: a
+  # pull request that changes no mutated line still starts Stryker once, so
+  # an update of Stryker or vitest that breaks it fails its own pull request.
+  # On a push to main the job is skipped, which `all green` passes: main runs
+  # no mutant on a push, and every mutant weekly (mutation.yml).
+  mutation:
+    if: github.event_name == 'pull_request'
+    uses: spec-family/spec-core/.github/workflows/mutation.yml@103527dbcab6dee4c212b79f39814c189166f2c4 # scripts/vendor/spec-core/VENDOR.json
+    with:
+      scope: diff
+      base: origin/${{ github.base_ref }}
+      gate: true
+
   # One check that every job above passed, for the main ruleset to require:
   # a required check for each leg would name legs a pull request does not
   # run. A job that failed or was cancelled fails it; one skipped because
@@ -176,7 +195,7 @@ jobs:
   all-green:
     name: all green
     if: ${{ always() }}
-    needs: [test, scan, coverage]
+    needs: [test, scan, coverage, mutation]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

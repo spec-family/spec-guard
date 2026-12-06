@@ -270,7 +270,8 @@ function withoutStruck(text: string): string {
   let rest = text;
   while (rest.startsWith('~~')) {
     const close = rest.indexOf('~~', 2);
-    // Stryker disable next-line ConditionalExpression,UnaryOperator: struck text never closed leaves a "~" first either way, before which no word begins
+    // mutation-equivalent next-line ConditionalExpression `close === -1` -> `false`: struck text never closed then loses one "~" and leaves the other first, before which no word begins, as it does unchanged
+    // mutation-equivalent next-line UnaryOperator `-1` -> `+1`: indexOf from 2 never answers 1, so this is the comparison that never holds, as above
     if (close === -1) return rest;
     rest = rest.slice(close + 2).trimStart();
   }

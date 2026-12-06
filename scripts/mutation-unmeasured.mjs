@@ -1,5 +1,5 @@
 /**
- * What a mutation sweep does not read: every place a mutator would have
+ * What a mutation run does not read: every place a mutator would have
  * applied that stands under a TypeScript `as`.
  *
  * Stryker 10.0.0 mutates nothing under an `as` expression. `shouldSkip` in
@@ -18,15 +18,18 @@
  * had 77 under 41 expressions on 2026-10-12, and each was rewritten so that
  * the cast stands on a name, or is no cast (ADR-0003, amended 2026-10-12).
  * `LEFT` is how many the tree is known to keep, and a count above it fails:
- * the sweep's score step runs this on the merged report, and
- * `tests/mutation-unmeasured.test.ts` on the tree.
+ * the weekly and release run's `unmeasured` job runs this on the report the
+ * shards merged into, and `tests/mutation-unmeasured.test.ts` on the tree.
  *
  *   node scripts/mutation-unmeasured.mjs                  the sources the configuration mutates, as the tree has them
- *   node scripts/mutation-unmeasured.mjs <mutation.json>  the sources a sweep's merged report holds
+ *   node scripts/mutation-unmeasured.mjs <merged.json>    the sources a run's merged report holds
+ *
+ * The workflow names the merged report of spec-core's workflow, `merged.json`
+ * in its `mutation-report` artifact (spec-core's ADR-0010).
  *
  * It needs `@babel/parser`, which this package does not depend on: Stryker
  * brings it, and the copy read here is the one Stryker's instrumenter
- * resolves, so a file is parsed as the sweep parsed it. Where that copy is
+ * resolves, so a file is parsed as the run parsed it. Where that copy is
  * not installed nothing is measured, and the run fails saying which package
  * it could not find.
  */
@@ -36,7 +39,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { mutates } from './mutation-shards.mjs';
 
 /**
  * The sites the tree keeps under an `as`, each with a comment at its code
@@ -230,6 +232,21 @@ export function unmeasured(source, parse) {
     });
   }
   return { expressions: found.length, hidden };
+}
+
+// Stryker's reading of `mutate`: patterns in order, a `!` pattern taking back
+// what an earlier one matched. The tree is read by it, so that what this
+// counts is what a run mutates.
+function mutates(patterns, file) {
+  let included = false;
+  for (const pattern of patterns) {
+    if (pattern.startsWith('!')) {
+      if (path.posix.matchesGlob(file, pattern.slice(1))) included = false;
+    } else if (path.posix.matchesGlob(file, pattern)) {
+      included = true;
+    }
+  }
+  return included;
 }
 
 /** The sources the configuration mutates, as the tree has them, by path. */

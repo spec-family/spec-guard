@@ -20,7 +20,7 @@ npm ci
 npm run build      # tsc -> dist/
 npm test           # vitest
 npm run test:coverage
-npm run test:mutation  # stryker (eight parallel jobs in CI; hours locally)
+npm run test:mutation  # stryker over every mutant, in one process: hours
 npm run lint       # tsc --noEmit
 npm run selfcheck  # run spec-guard on its own docs
 ```
@@ -106,36 +106,68 @@ killing it.
 
 ### How CI runs it
 
-CI runs it in **two tiers**, both gated at 97%:
+The gate is the family's (spec-core's
+[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[ADR-0003](docs/adr/0003-mutation-testing.md), amended 2026-12-06). A pull
+request runs the mutants of the lines it adds or changes, from its merge base,
+through the `mutation` job in `ci.yml`, which `all green` requires. It fails
+on a mutant no test detects and no comment explains, and on a Timeout of
+Stryker's clock; a Timeout of Stryker's hit counter, a mutant that looped, is
+caught. So a pull request kills each such mutant, or explains it beside its
+line with
+`` // mutation-equivalent next-line <Mutator> `<original>` -> `<replacement>`: <reason> ``,
+one comment a mutant. Such a mutant still runs, and a test that kills it, or a
+Timeout of either kind, fails the run, so the comment cannot outlive the code
+it describes. `// Stryker disable next-line <Mutator>: <reason>`, naming one
+mutator, alone on the line right above its line of code, leaves a mutant out
+unrun; a disable of several mutators or of `all`, with no reason, stacked or
+in a block comment fails the gate's plan. The job's summary and its
+`mutation-report` artifact list every mutant it ran; `survivors.txt` there
+is the list to read.
 
-- **Pull requests** run Stryker incrementally, reusing the verdict for any
-  mutant whose source and covering tests are both unchanged. A push to a
-  branch runs nothing until the branch has a pull request, and a `v*` tag
-  runs this tier on the commit it names.
-- **Pushes to `main`, the weekly schedule and manual runs** do the full sweep,
-  which is the authoritative number and the one quoted above. A full sweep is
-  also what publishes the cache the pull requests start from, so an
-  incremental verdict can never be built on another incremental verdict.
+Every mutant runs weekly, Monday 05:00 UTC, and before each release, from
+`mutation.yml`, set beside `mutation-baseline.json`: the undetected mutants
+known, by file, mutator, text and replacement, never by line. One not in it
+turns the run red, which blocks no pull request; the report's
+`baseline.next.json` is the record that run makes, for a pull request that
+kills, explains or records each new one. The release packs nothing until its
+own full run passes.
 
-The full sweep was 6m54s at 2,118 mutants, 15m51s at 3,493, and 42m39s at 7,763.
-That growth is why the tiers exist: a check that gets quietly more expensive
-every release is a check somebody eventually proposes lowering. It is also why
-both tiers run in parallel shards: four from 0.9.0, when one runner could no
+The scripts are spec-core's `mutation` module, copied to
+`scripts/vendor/spec-core/` with a record of their own
+(`scripts/vendor/spec-core/VENDOR.json`), and spec-core's workflow is called
+at the commit they came from: `tests/mutation-gate.test.ts` holds the two
+together, and Dependabot leaves that pin to a re-vendor. A mutant's test files
+run the quickest first, after the file that failed last
+(`vitest.mutation.config.ts`), and the mutation suite's bound on a test, 30
+seconds, sits under Stryker's clock, `timeoutMS` 60000 over the covering
+tests' own time, so a test left waiting fails, a kill, before the clock calls
+the mutant a Timeout (`tests/mutation-order.test.ts` holds the order of the
+two).
+
+Until 2026-12-06 CI ran the sweep in **two tiers**, both gated at 97%:
+incrementally on pull requests, reusing the verdict for any mutant whose
+source and covering tests were both unchanged, and in full on every push to
+`main`, weekly and by hand, which published the cache the pull requests
+started from. The full sweep was 6m54s at 2,118 mutants, 15m51s at 3,493, and
+42m39s at 7,763. That growth is why the tiers existed, and why both ran in
+parallel shards of whole files: four from 0.9.0, when one runner could no
 longer finish the full sweep reliably inside the job's limit, and eight from
-0.12.0, when the sweep doubled. The answer each time was to split the sweep
-rather than raise the limit or drop mutants. Each shard mutates its own files
-(`scripts/mutation-shards.mjs`) against every test, and a final job merges the
-reports. The merge refuses anything that is not exactly one sweep, and applies
-the 97% gate to the merged score with the same library Stryker's gate uses.
+0.12.0, when the sweep doubled. A final job merged the reports and applied the
+97% gate to the merged score. A score gates the whole tree, so a pull request
+that left new survivors passed while the total stayed above it: in round 29
+this repository had 25 new ones before a release. spec-core's workflow now
+deals the mutants to as many shards as Stryker's own estimate of their time
+needs, and the score is reported, never a gate.
 
-A score is of the mutants a sweep made, and Stryker makes none of what stands
+A score is of the mutants a run made, and Stryker makes none of what stands
 under a TypeScript `as`: a table written `{ ... } as const`, or the `i - 1` of
 `lines[i - 1] as string`, is in no column of any report. So nothing a mutator
 reads stands under one here. Put the cast on a name, or write `x!` for a
 lookup that cannot miss, `satisfies` where there is a type to hold a value to,
 and `literal({ ... })` from `src/literal.ts` for a table that needs its
 literal types. `node scripts/mutation-unmeasured.mjs` counts what is left, the
-sweep's last job fails a count above the one that script records, and
+full run's `unmeasured` job fails a count above the one that script records, and
 `tests/mutation-unmeasured.test.ts` fails the same in the ordinary suite
 ([ADR-0003](docs/adr/0003-mutation-testing.md), amended 2026-10-12).
 
@@ -143,23 +175,23 @@ sweep's last job fails a count above the one that script records, and
 
 Run it locally with `npm run test:mutation` if you like, but do not calibrate
 anything on the result: on the Windows machine this was developed on the same
-suite takes hours against 43 minutes of hosted time, and it scores *higher*,
-because far more mutants hang there and Stryker counts a hang as a kill. Linux
-CI is the measurement.
+suite takes hours, and far more mutants hang there, which the gate counts
+caught only where Stryker's hit counter ended them. Linux CI is the
+measurement.
 
 A change's own mutants are checked by hand before its pull request: write each
 likely mutation into the source, run the test files that cover it, watch one
 fail, and restore the source (`git diff` shows only the intended change
 afterwards). A test file that fails to load counts as a survivor. The pull
-request's incremental sweep then confirms it, and main's full sweep is what the
-release reads.
+request's gate then runs every mutant of the lines it changed, and the weekly
+and pre-release full runs read the rest.
 
 Two scripts do that replay for a whole class of mutant, each in a copy of the
 tree under `reports/`, so the tree itself is never patched.
 `node scripts/mutation-regex.mjs` writes every mutant Stryker's generator makes
 of the patterns in `src/parser.ts` into the copy and runs the parser's suites
-on each. `node scripts/mutation-equivalence.mjs <mutation.json>` takes the
-report of a full sweep, from the run's `mutation-report` artifact, applies each
+on each. `node scripts/mutation-equivalence.mjs <merged.json>` takes the
+report of a full run, from the run's `mutation-report` artifact, applies each
 survivor at its span, builds it, and compares a fingerprint of everything the
 build says (`scripts/mutation-probe.mjs`) with the unmutated build's: a
 survivor it tells apart is a test the suite lacks. Each refuses to run once
@@ -195,23 +227,25 @@ documentation (spec-core's
 
 1. **Merge the pull requests** the release carries, each with its `CHANGELOG.md`
    entries under `## Unreleased`.
-2. **Wait for main's full mutation sweep** on the last of them. Compare its
-   survivors with the last release's, in ADR-0003's newest release section.
-   Each new one is killed by a test, deleted with the code that decides nothing,
-   or shown equivalent: a comment beside the code says why, and ADR-0003 records
-   it. A change to `src/` other than such a comment goes through a pull request,
-   and back to the start of this step.
+2. **Run every mutant of main**: dispatch `mutation.yml` there
+   (`Actions -> Mutation -> Run workflow`). It fails on an undetected mutant
+   `mutation-baseline.json` does not hold. Each is killed by a test, deleted
+   with the code that decides nothing, explained beside its line with a
+   `mutation-equivalent` comment, or recorded from the run's
+   `baseline.next.json`, in a pull request, and back to the start of this
+   step. The pull requests' gate leaves few: it fails a mutant of a line a
+   pull request changed.
 3. **Open the release pull request**, from a branch `release-<x.y.z>` cut
    from main, with one commit, `release: <x.y.z>`:
    `npm version <x.y.z> --no-git-tag-version` for `package.json` and
    `package-lock.json`; the same version in `server.json`, twice, as
    `version` and as the package's `version`, which `npm version` does not
    touch and `tests/mcp-registry.test.ts` and the release both hold to
-   `package.json`'s; `## Unreleased` renamed `## <x.y.z>`; the sweep's
+   `package.json`'s; `## Unreleased` renamed `## <x.y.z>`; the full run's
    figures in the README's line under "spec-guard checks itself" and in a new
    `### <x.y.z>: ...` section of ADR-0003, above the last release's. The commit
-   message gives the sweep - its commit, score, mutants and survivors - and
-   what was done about each new survivor. Main's ruleset takes nothing but a
+   message gives the run - its commit, score, mutants and undetected mutants -
+   and what was done about each new one. Main's ruleset takes nothing but a
    pull request whose `all green` check passed, so the release commit is one
    too.
 4. **The maintainer merges it** once its checks are green.
@@ -240,9 +274,13 @@ documentation (spec-core's
    `package.json`, both versions in `server.json` and a `## <version>`
    heading in `CHANGELOG.md` all agree, before anything of the commit is
    installed;
-2. runs `ci.yml` on the tagged commit, every leg of its matrix, its own
-   ADRs, `prove` and `cites` among them: a tag push does not run CI, and
-   main's CI may have been cancelled by a newer push before it finished;
+2. reads main's CI run of the tagged commit, every leg of its matrix, its
+   own ADRs, `prove` and `cites` among them, rather than run it again: it
+   waits while that run is running, waits ten minutes for one not yet
+   listed, and fails on one that was cancelled or failed, after which you
+   re-run that run (Actions, CI, the run, Re-run jobs) and then the
+   release's `ci` job; and runs every mutant of it against `mutation-baseline.json` (`mutation.yml`),
+   failing on one the record does not hold;
 3. `npm pack`s the tarball, prints its file list and its SHA-256, and hands that
    exact file to the publishing job. Nothing is rebuilt in between, so what
    reaches the registry is the artifact the tests ran against;
@@ -293,6 +331,8 @@ check of the version against the registry - a dispatch runs from `main`, whose
 version is already published - having tried the OIDC exchange on the way: the
 lines of its log that start `npm verbose oidc` say how that went. It signs
 nothing and uploads nothing, so the first real tag is what proves that end.
+Dispatch it from main: one dispatched from another branch fails at `ci`,
+since that branch's commit has no run of a push to main.
 
 A dry run can try another npm than the one the release pins, without moving
 the pin: name one exact version in its `npm_version` input, as in

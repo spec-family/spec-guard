@@ -541,6 +541,7 @@ const RUST_SPACE = String.raw`\t\n\v\f\r \u{85}\u{200e}\u{200f}\u{2028}\u{2029}`
  * Where a use declaration or an extern crate starts. The keyword is a whole
  * word, so not the tail of `r#use`, a raw identifier.
  */
+// Stryker disable next-line StringLiteral: an empty pattern, or one without the global flag, matches at the same place for ever in the loop that reads it, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
 const RUST_USE = new RegExp(String.raw`(?<![\p{XID_Continue}#])(?:use|extern[${RUST_SPACE}]+crate)(?!\p{XID_Continue})`, 'gu');
 
 /**
@@ -893,6 +894,7 @@ const CSHARP_BREAK = String.raw`\r\n\u{85}\u{2028}\u{2029}`;
  * keyword is a whole word, so neither the identifier `@using` nor a word an
  * escape goes on with.
  */
+// Stryker disable next-line StringLiteral: an empty pattern, or one without the global flag, matches at the same place for ever in the loop that reads it, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
 const CSHARP_TOKEN = new RegExp(String.raw`(?<![${CSHARP_PART}@\\])(?:using|namespace)(?![${CSHARP_PART}\\])|[{}]`, 'gu');
 
 /**

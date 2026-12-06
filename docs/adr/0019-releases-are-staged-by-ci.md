@@ -358,3 +358,49 @@ neither narrows it to a pull request's three legs. `ci` fails when any job of
 ci.yml does, since its `all green` needs every one, and `verify` and
 `publish` wait on it with no condition that runs them after a failure.
 `tests/release-ci.test.ts` holds all three.
+
+## Amended 2026-12-06: the release runs every mutant
+
+The release waits for every mutant now. Its `sweep` job runs the tagged
+commit's mutants through `mutation.yml` and spec-core's workflow, after
+`check`, since the run installs and runs the commit's code, and `verify`
+needs it: nothing is packed from a commit with an undetected mutant
+`mutation-baseline.json` does not hold (spec-core's
+[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[ADR-0003](0003-mutation-testing.md), amended 2026-12-06).
+
+"Before the tag: main's full sweep" above waited for a sweep that main no
+longer runs: no push to main runs a mutant, and a pull request's gate runs
+those of the lines it changes. Step 2 is now a full run dispatched on main,
+whose new undetected mutants are killed, explained beside their line or
+recorded in the baseline, in a pull request before the release's. The
+alternative this record turned down, "the mutation sweep as a job in
+`release.yml`", was turned down as measuring again what the release commit
+recorded, a score that moved with the runner. The record holds mutants, by
+file, mutator, text and replacement, and a run either finds one it does not
+hold or does not; a Timeout of Stryker's clock, the verdict a runner moves,
+is undetected there, never a kill. A dry run runs every mutant too. No push
+of a tag runs the mutants any more.
+
+## Amended 2026-12-06: the release reads main's CI
+
+The `ci` job no longer calls `ci.yml`. It reads main's run of `ci.yml` for
+the commit being published, matched by the commit's SHA and the event
+`push` on main, never the newest run nor one started by hand: it waits
+while that run is running, passes when it passed, and fails when it was
+cancelled or failed, saying to re-run that run (Actions, CI, the run,
+Re-run jobs) and then this job. Nothing runs CI again in its place. A run
+that is not listed at all is waited on for ten minutes first, since a tag
+pushed as soon as its commit reaches main can come before GitHub makes the
+run or lists it; then the job fails too.
+
+The amendment of 2026-11-12 called `ci.yml` because main's CI could be
+cancelled by a newer push, so a tagged commit could have no run that
+finished. `ci.yml` now has a concurrency group of its own commit for a push
+to main or a run by hand, and cancels nothing there; a pull request's newer
+run still cancels its older one. So every commit main was pushed to has a
+run of all twelve legs, and the release reads it rather than run the twelve
+again, macOS's among them. `ci.yml` takes no `workflow_call`. The job
+names `actions: read` alone and checks nothing out, and it still waits for
+`check`, so a tag off main fails at once. A dry run dispatched from a
+branch fails at `ci`: a branch's commit has no push run on main.

@@ -252,7 +252,7 @@ describe('the commands this repository writes', () => {
         '.github/workflows/release.yml',
         'package.json',
         'bin/spec-guard.js',
-        'scripts/mutation-shards.mjs',
+        'scripts/mutation-unmeasured.mjs',
         'src/cli.ts',
       ]),
     );

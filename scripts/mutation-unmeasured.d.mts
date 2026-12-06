@@ -1,7 +1,11 @@
 // Types for the test that imports scripts/mutation-unmeasured.mjs. A syntax
 // tree is Babel's, typed only as far as the script's callers hand it on.
 
-import type { Report } from './mutation-shards.mjs';
+/** A Stryker report (mutation-testing-report-schema), typed only as far as the script and its tests read it. */
+export interface Report {
+  files: Record<string, { source?: string | undefined; mutants: { location: { start: { line: number; column: number }; end: { line: number; column: number } }; [field: string]: unknown }[]; [field: string]: unknown }>;
+  [field: string]: unknown;
+}
 
 export type Parse = (source: string) => { program: unknown };
 

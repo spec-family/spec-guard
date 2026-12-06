@@ -6,7 +6,7 @@
  * tool keeps `dependencies: {}` (spec-core ADR-0001). What a copy costs is that
  * it can be edited where it lies, and an edited glob engine is one the family
  * did not agree on and spec-core never measured: this repository leaves the
- * copy out of its own mutation sweep and coverage, on the strength of spec-core's.
+ * copy out of its own mutation runs and coverage, on the strength of spec-core's.
  * VENDOR.json records the SHA-256 of every file as it was copied, and this file
  * recomputes them. The fix for a failure here is never an edit to VENDOR.json:
  * change spec-core, and copy again with its scripts/vendor.mjs. ADR-0015.
@@ -111,5 +111,37 @@ describe('the copy of spec-core', () => {
     }
     // Every index re-exports, so a reading that found none has stopped reading.
     expect(imports).toBeGreaterThan(recorded.length / 2);
+  });
+});
+
+/**
+ * The mutation gate's scripts are spec-core's too, copied apart from the
+ * sources (spec-core's ADR-0010): a re-vendor of one does not move the other,
+ * and nothing of them is built into the package. The workflow that runs them
+ * is spec-core's at the same commit, which tests/mutation-gate.test.ts holds.
+ */
+describe("the vendored mutation gate's scripts", () => {
+  const SCRIPTS = path.join(PROJECT_ROOT, 'scripts', 'vendor', 'spec-core');
+  const scripts = JSON.parse(readFileSync(path.join(SCRIPTS, 'VENDOR.json'), 'utf8')) as VendorRecord;
+
+  it('name the commit they were copied from, and hold the one module', () => {
+    expect(scripts.source).toBe('https://github.com/spec-family/spec-core');
+    expect(scripts.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(Object.keys(scripts.modules)).toEqual(['mutation']);
+    expect(readdirSync(SCRIPTS).sort()).toEqual(['LICENSE', 'README.md', 'VENDOR.json', 'mutation']);
+  });
+
+  it('are each the file that was copied, and no other', () => {
+    const files = scripts.modules['mutation']?.files ?? {};
+    expect(Object.keys(files).length).toBeGreaterThan(0);
+    expect(Object.entries(files).filter(([name, hash]) => sha256(readFileSync(path.join(SCRIPTS, 'mutation', name))) !== hash).map(([name]) => name)).toEqual([]);
+    expect(readdirSync(path.join(SCRIPTS, 'mutation')).sort()).toEqual(Object.keys(files).sort());
+  });
+
+  it('are not shipped or built here', () => {
+    const manifest = JSON.parse(readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8')) as { files: readonly string[] };
+    expect(manifest.files.filter((entry) => entry.startsWith('scripts/'))).toEqual([]);
+    const build = JSON.parse(readFileSync(path.join(PROJECT_ROOT, 'tsconfig.build.json'), 'utf8')) as { include?: readonly string[] };
+    expect(build.include?.every((pattern) => pattern.startsWith('src/'))).toBe(true);
   });
 });

@@ -23,8 +23,9 @@ name: Release
 # disappears.
 #
 # The job holding the OIDC token runs as little code as it can. `check` reads
-# the commit and the version before anything is installed, `ci` is ci.yml on
-# the tagged commit, every leg of its matrix, `verify` installs the
+# the commit and the version before anything is installed, `ci` reads main's
+# CI of the tagged commit, every leg of its matrix, `sweep` runs every mutant of
+# it against the record of those known, `verify` installs the
 # devDependencies and packs a tarball, and `publish` checks out nothing and
 # installs no dependencies at all; it hands that same tarball to npm. What
 # reaches the registry is the artifact packed from the commit the tests ran
@@ -141,22 +142,74 @@ jobs:
           fi
           echo "Releasing $version from $GITHUB_REF_NAME." >> "$GITHUB_STEP_SUMMARY"
 
-  # Every leg of the matrix, on the commit being released, where this file
-  # used to run the suite on one: a tag push runs no CI, and main's CI is
-  # cancelled by a newer push, so a tagged commit may never have finished one.
-  # Its own ADRs, `prove` and `cites` run there too. A called workflow is
-  # handed no more than its caller's job names, and ci.yml's code scanning
-  # uploads SARIF.
+  # Main's CI of the commit being released, read and not run again
+  # (ADR-0019, amended 2026-12-06): every leg of the matrix, its own ADRs,
+  # `prove` and `cites`. Every push to main runs the whole matrix, and no
+  # push there ends the run of the push before it, so every commit main was
+  # pushed to has a run of its own. A tag pushed before that run ends waits
+  # for it here. Where that run is missing, cancelled or failed, this job
+  # fails and says to re-run it; nothing runs CI again in its place. After
+  # `check`, so a tag main does not have fails there at once.
   ci:
     needs: check
-    uses: ./.github/workflows/ci.yml
+    runs-on: ubuntu-24.04
+    # The matrix's slowest leg, Windows, took under a minute and a half, and
+    # macOS's hosted runners are not always there at once (spec-core's
+    # ADR-0008, amended 2026-11-12): headroom for a queue, not a budget.
+    timeout-minutes: 90
+    # It checks nothing out: reading the runs of ci.yml is all it does.
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for main's CI of this commit, and read how it ended
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Main's own run of the commit: its push, by the commit's SHA, never
+        # the newest run nor one started by hand from elsewhere. A re-run of
+        # it keeps its event and SHA, and reports its last attempt. A tag
+        # pushed as soon as its commit reaches main can come before GitHub
+        # makes that run or lists it, so no run at all is waited on for ten
+        # minutes, and only then fails; a run that ended otherwise than in
+        # success fails at once.
+        run: |
+          waited=0
+          while :; do
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100" \
+              --jq '[.workflow_runs[] | select(.event == "push" and .head_branch == "main")]')"
+            passed="$(jq -r '[.[] | select(.conclusion == "success")][0].html_url // ""' <<< "$runs")"
+            if [ -n "$passed" ]; then
+              echo "Main's CI passed on $GITHUB_SHA: $passed" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$(jq 'length' <<< "$runs")" = 0 ] && [ "$waited" -lt 600 ]; then
+              sleep 30
+              waited=$((waited + 30))
+              continue
+            fi
+            if [ "$(jq '[.[] | select(.status != "completed")] | length' <<< "$runs")" = 0 ]; then
+              ended="$(jq -r 'map(.event + " " + (.conclusion // "none") + " " + .html_url) | join("; ")' <<< "$runs")"
+              echo "::error::main's CI run of $GITHUB_SHA did not pass (${ended:-there is no push run of it on main, ten minutes on}). Re-run that run of ci.yml (Actions, CI, the run, Re-run jobs), then re-run this job."
+              exit 1
+            fi
+            sleep 60
+          done
+
+  # Every mutant, on the commit being released, set beside the record of
+  # those known (mutation.yml): nothing is packed from a commit with an
+  # undetected mutant the record does not hold. A new one is killed,
+  # explained beside its line, or recorded, in a pull request before the tag
+  # (spec-core's ADR-0010; ADR-0003 and ADR-0019, amended 2026-12-06). After
+  # `check`, as `ci` is: the run installs and runs the tagged commit's code,
+  # and nothing of a commit main does not have runs on the way to a release.
+  sweep:
+    needs: check
+    uses: ./.github/workflows/mutation.yml
     permissions:
       contents: read
-      security-events: write
 
   verify:
     name: verify and pack
-    needs: [check, ci]
+    needs: [check, ci, sweep]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
