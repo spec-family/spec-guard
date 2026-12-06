@@ -219,6 +219,17 @@ is deprecated before it goes, is spec-core's
   so each of those mutants is a fast kill and leaves
   `mutation-baseline.json`. Development only: the same loop is reported.
 
+- **The import tokenizer ends under every mutant.** Its loops stepped an
+  index by hand: a mutant that stepped one back, or kept it still, left a
+  loop without an end, and Stryker's clock called a Timeout on it, or the
+  file disabled the mutator. Each pass of the main loop now has to move past
+  the last one's start, and fails with an internal error where it does not;
+  a line comment ends at a search for its newline; a block comment's lines
+  are counted from its newlines; the rest of a word is read in one step.
+  Each of those mutants is a fast kill, the two disables go, and the entries
+  leave `mutation-baseline.json`. Development only: the same imports are
+  read, and TypeScript is tokenized faster.
+
 ### Fixed
 
 - **A structure rule reads a target that is a link inside the root.**

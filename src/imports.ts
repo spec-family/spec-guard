@@ -148,10 +148,6 @@ function isIdentifierStart(char: string): boolean {
   return /[A-Za-z_$]/.test(char);
 }
 
-function isIdentifierPart(char: string): boolean {
-  return /[A-Za-z0-9_$]/.test(char);
-}
-
 export interface TokenizeResult {
   tokens: Token[];
   /** True when the scan ended inside a string, template or block comment. */
@@ -168,6 +164,10 @@ export function tokenize(source: string): TokenizeResult {
   const templateStack: number[] = [];
   let braceDepth = 0;
   let desynced = false;
+  // Where the last pass of the main loop began. Every pass moves past it, so
+  // one that does not is a fault of the tokenizer's, not of the source: it
+  // fails here, where a loop without an end would hang the run.
+  let last = -1;
 
   const column = (at: number): number => at - lineStart + 1;
   const advanceLine = (at: number): void => {
@@ -175,6 +175,16 @@ export function tokenize(source: string): TokenizeResult {
     lineStart = at + 1;
   };
   const previous = (): Token | undefined => tokens[tokens.length - 1];
+  // Where the word that goes on at `from` ends, read in one step. A walk a
+  // character at a time stopped only where its test failed, and one stepped
+  // back past the start or on past the end read `undefined`, which the test
+  // read as the letters of "undefined", and walked for ever.
+  const wordTail = /[A-Za-z0-9_$]*/y;
+  const wordEnd = (from: number): number => {
+    wordTail.lastIndex = from;
+    wordTail.test(source);
+    return wordTail.lastIndex;
+  };
 
   const regexAllowed = (next: string | undefined): boolean => {
     const token = previous();
@@ -207,6 +217,11 @@ export function tokenize(source: string): TokenizeResult {
   };
 
   while (index < source.length) {
+    // mutation-equivalent next-line ConditionalExpression `index <= last` -> `false`: every pass moves past the last one's start, so the check never holds
+    // mutation-equivalent next-line EqualityOperator `index <= last` -> `index < last`: every pass moves past the last one's start, so the two are never equal
+    // mutation-equivalent next-line StringLiteral `` `internal: the import tokenizer made no progress at ${index}` `` -> ```` `` ````: every pass moves past the last one's start, so the error is never thrown
+    if (index <= last) throw new Error(`internal: the import tokenizer made no progress at ${index}`);
+    last = index;
     const char = source[index] as string;
     const next = source[index + 1];
 
@@ -216,13 +231,13 @@ export function tokenize(source: string): TokenizeResult {
       continue;
     }
     if (/\s/.test(char)) {
-      // Stryker disable next-line AssignmentOperator: stepping back reads the character before the space for ever, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
       index += 1;
       continue;
     }
 
     if (char === '/' && next === '/') {
-      while (index < source.length && source[index] !== '\n') index += 1;
+      const end = source.indexOf('\n', index);
+      index = end === -1 ? source.length : end;
       continue;
     }
 
@@ -232,9 +247,7 @@ export function tokenize(source: string): TokenizeResult {
         desynced = true;
         break;
       }
-      for (let scan = index; scan < end; scan++) {
-        if (source[scan] === '\n') advanceLine(scan);
-      }
+      for (const newline of source.slice(index, end).matchAll(/\n/g)) advanceLine(index + newline.index);
       index = end + 2;
       continue;
     }
@@ -265,7 +278,7 @@ export function tokenize(source: string): TokenizeResult {
         desynced = true;
         break;
       }
-      while (scan < source.length && isIdentifierPart(source[scan] as string)) scan += 1;
+      scan = wordEnd(scan);
       tokens.push({ type: 'punct', value: 'regex', line: startLine, column: startColumn });
       index = scan;
       continue;
@@ -386,10 +399,9 @@ export function tokenize(source: string): TokenizeResult {
       // `if (scan === index) scan += 1` guard afterwards, which was unreachable
       // and therefore untestable, and which would only have caught the problem
       // after the loop had already declined to move. A zero-width word here
-      // does not spin, it appends a token per iteration until the process dies:
-      // the same failure the comment scanner is written to make impossible.
-      let scan = index + 1;
-      while (scan < source.length && isIdentifierPart(source[scan] as string)) scan += 1;
+      // would push a token a pass, for ever, where the check at the head of
+      // the loop now fails it.
+      const scan = wordEnd(index + 1);
       tokens.push({ type: 'word', value: source.slice(index, scan), line, column: startColumn });
       index = scan;
       continue;
@@ -398,7 +410,6 @@ export function tokenize(source: string): TokenizeResult {
     if (char === '{') braceDepth += 1;
     if (char === '}') braceDepth -= 1;
     tokens.push({ type: 'punct', value: char, line, column: column(index) });
-    // Stryker disable next-line AssignmentOperator: stepping back reads the same character for ever, pushing a token each time, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
     index += 1;
   }
 
