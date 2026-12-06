@@ -381,3 +381,26 @@ file, mutator, text and replacement, and a run either finds one it does not
 hold or does not; a Timeout of Stryker's clock, the verdict a runner moves,
 is undetected there, never a kill. A dry run runs every mutant too. No push
 of a tag runs the mutants any more.
+
+## Amended 2026-12-06: the release reads main's CI
+
+The `ci` job no longer calls `ci.yml`. It reads main's run of `ci.yml` for
+the commit being published, matched by the commit's SHA and the event
+`push` on main, never the newest run nor one started by hand: it waits
+while that run is running, passes when it passed, and fails when it was
+cancelled or failed, saying to re-run that run (Actions, CI, the run,
+Re-run jobs) and then this job. Nothing runs CI again in its place. A run
+that is not listed at all is waited on for ten minutes first, since a tag
+pushed as soon as its commit reaches main can come before GitHub makes the
+run or lists it; then the job fails too.
+
+The amendment of 2026-11-12 called `ci.yml` because main's CI could be
+cancelled by a newer push, so a tagged commit could have no run that
+finished. `ci.yml` now has a concurrency group of its own commit for a push
+to main or a run by hand, and cancels nothing there; a pull request's newer
+run still cancels its older one. So every commit main was pushed to has a
+run of all twelve legs, and the release reads it rather than run the twelve
+again, macOS's among them. `ci.yml` takes no `workflow_call`. The job
+names `actions: read` alone and checks nothing out, and it still waits for
+`check`, so a tag off main fails at once. A dry run dispatched from a
+branch fails at `ci`: a branch's commit has no push run on main.

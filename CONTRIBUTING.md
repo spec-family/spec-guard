@@ -274,10 +274,12 @@ documentation (spec-core's
    `package.json`, both versions in `server.json` and a `## <version>`
    heading in `CHANGELOG.md` all agree, before anything of the commit is
    installed;
-2. runs `ci.yml` on the tagged commit, every leg of its matrix, its own
-   ADRs, `prove` and `cites` among them: a tag push does not run CI, and
-   main's CI may have been cancelled by a newer push before it finished; and
-   runs every mutant of it against `mutation-baseline.json` (`mutation.yml`),
+2. reads main's CI run of the tagged commit, every leg of its matrix, its
+   own ADRs, `prove` and `cites` among them, rather than run it again: it
+   waits while that run is running, waits ten minutes for one not yet
+   listed, and fails on one that was cancelled or failed, after which you
+   re-run that run (Actions, CI, the run, Re-run jobs) and then the
+   release's `ci` job; and runs every mutant of it against `mutation-baseline.json` (`mutation.yml`),
    failing on one the record does not hold;
 3. `npm pack`s the tarball, prints its file list and its SHA-256, and hands that
    exact file to the publishing job. Nothing is rebuilt in between, so what
@@ -329,6 +331,8 @@ check of the version against the registry - a dispatch runs from `main`, whose
 version is already published - having tried the OIDC exchange on the way: the
 lines of its log that start `npm verbose oidc` say how that went. It signs
 nothing and uploads nothing, so the first real tag is what proves that end.
+Dispatch it from main: one dispatched from another branch fails at `ci`,
+since that branch's commit has no run of a push to main.
 
 A dry run can try another npm than the one the release pins, without moving
 the pin: name one exact version in its `npm_version` input, as in

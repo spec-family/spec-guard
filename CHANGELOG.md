@@ -194,6 +194,12 @@ is deprecated before it goes, is spec-core's
   file and the `break` are gone (spec-core's ADR-0010; ADR-0003 and
   ADR-0019, amended 2026-12-06). Development tooling only: nothing
   spec-guard checks or reports changed. Upgrading: nothing to do.
+- **A release reads main's CI of the tagged commit instead of running it
+  again.** It waits for the run of the push that brought the commit to main,
+  ten minutes for one not yet listed, passes on one that passed, and
+  otherwise says to re-run that run; a push to main no longer ends the CI
+  run of the push before it (ADR-0019, amended 2026-12-06). Development
+  tooling only. Upgrading: nothing to do.
 
 ### Fixed
 
