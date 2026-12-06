@@ -230,6 +230,15 @@ is deprecated before it goes, is spec-core's
   leave `mutation-baseline.json`. Development only: the same imports are
   read, and TypeScript is tokenized faster.
 
+- **A scan's walk over its matches ends under every mutant.** An `exec`
+  loop over a regular expression without `g`, or one that no longer stepped
+  past an empty match, met the same match for ever, and Stryker's clock
+  called a Timeout on it. The scan now stops after a round for each place
+  of the text, as many as a correct walk can take, and the C# `#if` lines
+  are walked with `matchAll`, which refuses a pattern without `g`. Each of
+  those mutants is a fast kill and leaves `mutation-baseline.json`.
+  Development only: the same matches are counted.
+
 ### Fixed
 
 - **A structure rule reads a target that is a link inside the root.**

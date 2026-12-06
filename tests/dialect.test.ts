@@ -166,6 +166,11 @@ describe('a character, and its case, as the regex crate reads them', () => {
     expect(count(String.raw`\B`, `x${SMILE}y`)).toBe(0);
     expect(count(String.raw`(?<!\p{L})`, `x${SMILE}y`)).toBe(2);
     expect(count('x*', `a${SMILE}b`, { word: true })).toBe(0);
+    // Only an empty match meets the second unit: where the look-behind fails
+    // at the smile's first unit, no character is read from its second, so
+    // `x` and `y` match and the smile does not, and the scan, which steps on
+    // from the end of a match, loses no overlap.
+    expect(count(String.raw`(?<!\p{L}).`, `x${SMILE}y`)).toBe(2);
     // In a comment as well: the six places of `// a`, the smile and `b`.
     const content = `// a${SMILE}b\nx\n`;
     const tally = scanContent(content, 'a.ts', buildJsRegExp('x*', searchOptions({ regex: true })), () => createCommentMask(content, 'a.ts'));

@@ -1211,9 +1211,10 @@ function conditionalRanges(code: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
   let depth = 0;
   let start = 0;
-  CSHARP_DIRECTIVE.lastIndex = 0;
-  let line: RegExpExecArray | null;
-  while ((line = CSHARP_DIRECTIVE.exec(code)) !== null) {
+  // `matchAll` reads a copy, so nothing here moves the pattern's own index,
+  // and refuses the pattern without `g`, where an `exec` loop meets the
+  // first line for ever.
+  for (const line of code.matchAll(CSHARP_DIRECTIVE)) {
     const kind = CSHARP_CONDITION.exec(line[0])?.[1];
     if (kind === 'if' && depth++ === 0) start = line.index;
     if (kind === 'endif' && depth > 0 && --depth === 0) ranges.push([start, line.index + line[0].length]);
