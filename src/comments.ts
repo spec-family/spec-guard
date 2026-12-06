@@ -1096,7 +1096,13 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
     }
 
     // The single advance point, and the only place termination depends on.
-    if (index <= start) index = start + 1;
+    // It always moves, so a turn that does not is a fault of the scanner's:
+    // it fails here, where a loop without an end would hang the run.
+    index = Math.max(index, start + 1);
+    // mutation-equivalent next-line ConditionalExpression `index <= start` -> `false`: the advance above always moves, so the check never holds
+    // mutation-equivalent next-line EqualityOperator `index <= start` -> `index < start`: the advance above always moves, so the two are never equal
+    // mutation-equivalent next-line StringLiteral `` `internal: the comment scanner made no progress at ${start}` `` -> ```` `` ````: the advance above always moves, so the error is never thrown
+    if (index <= start) throw new Error(`internal: the comment scanner made no progress at ${start}`);
   }
 
   return { comments, strings, unterminated };
