@@ -32,9 +32,9 @@ describe('a line, as the scanner reads one', () => {
   it('starts after LF, after CRLF and after a lone CR, on the first line and on a middle one', () => {
     expect(read('^uses:', 'uses: a\nname\nuses: b\n')).toEqual({ count: 2, lines: [1, 3] });
     expect(read('^uses:', 'uses: a\r\nname\r\nuses: b\r\n')).toEqual({ count: 2, lines: [1, 3] });
-    // Lines are numbered at LF, here as in every report, so a file of lone
-    // CRs is one numbered line that holds three.
-    expect(read('^uses:', 'uses: a\rname\ruses: b\r')).toEqual({ count: 2, lines: [1] });
+    // A lone CR ends a line for the numbers as for the anchors (spec-core's
+    // text, since 2026-12-06), so a file of lone CRs is three numbered lines.
+    expect(read('^uses:', 'uses: a\rname\ruses: b\r')).toEqual({ count: 2, lines: [1, 3] });
     expect(read('^uses:', 'name: uses: a\n')).toEqual({ count: 0, lines: [] });
   });
 
@@ -48,7 +48,7 @@ describe('a line, as the scanner reads one', () => {
   it('meets each line once: none between the CR and the LF of a CRLF, and none after the last line end', () => {
     expect(read('^', 'a\nb\nc\n')).toEqual({ count: 3, lines: [1, 2, 3] });
     expect(read('^', 'a\r\nb\r\nc\r\n')).toEqual({ count: 3, lines: [1, 2, 3] });
-    expect(read('^', 'a\rb\rc\r')).toEqual({ count: 3, lines: [1] });
+    expect(read('^', 'a\rb\rc\r')).toEqual({ count: 3, lines: [1, 2, 3] });
     expect(read('^', 'a\nb')).toEqual({ count: 2, lines: [1, 2] });
     expect(read('$', 'a\r\nb\r\n')).toEqual({ count: 2, lines: [1, 2] });
     expect(read('$', 'a\nb')).toEqual({ count: 2, lines: [1, 2] });
@@ -131,16 +131,16 @@ const rgPath = findTestRipgrep();
 
 describe.skipIf(!rgPath)('one set of anchored rules, through both engines', () => {
   const RULES: Array<{ directive: string; places: string[]; count: number }> = [
-    { directive: 'symbol="^\\s*-?\\s*uses:"', places: ['data/cr.yml:1', 'data/crlf.yml:2', 'data/first.yml:1', 'data/lf.yml:2'], count: 4 },
-    { directive: 'symbol="uses: .$"', places: ['data/cr.yml:1', 'data/crlf.yml:2', 'data/first.yml:1', 'data/lf.yml:2', 'data/separator.txt:1'], count: 5 },
-    { directive: 'symbol="^\\s*-\\s*USES:" ignore-case="true"', places: ['data/cr.yml:1', 'data/crlf.yml:2', 'data/lf.yml:2'], count: 3 },
+    { directive: 'symbol="^\\s*-?\\s*uses:"', places: ['data/cr.yml:2', 'data/crlf.yml:2', 'data/first.yml:1', 'data/lf.yml:2'], count: 4 },
+    { directive: 'symbol="uses: .$"', places: ['data/cr.yml:2', 'data/crlf.yml:2', 'data/first.yml:1', 'data/lf.yml:2', 'data/separator.txt:1'], count: 5 },
+    { directive: 'symbol="^\\s*-\\s*USES:" ignore-case="true"', places: ['data/cr.yml:2', 'data/crlf.yml:2', 'data/lf.yml:2'], count: 3 },
     { directive: 'symbol="^$"', places: ['data/blank.txt:2'], count: 1 },
     // A match may cross a line end, and \s matches one: the LF before an
     // empty line is a blank at the end of its line. [ \t]+$ reads only the
     // blanks a line ends with.
     { directive: 'symbol="\\s+$"', places: ['data/blank.txt:1', 'data/trailing.txt:1'], count: 2 },
     { directive: 'symbol="[ \\t]+$"', places: ['data/trailing.txt:1'], count: 1 },
-    { directive: 'symbol="a.b"', places: ['data/dot.txt:2'], count: 1 },
+    { directive: 'symbol="a.b"', places: ['data/dot.txt:3'], count: 1 },
     { directive: 'symbol="foo\\s+bar"', places: ['data/cross.txt:1'], count: 1 },
     { directive: 'symbol="^" target="data/crlf.yml"', places: ['data/crlf.yml:1', 'data/crlf.yml:2', 'data/crlf.yml:3'], count: 3 },
   ];

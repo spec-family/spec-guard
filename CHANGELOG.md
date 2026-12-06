@@ -174,6 +174,17 @@ is deprecated before it goes, is spec-core's
   reopens, and colour and ASCII answer as before for every environment.
   `sarif` stays spec-guard's own for now: spec-core's log does not yet carry
   a warning among a run's notifications or a run that did not succeed.
+- **A lone CR ends a numbered line.** A finding in a file whose lines end in
+  lone CRs was placed on the line of the last LF before it, where the
+  rule's `^` and `$` already read a lone CR as a line end; it is placed on
+  the line it was found on, as spec-graph places one, by spec-core's `text`.
+  The library's `lineStarts` opens no line after the last line end, and
+  `maskRanges` keeps a CR it blanked. A file with no lone CR is numbered as
+  before (ADR-0007, amended 2026-12-06).
+  Upgrading: nothing to do unless a file uses lone CR line endings; a
+  script that reads a finding's line in such a file reads the new line. A
+  caller of the library's `lineStarts` counts no empty line after a final
+  line end.
 
 ### Fixed
 

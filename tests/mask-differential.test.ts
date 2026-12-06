@@ -19,9 +19,41 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { maskCode } from '../src/parser.js';
-import { maskRanges } from '../src/text.js';
 import { scanMarkdown } from '../src/vendor/spec-core/markdown/index.js';
 import { PROJECT_ROOT } from './helpers.js';
+
+/** spec-guard's `maskRanges` as 0.11.0 shipped it, which blanked a carriage return; spec-core's keeps one. */
+function legacyMaskRanges(source: string, ranges: Iterable<readonly [number, number]>): string {
+  // Built from slices rather than a character array. The obvious version -
+  // source.split(''), blank in place, join('') - allocates one string object
+  // per character in the file, and measured at roughly half the throughput of
+  // this on a 1 MB source. Both are O(n); only one of them is fast.
+  // Sorted because the cursor only moves forward: an out-of-order range would
+  // be clamped away and silently never masked.
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+  const parts: string[] = [];
+  let cursor = 0;
+
+  for (const [start, end] of sorted) {
+    const from = Math.max(start, cursor);
+    const to = Math.min(end, source.length);
+    // No guard on the degenerate cases, because there is nothing left for one
+    // to do. An empty range, an inverted one and a range already inside one
+    // that has been masked all produce two empty or already-emitted slices,
+    // and advancing the cursor to the furthest point reached - rather than to
+    // `to`, which can lie behind it - is what stops it moving backwards and
+    // duplicating the text between. The special case used to be a branch whose
+    // only distinguishing input was one nothing produces; now it is arithmetic.
+    parts.push(source.slice(cursor, from));
+    // No `u` flag: the replacement walks UTF-16 code units, so a surrogate pair
+    // becomes two spaces and every later offset still lands where it did.
+    parts.push(source.slice(from, to).replace(/[^\n]/g, ' '));
+    cursor = Math.max(from, to);
+  }
+
+  parts.push(source.slice(cursor));
+  return parts.join('');
+}
 
 /** `maskCode` as 0.11.0 shipped it. */
 function maskedBefore(source: string): string {
@@ -47,7 +79,7 @@ function maskedBefore(source: string): string {
     consumed.push([open.index, closeEnd]);
   }
 
-  const masked = maskRanges(source, consumed);
+  const masked = legacyMaskRanges(source, consumed);
   const spans: Array<[number, number]> = [];
   const runs: Array<{ index: number; length: number }> = [];
   const runRe = /`+/g;
@@ -63,7 +95,7 @@ function maskedBefore(source: string): string {
     spans.push([open.index, close.index + close.length]);
     index = closeIndex;
   }
-  return maskRanges(masked, spans);
+  return legacyMaskRanges(masked, spans);
 }
 
 /**
