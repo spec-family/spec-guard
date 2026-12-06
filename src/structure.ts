@@ -117,6 +117,7 @@ export function createTreeIndex(root: string, io: Io = nodeIo): TreeIndex {
           // only where it runs before any other walk below a root: the walk of
           // a root that is a linked worktree, which stops at its first
           // directory on the root's `.git` file (tests/structure.test.ts).
+          // Stryker disable next-line LogicalOperator: with `&&` every directory below the root reads the root's listing, so walkPaths descends into the same entries for ever, and the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
           io: { ...io, readDirectory: (directory) => read(toPosix(path.relative(root, directory)) || '.').entries },
           onDirectory: (relativePath) => tree.directories.push(fromRoot(relativePath)),
           // The gaps, and the other work trees, as a search says them. `.git`

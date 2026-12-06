@@ -1050,13 +1050,6 @@
    "original": "\"include\"",
    "replacement": "\"\"",
    "count": 1
-  },
-  {
-   "file": "src/structure.ts",
-   "mutator": "LogicalOperator",
-   "original": "toPosix(path.relative(root, directory)) || '.'",
-   "replacement": "toPosix(path.relative(root, directory)) && '.'",
-   "count": 1
   }
  ]
 }
