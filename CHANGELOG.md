@@ -210,6 +210,15 @@ is deprecated before it goes, is spec-core's
   Development tooling only: nothing spec-guard checks or reports changed.
   Upgrading: nothing to do.
 
+- **The loop a cycle report shows ends under every mutant.** The search
+  walked back from the file that closes the loop through a record of where
+  each file came from: a mutant that broke Tarjan's components, the filter
+  of cyclic ones or the search itself left that walk without an end, and
+  Stryker's clock called a Timeout on 16 mutants of `src/graph.ts`. The
+  search now queues each file with the way to it and returns it as found,
+  so each of those mutants is a fast kill and leaves
+  `mutation-baseline.json`. Development only: the same loop is reported.
+
 ### Fixed
 
 - **A structure rule reads a target that is a link inside the root.**
