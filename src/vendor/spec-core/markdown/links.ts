@@ -303,15 +303,15 @@ function readBrackets(layout: Layout, definitions: ReadonlyMap<string, Definitio
   // let into a paragraph would bring only characters the structure mask
   // blanks, so the two tests of the last line shape the runs and change no
   // link. They stand alone there as the right side of an `&&`, where Stryker
-  // makes of the pair only `true` and `||`, and the line is marked for the
-  // sweep to leave those two out (ADR-0007, 2026-11-08). Only a line that
-  // exists is asked about: `continues` holds no line past the last, and is
-  // asked first.
+  // makes of the pair only `true` and `||`, each recorded over the line as
+  // equivalent (ADR-0007, 2026-11-08; ADR-0010). Only a line that exists is
+  // asked about: `continues` holds no line past the last, and is asked first.
   const inParagraph = (i: number): boolean => {
     const line = lines[i]!;
     return (
       !defined.has(i + 1) &&
-      // Stryker disable next-line ConditionalExpression,LogicalOperator: a blank or code line brings only characters the mask blanks.
+      // mutation-equivalent next-line ConditionalExpression `isMarkdown(line) && !line.blank` -> `true`: a blank or code line brings only characters the mask blanks.
+      // mutation-equivalent next-line LogicalOperator `isMarkdown(line) && !line.blank` -> `isMarkdown(line) || !line.blank`: a blank or code line brings only characters the mask blanks.
       (isMarkdown(line) && !line.blank)
     );
   };

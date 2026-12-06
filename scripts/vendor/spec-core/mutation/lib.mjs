@@ -1,7 +1,8 @@
 // The shared parts of the family's mutation gate (docs/adr/0010-the-family-mutation-gate.md): the
 // identity of a Stryker mutant across a listing, a plan and a report; the rules a configuration
 // and a comment are held to; the listing itself; the scope of a run; the pieces and the shards;
-// the ignorer that keeps a shard to its share; the outcomes, the baseline and the merged report.
+// the ignorer that keeps a shard to its share; the outcomes, the worker crashes a full run's
+// baseline may hold, the baseline and the merged report.
 //
 // Ported from unbound-logic/logic-spec's scripts/mutation/lib.mjs (main 198f4e6), which runs
 // Stryker's command runner with coverage off. The tools run the vitest runner with perTest
@@ -73,6 +74,55 @@ export const HIT_LIMIT_REASON = /^Hit limit reached \(\d+\/\d+\)$/;
 /** Whether a Timeout is the hit counter's (`hit-limit`), counted as caught, or the clock's (`clock`), never caught. */
 export function timeoutKind(m) {
   return m.status === 'Timeout' && typeof m.reason === 'string' && HIT_LIMIT_REASON.test(m.reason) ? 'hit-limit' : 'clock';
+}
+
+/**
+ * The reasons Stryker gives a mutant whose test runner died under it twice, an allowlist of three.
+ * Each starts with Stryker's retry's `ERROR_MESSAGE` (dist/src/test-runner/retry-rejected-decorator.js
+ * in @stryker-mutator/core), then the last error as @stryker-mutator/util's errorToString writes it:
+ *
+ * - `child process`: a ChildProcessCrashedError (dist/src/child-proxy/child-process-proxy.js),
+ *   Stryker's own child process gone, with a positive exit code and no signal, or code null and the
+ *   signal the system killed it with, as for memory. Its output follows, free text. This is the
+ *   crash the family has recorded: vitest's worker exits between two of its tasks, vitest emits
+ *   "Worker exited unexpectedly" with nothing listening, and that kills the child with code 1.
+ * - `vitest worker`: vitest's own error for that exit ("Worker exited unexpectedly", in vitest's
+ *   dist), as Stryker writes a run that rejects with it: the child's errorToString inside a
+ *   StrykerError, so `Error: Error: `. A positive exit code or a signal, one of vitest's runner
+ *   states, and the files it ran.
+ * - `out of memory`: Stryker's OutOfMemoryError (dist/src/child-proxy/out-of-memory-error.js), a
+ *   child whose output says the heap ran out, whose message is `Process ` and nothing else.
+ *
+ * An exit code of 0 is a process that ended as it meant to, and no crash. Each pattern is anchored
+ * at the start and holds every word of its template, so a "Test runner crashed" over any other
+ * error, a suite that did not load, is no crash.
+ *
+ * They are written here, not read from Stryker's and vitest's files when a report runs, because the
+ * report job installs no package (.github/workflows/mutation.yml). tests/mutation-gate.test.ts makes
+ * each message from its template as the installed packages hold it, holds these patterns to them,
+ * and holds Stryker to 10.1.1 and vitest to 5.1.0, so an upgrade that changes a template fails there.
+ */
+export const WORKER_CRASH_REASONS = Object.freeze({
+  'child process':
+    /^Test runner crashed\. Tried twice to restart it without any luck\. Last time the error message was: Error: Child process \[pid \d+\] exited unexpectedly with exit code (?:[1-9]\d* \(without signal\)|null \(SIG[A-Z0-9]+\))\./,
+  'vitest worker':
+    /^Test runner crashed\. Tried twice to restart it without any luck\. Last time the error message was: Error: Error: Worker exited unexpectedly with (?:exit code [1-9]\d*|signal SIG[A-Z0-9]+) during (?:idle|starting|started|start_failure|stopping|stopped) state(?: while running test files? [^\n]+)?\n/,
+  'out of memory': /^Test runner crashed\. Tried twice to restart it without any luck\. Last time the error message was: Error: Process \n/,
+});
+
+/**
+ * Which of WORKER_CRASH_REASONS a mutant's reason is, where it is a RuntimeError, or undefined. A
+ * full run's baseline may hold such a mutant as kind `crash`; the pull request's gate fails it as
+ * every error, since a crash says nothing of a verdict.
+ */
+export function workerCrash(m) {
+  if (m.status !== 'RuntimeError' || typeof m.reason !== 'string') return undefined;
+  return Object.keys(WORKER_CRASH_REASONS).find((name) => WORKER_CRASH_REASONS[name].test(m.reason));
+}
+
+/** Whether a mutant ended because its worker crashed, as workerCrash reads its reason. */
+export function isWorkerCrash(m) {
+  return workerCrash(m) !== undefined;
 }
 
 // ---------------------------------------------------------------------------------- locations
@@ -217,8 +267,12 @@ export async function mutatedFiles(root, patterns) {
  * DirectiveBookkeeper tests a comment's value with, read from the instrumenter's source. A Stryker
  * whose source no longer holds that expression fails here, on the pull request that moves it.
  * Stryker reads only a node's leading comments; every comment of the file is read here.
+ *
+ * `mutator` is the configuration's `mutator` options. Stryker's JavaScript parser takes its
+ * `plugins`, where set, in place of its own list of parser plugins, and so does the JavaScript
+ * branch here; its TypeScript parser takes none, and neither does that branch.
  */
-export async function strykerDirectives() {
+export async function strykerDirectives(mutator = {}) {
   const { createRequire } = await import('node:module');
   const { fileURLToPath } = await import('node:url');
   const entry = import.meta.resolve('@stryker-mutator/instrumenter');
@@ -235,7 +289,7 @@ export async function strykerDirectives() {
     const extension = path.extname(file).toLowerCase();
     if (['.ts', '.mts', '.cts'].includes(extension)) return { parserOpts: { ranges: true }, configFile: false, babelrc: false, presets: ts, plugins };
     if (extension === '.tsx') return { parserOpts: { ranges: true }, configFile: false, babelrc: false, presets: [...ts, from.resolve('@babel/preset-react')], plugins };
-    if (['.js', '.jsx', '.mjs', '.cjs'].includes(extension)) return { parserOpts: { plugins: js }, sourceType: 'module' };
+    if (['.js', '.jsx', '.mjs', '.cjs'].includes(extension)) return { parserOpts: { plugins: [...(mutator.plugins ?? js)] }, sourceType: 'module' };
     throw new Error(`the gate reads the comments of JavaScript and TypeScript files only, not ${file}`);
   };
   const comments = async (text, file) => {
@@ -255,10 +309,11 @@ export async function strykerDirectives() {
  * parser finds is tested with Stryker's own expression (strykerDirectives), so a block comment, a
  * directive split over lines, or one after code is read as Stryker reads it, and prose that Stryker
  * reads as none is none. A precise equivalence comment must read as parseEquivalentComment says and
- * stand above a line of code.
+ * stand above a line of code. `mutator` is the configuration's `mutator` options, which Stryker's
+ * JavaScript parser reads its plugins from.
  */
-export async function directiveProblems(root, files) {
-  const { directive, comments } = await strykerDirectives();
+export async function directiveProblems(root, files, mutator = {}) {
+  const { directive, comments } = await strykerDirectives(mutator);
   const strict = new RegExp(`^ Stryker disable next-line (${MUTATOR_NAMES.join('|')}): \\S.*$`);
   const problems = [];
   for (const file of files) {
@@ -290,10 +345,13 @@ export async function directiveProblems(root, files) {
 //
 // It names the mutants of <Mutator> that start on the first line of code below it (the next line
 // that is neither blank nor a // comment, so such comments stack), that replace the source text
-// <original> with <replacement>, both compared with each run of whitespace read as one space. The
-// plan fails on a comment that does not read so or that names no mutant; the shards run the
-// mutants it names; the report counts each as Ignored while it survives, and fails when one of
-// them is Killed or times out, of either kind, since the comment's reason then does not hold.
+// <original> with <replacement>, both compared with each run of whitespace read as one space.
+// Stryker prints a node's leading comments before its replacement, so where the comments lead the
+// mutated expression itself, inside a statement, those it prints first are left out of the
+// comparison (printedCode). The plan fails on a comment that does not read so or that names no
+// mutant; the shards run the mutants it names; the report counts each as Ignored while it
+// survives, and fails when one of them is Killed or times out, of either kind, since the
+// comment's reason then does not hold.
 //
 // <original> and <replacement> are code spans, as in Markdown: a run of N backticks opens one and
 // the next run of exactly N backticks closes it; when a span's text starts and ends with a space
@@ -308,6 +366,30 @@ const EQUIVALENT_MENTION = /mutation-equivalent/i;
 
 /** Text with each run of whitespace read as one space, as the comments compare code. */
 export const normalizeCode = (text) => String(text).replace(/\s+/g, ' ').trim();
+
+/**
+ * A replacement as Stryker prints it, less the comments it prints first: the leading comments of
+ * the node it replaces, which Babel's generator writes before the code. Code never starts with a
+ * comment otherwise, and a comment is no code, so nothing a mutant does is left out. A node that
+ * was in parentheses and whose first leading comment is a block comment is printed inside
+ * parentheses, comments and all; that stays as printed, and a comment written for it names no
+ * mutant, which fails the plan rather than passing it.
+ */
+export function printedCode(replacement) {
+  let code = String(replacement).trimStart();
+  for (;;) {
+    if (code.startsWith('//')) {
+      const end = code.indexOf('\n');
+      code = end === -1 ? '' : code.slice(end + 1).trimStart();
+    } else if (code.startsWith('/*')) {
+      const end = code.indexOf('*/', 2);
+      if (end === -1) return code;
+      code = code.slice(end + 2).trimStart();
+    } else {
+      return code;
+    }
+  }
+}
 
 /** The code span that starts at `text[i]`, or undefined: { value, end } with `end` after it. */
 export function codeSpan(text, i) {
@@ -386,7 +468,7 @@ export function matchEquivalent(root, mutants, directives) {
     if (m.status === 'Ignored') continue;
     directives.forEach((d, k) => {
       if (d.file !== m.file || d.target !== m.sl || d.mutator !== m.mutator) return;
-      if (normalizeCode(d.replacement) !== normalizeCode(m.replacement)) return;
+      if (normalizeCode(d.replacement) !== normalizeCode(printedCode(m.replacement))) return;
       if (normalizeCode(d.original) !== normalizeCode(originalText(linesOf(m.file), m))) return;
       named.set(mutantKey(m), d);
       hits[k] += 1;
@@ -674,48 +756,163 @@ export function countProblems(expected, actual) {
 
 // The baseline holds the undetected mutants a full run knows of, so that a full run's alarm means
 // one that is new. An entry is keyed by the file, the mutator, the whole source text it replaces
-// and the replacement, each run of whitespace read as one space, never the line, which every edit
-// above it moves: the maintainer's survivor-diff keys a survivor so too, but by the first 80 and 60
-// characters. Two mutants with one key are counted.
+// and the replacement less the comments Stryker prints before it, each run of whitespace read as
+// one space, never the line, which every edit above it moves: the maintainer's survivor-diff keys a
+// survivor so too, but by the first 80 and 60 characters. Two mutants with one key are counted.
+//
+// Since schemaVersion 2 each entry also says what kind of undetected mutant it is: `unexplained`
+// (Survived or NoCoverage), `clock` (a Timeout of the clock) or `crash` (a worker's crash, as
+// isWorkerCrash reads it), one entry for each kind a key has. A run's mutant is held by an entry of
+// its own key whose kind may stand for it: unexplained and clock for each other, as before kinds
+// were kept, since a survivor that sometimes meets the clock is one mutant; crash and clock for
+// each other, since a crash is the clock's kind of non-verdict; never unexplained and crash, since
+// a crash must not pass where a survivor was known. An entry of schemaVersion 1 has no kind and is
+// read as `unexplained or clock`: it may have been a survivor, so it never holds a crash.
 
-/** The baseline key of a mutant, given its file's source lines. */
+/** The kinds an entry of a schemaVersion 2 baseline records. */
+export const BASELINE_KINDS = ['unexplained', 'clock', 'crash'];
+/** The kind an entry of a schemaVersion 1 baseline is read as. */
+export const V1_KIND = 'unexplained or clock';
+/** For each kind of a run's mutant, the kinds of baseline entry that may hold it. */
+export const HELD_BY = Object.freeze({
+  unexplained: Object.freeze(['unexplained', V1_KIND, 'clock']),
+  crash: Object.freeze(['crash', 'clock']),
+  clock: Object.freeze(['clock', 'unexplained', V1_KIND, 'crash']),
+});
+
+/**
+ * The baseline key of a mutant, given its file's source lines. Its replacement is the code Stryker
+ * prints, less the node's own comments it prints first (printedCode), so a comment reworded or
+ * added over the node, a precise one among them, leaves the key as it was.
+ */
 export function baselineKey(lines, m) {
-  return JSON.stringify([m.file, m.mutator, normalizeCode(originalText(lines, m)), normalizeCode(m.replacement)]);
+  return JSON.stringify([m.file, m.mutator, normalizeCode(originalText(lines, m)), normalizeCode(printedCode(m.replacement))]);
 }
 
-/** A baseline as a file holds it, from a map of key to count. */
+/**
+ * A baseline file's replacement keyed as baselineKey keys a run's, for an entry written before the
+ * key left out the comments. The file holds it as normalizeCode wrote it, every line end a space, so
+ * the block comments it starts with go, and a line comment stays, whose end the file no longer
+ * shows: that entry is gone and its mutant new once, until the next baseline writes it again.
+ */
+export function storedCode(replacement) {
+  let code = normalizeCode(replacement);
+  while (code.startsWith('/*')) {
+    const end = code.indexOf('*/', 2);
+    if (end === -1) break;
+    code = code.slice(end + 2).trimStart();
+  }
+  return code;
+}
+
+/** A baseline entry's key: a mutant's baseline key and the kind it is recorded as. */
+export const entryKey = (key, kind) => JSON.stringify([...JSON.parse(key), kind]);
+
+/** The kind a run's mutant is undetected as, or undefined where it is detected, ignored or ended otherwise. */
+export function baselineKind(m) {
+  if (m.status === 'Survived' || m.status === 'NoCoverage') return 'unexplained';
+  if (m.status === 'Timeout') return timeoutKind(m) === 'clock' ? 'clock' : undefined;
+  return isWorkerCrash(m) ? 'crash' : undefined;
+}
+
+const byEntry = (a, b) =>
+  a.file.localeCompare(b.file) || a.mutator.localeCompare(b.mutator) || a.original.localeCompare(b.original) || a.replacement.localeCompare(b.replacement) || a.kind.localeCompare(b.kind);
+
+/** A baseline as a file holds it, schemaVersion 2, from a map of entry key (entryKey) to count. */
 export function baselineFile(counts) {
   const entries = [...counts]
     .filter(([, n]) => n > 0)
     .map(([key, count]) => {
-      const [file, mutator, original, replacement] = JSON.parse(key);
-      return { file, mutator, original, replacement, count };
+      const [file, mutator, original, replacement, kind] = JSON.parse(key);
+      if (!BASELINE_KINDS.includes(kind)) throw new Error(`a baseline entry's kind is one of ${BASELINE_KINDS.join(', ')}, not ${JSON.stringify(kind)}`);
+      return { file, mutator, original, replacement, kind, count };
     })
-    .sort((a, b) => a.file.localeCompare(b.file) || a.mutator.localeCompare(b.mutator) || a.original.localeCompare(b.original) || a.replacement.localeCompare(b.replacement));
-  return { schemaVersion: 1, entries };
+    .sort(byEntry);
+  return { schemaVersion: 2, entries };
 }
 
-/** A baseline file read back into a map of key to count; a file that does not read as one throws. */
+/**
+ * A baseline file, schemaVersion 1 or 2, read back into a map of entry key to count; a file that
+ * does not read as one throws. A schemaVersion 1 entry has no kind and reads as V1_KIND. A
+ * schemaVersion 2 file holds one entry for a key and kind, as baselineFile writes it: a second is
+ * refused, where its count belongs in the first. Each replacement is keyed as baselineKey keys a
+ * run's (storedCode), and two entries that differ only by the comments it leaves out are one.
+ */
 export function readBaseline(json) {
-  if (json === null || typeof json !== 'object' || json.schemaVersion !== 1 || !Array.isArray(json.entries)) throw new Error('the baseline is no { schemaVersion: 1, entries: [...] }');
+  const version = json !== null && typeof json === 'object' ? json.schemaVersion : undefined;
+  if ((version !== 1 && version !== 2) || !Array.isArray(json.entries)) throw new Error('the baseline is no { schemaVersion: 1 or 2, entries: [...] }');
+  const shape = version === 1 ? '{ file, mutator, original, replacement, count }' : `{ file, mutator, original, replacement, kind (${BASELINE_KINDS.join(', ')}), count }`;
   const counts = new Map();
+  const written = new Set();
   for (const e of json.entries) {
-    if (typeof e.file !== 'string' || typeof e.mutator !== 'string' || typeof e.original !== 'string' || typeof e.replacement !== 'string' || !Number.isInteger(e.count) || e.count < 1) {
-      throw new Error(`the baseline entry ${JSON.stringify(e)} is no { file, mutator, original, replacement, count }`);
-    }
-    const key = JSON.stringify([e.file, e.mutator, e.original, e.replacement]);
+    const fields = e !== null && typeof e === 'object' && ['file', 'mutator', 'original', 'replacement'].every((f) => typeof e[f] === 'string') && Number.isInteger(e.count) && e.count >= 1;
+    const kind = version === 1 ? !Object.hasOwn(e ?? {}, 'kind') : BASELINE_KINDS.includes(e?.kind);
+    if (!fields || !kind) throw new Error(`the baseline entry ${JSON.stringify(e)} is no ${shape}`);
+    const as = version === 1 ? V1_KIND : e.kind;
+    const raw = JSON.stringify([e.file, e.mutator, e.original, e.replacement, as]);
+    if (version === 2 && written.has(raw)) throw new Error(`the baseline holds the entry ${JSON.stringify(e)} twice, where one entry holds both counts`);
+    written.add(raw);
+    const key = JSON.stringify([e.file, e.mutator, e.original, storedCode(e.replacement), as]);
     counts.set(key, (counts.get(key) ?? 0) + e.count);
   }
   return counts;
 }
 
-/** What a run's undetected mutants add to a baseline, and what they leave of it: { added, gone } of [key, count]. */
+/**
+ * One key's run counts `run` and baseline counts `baseline`, by kind, matched as HELD_BY allows:
+ * the unexplained take their own entries, then V1_KIND's, then the clock's; the crashes their own,
+ * then what is left of the clock's; the clock's Timeouts, which an entry of any kind may hold,
+ * whatever is left. A clock entry is the only one both the unexplained and the crashes may use, so
+ * each takes it only after its own, and no matching holds more of the run (tests/mutation-gate.test.ts
+ * holds this against every matching, over every count to two of each kind). Returns what is left
+ * of each, and the pairs: [run kind, entry kind, count].
+ */
+export function matchKinds(run, baseline) {
+  const left = { run: { ...run }, baseline: { ...baseline } };
+  const pairs = [];
+  for (const kind of ['unexplained', 'crash', 'clock']) {
+    for (const entry of HELD_BY[kind]) {
+      const n = Math.min(left.run[kind] ?? 0, left.baseline[entry] ?? 0);
+      if (n === 0) continue;
+      left.run[kind] -= n;
+      left.baseline[entry] -= n;
+      pairs.push([kind, entry, n]);
+    }
+  }
+  return { ...left, pairs };
+}
+
+/**
+ * A run's undetected mutants set beside a baseline, both maps of entry key to count, matched key by
+ * key with matchKinds: { added, gone, held }. `added` is what the baseline does not hold and `gone`
+ * what it held that the run no longer has, each [entry key, count]; `held` is each pair, as
+ * { key, run, entry, count } with the baseline key.
+ */
 export function compareBaseline(baseline, current) {
+  const keys = new Map();
+  const count = (map, side) => {
+    for (const [k, n] of map) {
+      const parts = JSON.parse(k);
+      const kind = parts.pop();
+      const key = JSON.stringify(parts);
+      const at = keys.get(key) ?? { run: {}, baseline: {} };
+      at[side][kind] = (at[side][kind] ?? 0) + n;
+      keys.set(key, at);
+    }
+  };
+  count(baseline, 'baseline');
+  count(current, 'run');
   const added = [];
   const gone = [];
-  for (const [key, n] of current) if (n > (baseline.get(key) ?? 0)) added.push([key, n - (baseline.get(key) ?? 0)]);
-  for (const [key, n] of baseline) if (n > (current.get(key) ?? 0)) gone.push([key, n - (current.get(key) ?? 0)]);
-  return { added: added.sort(), gone: gone.sort() };
+  const held = [];
+  for (const [key, at] of keys) {
+    const left = matchKinds(at.run, at.baseline);
+    for (const [kind, n] of Object.entries(left.run)) if (n > 0) added.push([entryKey(key, kind), n]);
+    for (const [kind, n] of Object.entries(left.baseline)) if (n > 0) gone.push([entryKey(key, kind), n]);
+    for (const [run, entry, n] of left.pairs) held.push({ key, run, entry, count: n });
+  }
+  const order = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  return { added: added.sort(order), gone: gone.sort(order), held };
 }
 
 // -------------------------------------------------------------------------------- merged tests

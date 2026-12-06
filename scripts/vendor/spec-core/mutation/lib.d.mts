@@ -58,17 +58,28 @@ export interface Tally {
   Pending: number;
 }
 
+export type BaselineKind = 'unexplained' | 'clock' | 'crash';
+
 export interface BaselineEntry {
   file: string;
   mutator: string;
   original: string;
   replacement: string;
+  kind: BaselineKind;
   count: number;
 }
 
 export interface Baseline {
-  schemaVersion: 1;
+  schemaVersion: 2;
   entries: BaselineEntry[];
+}
+
+/** A run's mutants of one kind that a baseline entry of one kind holds, under one baseline key. */
+export interface Held {
+  key: string;
+  run: BaselineKind;
+  entry: BaselineKind | 'unexplained or clock';
+  count: number;
 }
 
 export interface ReportTest {
@@ -94,11 +105,18 @@ export const CONCURRENCY: number;
 export const PIECE_LIMIT: number;
 export const MUTATOR_NAMES: string[];
 export const HIT_LIMIT_REASON: RegExp;
+export type WorkerCrash = 'child process' | 'vitest worker' | 'out of memory';
+export const WORKER_CRASH_REASONS: Readonly<Record<WorkerCrash, RegExp>>;
 export const CONFIG_FILE: string;
 export const EQUIVALENT_DIRECTIVE: string;
 export const EQUIVALENT_REASON_PREFIX: string;
+export const BASELINE_KINDS: BaselineKind[];
+export const V1_KIND: 'unexplained or clock';
+export const HELD_BY: Readonly<Record<BaselineKind, ReadonlyArray<BaselineKind | 'unexplained or clock'>>>;
 
 export function timeoutKind(m: { status?: string | undefined; reason?: string | undefined }): 'hit-limit' | 'clock';
+export function workerCrash(m: { status?: string | undefined; reason?: string | undefined }): WorkerCrash | undefined;
+export function isWorkerCrash(m: { status?: string | undefined; reason?: string | undefined }): boolean;
 export function relative(root: string, file: string): string;
 export function fromReport(file: string, m: unknown): Mutant;
 export function locKey(l: Location): string;
@@ -110,9 +128,11 @@ export function loadConfig(file: string): Promise<Record<string, unknown>>;
 export function loadConfigAt(root: string, commit: string): Promise<Record<string, unknown>>;
 export function mutatesWith(patterns: string[], root?: string): Promise<(file: string) => boolean>;
 export function mutatedFiles(root: string, patterns: string[]): Promise<string[]>;
-export function strykerDirectives(): Promise<{ directive: RegExp; comments(text: string, file: string): Promise<Array<{ type: 'CommentLine' | 'CommentBlock'; value: string; loc: { start: { line: number; column: number } } }>> }>;
-export function directiveProblems(root: string, files: string[]): Promise<string[]>;
+export function strykerDirectives(mutator?: Record<string, unknown>): Promise<{ directive: RegExp; comments(text: string, file: string): Promise<Array<{ type: 'CommentLine' | 'CommentBlock'; value: string; loc: { start: { line: number; column: number } } }>> }>;
+export function directiveProblems(root: string, files: string[], mutator?: Record<string, unknown>): Promise<string[]>;
 export function normalizeCode(text: string): string;
+export function printedCode(replacement: string): string;
+export function storedCode(replacement: string): string;
 export function codeSpan(text: string, i: number): { value: string; end: number } | undefined;
 export function parseEquivalentComment(line: string): { mutator: string; original: string; replacement: string; reason: string } | { problem: string };
 export function equivalentDirectives(root: string, files: string[]): { directives: Directive[]; problems: string[] };
@@ -131,8 +151,14 @@ export function tally(list: Array<{ status?: string | undefined; reason?: string
 export function undetected(m: { status?: string | undefined; reason?: string | undefined }): boolean;
 export function countProblems(expected: string[], actual: string[]): string[];
 export function baselineKey(lines: string[], m: Mutant): string;
+export function entryKey(key: string, kind: string): string;
+export function baselineKind(m: { status?: string | undefined; reason?: string | undefined }): BaselineKind | undefined;
 export function baselineFile(counts: Map<string, number>): Baseline;
 export function readBaseline(json: unknown): Map<string, number>;
-export function compareBaseline(baseline: Map<string, number>, current: Map<string, number>): { added: Array<[string, number]>; gone: Array<[string, number]> };
+export function matchKinds(
+  run: Partial<Record<string, number>>,
+  baseline: Partial<Record<string, number>>,
+): { run: Record<string, number>; baseline: Record<string, number>; pairs: Array<[string, string, number]> };
+export function compareBaseline(baseline: Map<string, number>, current: Map<string, number>): { added: Array<[string, number]>; gone: Array<[string, number]>; held: Held[] };
 export function testKey(file: string, test: ReportTest): string;
 export function mergeTests(reports: Array<ShardReport | undefined>): { testFiles: Record<string, { tests: ReportTest[] }>; local: Array<Map<string, string>> };
