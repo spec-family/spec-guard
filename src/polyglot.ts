@@ -804,10 +804,22 @@ function macroRanges(code: string): Array<[number, number]> {
 
 const RUST_SPACE_CHARACTER = new RegExp(`[${RUST_SPACE}]`, 'u');
 
+/**
+ * Where the run of `space` that ends at `at` begins. The walk stops at the
+ * start of the code itself: a class emptied to match anything would otherwise
+ * read `undefined` before it, as the letters of "undefined", and walk on for ever.
+ */
+function spaceBefore(code: string, at: number, space: RegExp): number {
+  let before = at;
+  // mutation-equivalent next-line ConditionalExpression `before > 0` -> `true`: before the code is `undefined`, which holds no space
+  // mutation-equivalent next-line EqualityOperator `before > 0` -> `before >= 0`: before the code is `undefined`, which holds no space
+  while (before > 0 && space.test(code[before - 1]!)) before -= 1;
+  return before;
+}
+
 /** Whether `at` is where an item or a statement may start: at the head of the file, or after `;`, a brace, an attribute's `]`, `pub` or its `(...)`. */
 function startsAnItem(code: string, at: number): boolean {
-  let before = at;
-  while (RUST_SPACE_CHARACTER.test(code[before - 1] ?? '')) before -= 1;
+  const before = spaceBefore(code, at, RUST_SPACE_CHARACTER);
   return before === 0 || ';{}])'.includes(code[before - 1]!) || /(?<!\p{XID_Continue})pub$/u.test(code.slice(Math.max(0, before - 4), before));
 }
 
@@ -1192,8 +1204,7 @@ const CSHARP_GLOBAL_BEFORE = new RegExp(String.raw`(?<![${CSHARP_PART}@\\])globa
  * anything else, `await` or an `)`, it starts a statement.
  */
 function startsADirective(code: string, at: number): boolean {
-  let before = at;
-  while (CSHARP_SPACE_CHARACTER.test(code[before - 1] ?? '')) before -= 1;
+  const before = spaceBefore(code, at, CSHARP_SPACE_CHARACTER);
   return before === 0 || ';{}'.includes(code[before - 1]!) || CSHARP_GLOBAL_BEFORE.test(code.slice(Math.max(0, before - 7), before));
 }
 

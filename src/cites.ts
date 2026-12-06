@@ -225,6 +225,8 @@ export function scanCitations(text: string, templates: readonly IdTemplate[]): C
 const CONTRACTED: ReadonlySet<string> = new Set(['it', 'that', 'this', 'there', 'here', 'what', 'who', 'where', 'how', 'when', 'why', 'he', 'she', 'let']);
 
 /** The characters a name before an id is made of: a project's, a package's, a repository's. */
+// mutation-equivalent next-line Regex `/^[\p{L}\p{N}_\-/'’]$/u` -> `/[\p{L}\p{N}_\-/'’]$/u`: it is tested on one character or none, where the anchors read nothing
+// mutation-equivalent next-line Regex `/^[\p{L}\p{N}_\-/'’]$/u` -> `/^[\p{L}\p{N}_\-/'’]/u`: it is tested on one character or none, where the anchors read nothing
 const NAME = /^[\p{L}\p{N}_\-/'’]$/u;
 
 /** What comes just before an id that is part of a path, an anchor or a query. */
@@ -261,13 +263,15 @@ function inUrl(text: string, start: number): boolean {
  */
 export function qualified(text: string, start: number): boolean {
   if (LINKED.has(text[start - 1]!) || inUrl(text, start)) return true;
-  // Neither loop needs to stop at the start of the text: before it is
-  // undefined, which is no space and no character of a name.
+  // Neither loop needs to stop at the start of the text: before it the
+  // spaces read undefined, which is no space, and the name reads `charAt`'s
+  // empty string, which is no character of a name, whatever a mutant makes
+  // of `NAME`'s anchors.
   let end = start;
   while (text[end - 1] === ' ' || text[end - 1] === '\t') end -= 1;
   if (end === start) return false;
   let begin = end;
-  while (NAME.test(text[begin - 1]!)) begin -= 1;
+  while (NAME.test(text.charAt(begin - 1))) begin -= 1;
   const word = text.slice(begin, end);
   if (/^(?:its|their)$/i.test(word)) return true;
   // Without its `^` the pattern reads the same words, an equivalent mutant: a

@@ -94,6 +94,7 @@ export function withinBudget<T>(work: () => T, ms: number): { done: true; value:
   BUDGET_CONTEXT.work = work;
   try {
     // The script returns what `work` returned, which vm types as `any`.
+    // Stryker disable next-line ObjectLiteral: the budget's test sends a script that never ends, on purpose, and without the timeout nothing stops it, so this mutant can have no verdict
     const value: unknown = BUDGET_SCRIPT.runInContext(BUDGET_CONTEXT, { timeout: ms });
     return { done: true, value: value as T };
   } catch (error) {
