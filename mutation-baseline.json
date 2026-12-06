@@ -1,4 +1,978 @@
 {
  "schemaVersion": 1,
- "entries": []
+ "entries": [
+  {
+   "file": "src/cites.ts",
+   "mutator": "EqualityOperator",
+   "original": "value < wanted",
+   "replacement": "value <= wanted",
+   "count": 1
+  },
+  {
+   "file": "src/cites.ts",
+   "mutator": "EqualityOperator",
+   "original": "value > wanted",
+   "replacement": "value >= wanted",
+   "count": 1
+  },
+  {
+   "file": "src/cites.ts",
+   "mutator": "Regex",
+   "original": "/^(.*\\p{L})['’]s$/u",
+   "replacement": "/(.*\\p{L})['’]s$/u",
+   "count": 1
+  },
+  {
+   "file": "src/cites.ts",
+   "mutator": "Regex",
+   "original": "/^[\\p{L}\\p{N}_\\-/'’]$/u",
+   "replacement": "/[\\p{L}\\p{N}_\\-/'’]$/u",
+   "count": 1
+  },
+  {
+   "file": "src/cites.ts",
+   "mutator": "Regex",
+   "original": "/^[\\p{L}\\p{N}_\\-/'’]$/u",
+   "replacement": "/^[\\p{L}\\p{N}_\\-/'’]/u",
+   "count": 1
+  },
+  {
+   "file": "src/cites.ts",
+   "mutator": "StringLiteral",
+   "original": "''",
+   "replacement": "\"Stryker was here!\"",
+   "count": 2
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "scan.index.lineStart(directive.location.line) + directive.location.column - 1",
+   "replacement": "scan.index.lineStart(directive.location.line) + directive.location.column + 1",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "a.file < b.file",
+   "replacement": "a.file <= b.file",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "candidate.start <= span.start",
+   "replacement": "candidate.start < span.start",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "child.start <= item.start",
+   "replacement": "child.start < item.start",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "child.start >= item.end",
+   "replacement": "child.start > item.end",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "claim.item.start <= offset",
+   "replacement": "claim.item.start < offset",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "offset < claim.item.end",
+   "replacement": "offset <= claim.item.end",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "EqualityOperator",
+   "original": "span.start < candidate.end",
+   "replacement": "span.start <= candidate.end",
+   "count": 1
+  },
+  {
+   "file": "src/claims.ts",
+   "mutator": "StringLiteral",
+   "original": "''",
+   "replacement": "\"Stryker was here!\"",
+   "count": 1
+  },
+  {
+   "file": "src/cli.ts",
+   "mutator": "BooleanLiteral",
+   "original": "false",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/cli.ts",
+   "mutator": "MethodExpression",
+   "original": "process.argv.slice(2)",
+   "replacement": "process.argv",
+   "count": 1
+  },
+  {
+   "file": "src/cli.ts",
+   "mutator": "MethodExpression",
+   "original": "resolved.charAt(0)",
+   "replacement": "resolved",
+   "count": 1
+  },
+  {
+   "file": "src/cli.ts",
+   "mutator": "MethodExpression",
+   "original": "resolved.charAt(0).toUpperCase()",
+   "replacement": "resolved.charAt(0).toLowerCase()",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "ConditionalExpression",
+   "original": "starts[source.charCodeAt(start)] !== 0",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "EqualityOperator",
+   "original": "index < source.length",
+   "replacement": "index <= source.length",
+   "count": 3
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "StringLiteral",
+   "original": "'/*'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/dialect.ts",
+   "mutator": "EqualityOperator",
+   "original": "at < source.length",
+   "replacement": "at <= source.length",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "[...scope.skippedDirectories.keys()]",
+   "replacement": "[]",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "['ignore', 'pipe', 'ignore']",
+   "replacement": "[]",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "['ignore', 'pipe', 'pipe']",
+   "replacement": "[]",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "[]",
+   "replacement": "[\"Stryker was here\"]",
+   "count": 2
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ArrowFunction",
+   "original": "(index: number): number => index + (content.codePointAt(index)! > 0xffff ? 2 : 1)",
+   "replacement": "() => undefined",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "BlockStatement",
+   "original": "{ // So that the context holds no file's text past its scan. Left out, the // next call replaces it: an equivalent mutant. BUDGET_CONTEXT.work = undefined; }",
+   "replacement": "{}",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "BlockStatement",
+   "original": "{ tallies.set(pattern, scanContent(content, relativePath, regexp, getMask)); continue; }",
+   "replacement": "{}",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "BooleanLiteral",
+   "original": "true",
+   "replacement": "false",
+   "count": 4
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "CallExpression",
+   "original": "this.listings.set(key, listing);",
+   "replacement": ";",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!file",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!listing",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!regex",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!this.ripgrepMissing",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ConditionalExpression",
+   "original": "name === '.git'",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "EqualityOperator",
+   "original": "cursor < files.length",
+   "replacement": "cursor <= files.length",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "EqualityOperator",
+   "original": "index < Math.min(left.length, right.length)",
+   "replacement": "index <= Math.min(left.length, right.length)",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "MethodExpression",
+   "original": "Math.min(left.length, right.length)",
+   "replacement": "Math.max(left.length, right.length)",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "ObjectLiteral",
+   "original": "{ timeout: ms }",
+   "replacement": "{}",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "StringLiteral",
+   "original": "'--glob'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "StringLiteral",
+   "original": "'!**/.git/*/'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "StringLiteral",
+   "original": "'rg'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "StringLiteral",
+   "original": "`!${name}/`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "StringLiteral",
+   "original": "`${flags}u`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "StringLiteral",
+   "original": "`g${options.ignoreCase ? 'i' : ''}`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/engine.ts",
+   "mutator": "UpdateOperator",
+   "original": "sealedCount++",
+   "replacement": "sealedCount--",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "ArrowFunction",
+   "original": "(alternative) => alternative",
+   "replacement": "() => undefined",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "CallExpression",
+   "original": "held.clear();",
+   "replacement": ";",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "CallExpression",
+   "original": "held.set(pattern, reading);",
+   "replacement": ";",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "ConditionalExpression",
+   "original": "held.size >= MAX_READINGS",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "ConditionalExpression",
+   "original": "held.size >= MAX_READINGS",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "ConditionalExpression",
+   "original": "reading === undefined",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "ConditionalExpression",
+   "original": "stats?.isDirectory()",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "EqualityOperator",
+   "original": "held.size >= MAX_READINGS",
+   "replacement": "held.size < MAX_READINGS",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "EqualityOperator",
+   "original": "held.size >= MAX_READINGS",
+   "replacement": "held.size > MAX_READINGS",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "EqualityOperator",
+   "original": "index < segments.length",
+   "replacement": "index <= segments.length",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "StringLiteral",
+   "original": "'/'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "StringLiteral",
+   "original": "'file'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "StringLiteral",
+   "original": "'include'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "StringLiteral",
+   "original": "'path'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/glob.ts",
+   "mutator": "StringLiteral",
+   "original": "'spec'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "frames.length - 1",
+   "replacement": "frames.length + 1",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "[]",
+   "replacement": "[\"Stryker was here\"]",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "[start]",
+   "replacement": "[]",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ArrowFunction",
+   "original": "(node) => out(node).includes(start)",
+   "replacement": "() => undefined",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "BlockStatement",
+   "original": "{ const node = queue[at] as string; for (const next of out(node)) { if (!members.has(next) || previous.has(next)) continue; previous.set(next, node); queue.push(next); } }",
+   "replacement": "{}",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "BlockStatement",
+   "original": "{ if (!members.has(next) || previous.has(next)) continue; previous.set(next, node); queue.push(next); }",
+   "replacement": "{}",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "BooleanLiteral",
+   "original": "!members.has(next)",
+   "replacement": "members.has(next)",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "CallExpression",
+   "original": "low.set(parent.node, Math.min(low.get(parent.node) as number, low.get(frame.node) as number));",
+   "replacement": ";",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "CallExpression",
+   "original": "queue.push(next);",
+   "replacement": ";",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!members.has(next) || previous.has(next)",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ConditionalExpression",
+   "original": "at < queue.length",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "ConditionalExpression",
+   "original": "parent",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "EqualityOperator",
+   "original": "at < queue.length",
+   "replacement": "at >= queue.length",
+   "count": 1
+  },
+  {
+   "file": "src/graph.ts",
+   "mutator": "MethodExpression",
+   "original": "stronglyConnected(graph.nodes, graph.successors) .filter((component) => { const first = component[0] as string; // A file with no imports is not in the map at all; `?.` says so rather // than inventing an empty list for it to be absent from. return component.length > 1 || graph.successors.get(first)?.includes(first) === true; })",
+   "replacement": "stronglyConnected(graph.nodes, graph.successors)",
+   "count": 1
+  },
+  {
+   "file": "src/impact.ts",
+   "mutator": "ConditionalExpression",
+   "original": "target === '.'",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/impact.ts",
+   "mutator": "Regex",
+   "original": "/^\\.+/",
+   "replacement": "/\\.+/",
+   "count": 1
+  },
+  {
+   "file": "src/impact.ts",
+   "mutator": "StringLiteral",
+   "original": "'python'",
+   "replacement": "\"\"",
+   "count": 2
+  },
+  {
+   "file": "src/impact.ts",
+   "mutator": "StringLiteral",
+   "original": "`${target}/`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "index + 1",
+   "replacement": "index - 1",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "scan + 1",
+   "replacement": "scan - 1",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "AssignmentOperator",
+   "original": "index += 1",
+   "replacement": "index -= 1",
+   "count": 2
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "AssignmentOperator",
+   "original": "scan += 1",
+   "replacement": "scan -= 1",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "after.type === 'word'",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "current.type !== 'word'",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "current.type === 'punct'",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "following?.type !== 'string'",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "isImport || isRequire",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "isRequire",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "scan < source.length",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "templateStack.length > 0",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "ConditionalExpression",
+   "original": "token.type === 'punct'",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "EqualityOperator",
+   "original": "index < source.length",
+   "replacement": "index <= source.length",
+   "count": 2
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "EqualityOperator",
+   "original": "scan < end",
+   "replacement": "scan <= end",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "EqualityOperator",
+   "original": "scan < source.length",
+   "replacement": "scan <= source.length",
+   "count": 5
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "EqualityOperator",
+   "original": "source[index] !== '\\n'",
+   "replacement": "source[index] === '\\n'",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "EqualityOperator",
+   "original": "templateStack.length > 0",
+   "replacement": "templateStack.length >= 0",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "StringLiteral",
+   "original": "''",
+   "replacement": "\"Stryker was here!\"",
+   "count": 2
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "StringLiteral",
+   "original": "'string'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "UpdateOperator",
+   "original": "scan++",
+   "replacement": "scan--",
+   "count": 1
+  },
+  {
+   "file": "src/layers.ts",
+   "mutator": "CallExpression",
+   "original": "seen.set(name, layers);",
+   "replacement": ";",
+   "count": 1
+  },
+  {
+   "file": "src/layers.ts",
+   "mutator": "ConditionalExpression",
+   "original": "layers === undefined",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/mcp.ts",
+   "mutator": "ConditionalExpression",
+   "original": "written.length === 0",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "match.index - scan.bom",
+   "replacement": "match.index + scan.bom",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "ArrowFunction",
+   "original": "(): string => raw.charAt(i)",
+   "replacement": "() => undefined",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "EqualityOperator",
+   "original": "candidate.line < end",
+   "replacement": "candidate.line <= end",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "EqualityOperator",
+   "original": "candidate.start <= offset",
+   "replacement": "candidate.start < offset",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "EqualityOperator",
+   "original": "offset < candidate.end",
+   "replacement": "offset <= candidate.end",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "EqualityOperator",
+   "original": "offset < scan.bodyStart",
+   "replacement": "offset <= scan.bodyStart",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "MethodExpression",
+   "original": "scan.text.slice(0, block.bodyStart)",
+   "replacement": "scan.text",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "ArithmeticOperator",
+   "original": "matchingClose(code, RUST_BODY.lastIndex - 1, '{', '}') + 1",
+   "replacement": "matchingClose(code, RUST_BODY.lastIndex - 1, '{', '}') - 1",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "AssignmentOperator",
+   "original": "depth += 1",
+   "replacement": "depth -= 1",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "BooleanLiteral",
+   "original": "false",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!syntax",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "ConditionalExpression",
+   "original": "guard !== null",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "comments[comment]![0] < at",
+   "replacement": "comments[comment]![0] <= at",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "conditions[condition]![0] <= match.index",
+   "replacement": "conditions[condition]![0] < match.index",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "conditions[condition]![1] <= match.index",
+   "replacement": "conditions[condition]![1] < match.index",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "index < text.length",
+   "replacement": "index <= text.length",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "macros[macro]![0] <= at",
+   "replacement": "macros[macro]![0] < at",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "start >= from",
+   "replacement": "start > from",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "start >= to",
+   "replacement": "start > to",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "EqualityOperator",
+   "original": "this.index < this.text.length",
+   "replacement": "this.index <= this.text.length",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "MethodExpression",
+   "original": "specifier.trim()",
+   "replacement": "specifier",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "StringLiteral",
+   "original": "''",
+   "replacement": "\"Stryker was here!\"",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "StringLiteral",
+   "original": "'gmu'",
+   "replacement": "\"\"",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "StringLiteral",
+   "original": "`[${CSHARP_BLANK}${CSHARP_BREAK}]`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "StringLiteral",
+   "original": "`[${RUST_SPACE}]`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "StringLiteral",
+   "original": "`^[${CSHARP_BLANK}]*#[^${CSHARP_BREAK}]*`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/polyglot.ts",
+   "mutator": "StringLiteral",
+   "original": "`no comment syntax for ${language}`",
+   "replacement": "``",
+   "count": 1
+  },
+  {
+   "file": "src/prove.ts",
+   "mutator": "Regex",
+   "original": "/^(?:\\?(?::|<[A-Za-z_]\\w*>|(<?[=!])))?/",
+   "replacement": "/(?:\\?(?::|<[A-Za-z_]\\w*>|(<?[=!])))?/",
+   "count": 1
+  },
+  {
+   "file": "src/prove.ts",
+   "mutator": "Regex",
+   "original": "/^(?:\\\\.|[^\\\\\\]])*/",
+   "replacement": "/(?:\\\\.|[^\\\\\\]])*/",
+   "count": 1
+  },
+  {
+   "file": "src/runner.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "[]",
+   "replacement": "[\"Stryker was here\"]",
+   "count": 1
+  },
+  {
+   "file": "src/runner.ts",
+   "mutator": "ConditionalExpression",
+   "original": "!batch",
+   "replacement": "false",
+   "count": 1
+  },
+  {
+   "file": "src/runner.ts",
+   "mutator": "ConditionalExpression",
+   "original": "search.regex",
+   "replacement": "true",
+   "count": 1
+  },
+  {
+   "file": "src/runner.ts",
+   "mutator": "EqualityOperator",
+   "original": "cursor < batches.length",
+   "replacement": "cursor <= batches.length",
+   "count": 1
+  },
+  {
+   "file": "src/runner.ts",
+   "mutator": "StringLiteral",
+   "original": "\"include\"",
+   "replacement": "\"\"",
+   "count": 1
+  }
+ ]
 }

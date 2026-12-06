@@ -397,6 +397,7 @@ export function tokenize(source: string): TokenizeResult {
     if (char === '{') braceDepth += 1;
     if (char === '}') braceDepth -= 1;
     tokens.push({ type: 'punct', value: char, line, column: column(index) });
+    // Stryker disable next-line AssignmentOperator: stepping back reads the same character for ever, pushing a token each time, so the mutant ends the worker out of memory or meets Stryker's clock, and never has a verdict
     index += 1;
   }
 
