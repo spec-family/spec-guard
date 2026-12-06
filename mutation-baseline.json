@@ -579,139 +579,11 @@
   },
   {
    "file": "src/graph.ts",
-   "mutator": "ArithmeticOperator",
-   "original": "frames.length - 1",
-   "replacement": "frames.length + 1",
-   "count": 1,
-   "kind": "clock"
-  },
-  {
-   "file": "src/graph.ts",
    "mutator": "ArrayDeclaration",
    "original": "[]",
    "replacement": "[\"Stryker was here\"]",
    "kind": "unexplained",
    "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "ArrayDeclaration",
-   "original": "[start]",
-   "replacement": "[]",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "ArrowFunction",
-   "original": "(node) => out(node).includes(start)",
-   "replacement": "() => undefined",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "BlockStatement",
-   "original": "{ const node = queue[at] as string; for (const next of out(node)) { if (!members.has(next) || previous.has(next)) continue; previous.set(next, node); queue.push(next); } }",
-   "replacement": "{}",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "BlockStatement",
-   "original": "{ if (!members.has(next) || previous.has(next)) continue; previous.set(next, node); queue.push(next); }",
-   "replacement": "{}",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "BooleanLiteral",
-   "original": "!members.has(next)",
-   "replacement": "members.has(next)",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "CallExpression",
-   "original": "low.set(parent.node, Math.min(low.get(parent.node) as number, low.get(frame.node) as number));",
-   "replacement": ";",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "CallExpression",
-   "original": "queue.push(next);",
-   "replacement": ";",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "ConditionalExpression",
-   "original": "!members.has(next) || previous.has(next)",
-   "replacement": "true",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "ConditionalExpression",
-   "original": "at < queue.length",
-   "replacement": "false",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "ConditionalExpression",
-   "original": "parent",
-   "replacement": "false",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "EqualityOperator",
-   "original": "at < queue.length",
-   "replacement": "at >= queue.length",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "EqualityOperator",
-   "original": "component.length > 1",
-   "replacement": "component.length <= 1",
-   "count": 1,
-   "kind": "clock"
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "MethodExpression",
-   "original": "Math.min(low.get(parent.node) as number, low.get(frame.node) as number)",
-   "replacement": "Math.max(low.get(parent.node) as number, low.get(frame.node) as number)",
-   "count": 1,
-   "kind": "clock"
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "MethodExpression",
-   "original": "stronglyConnected(graph.nodes, graph.successors) .filter((component) => { const first = component[0] as string; // A file with no imports is not in the map at all; `?.` says so rather // than inventing an empty list for it to be absent from. return component.length > 1 || graph.successors.get(first)?.includes(first) === true; })",
-   "replacement": "stronglyConnected(graph.nodes, graph.successors)",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/graph.ts",
-   "mutator": "ObjectLiteral",
-   "original": "{ node, next: 0 }",
-   "replacement": "{}",
-   "count": 1,
-   "kind": "clock"
   },
   {
    "file": "src/impact.ts",
@@ -872,6 +744,14 @@
    "replacement": "scan <= source.length",
    "kind": "unexplained",
    "count": 5
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "EqualityOperator",
+   "original": "scan < source.length",
+   "replacement": "scan >= source.length",
+   "kind": "clock",
+   "count": 1
   },
   {
    "file": "src/imports.ts",
