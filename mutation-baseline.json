@@ -179,6 +179,14 @@
   },
   {
    "file": "src/comments.ts",
+   "mutator": "BlockStatement",
+   "original": "{ const start = index; // A character that opens nothing in this language is code, and there is // nothing further to ask about it. Written this way round because a // character outside the table's reach reads back `undefined`, which is not // `0`: an unknown character is asked the long questions, not skipped. // // The table decides how long the scan takes and never what it finds: a // character it leaves out opens nothing, so the questions below would each // be answered no. A mutant that asks every character, `true` for this // test, is equivalent. if (starts[source.charCodeAt(start)] !== 0) { const startsWith = (token: string): boolean => source.startsWith(token, start); // First match wins, in this order: a literal hides comment markers inside // it, a line comment hides a block opener on the same line, and a `/` is // asked whether it opens a regular expression only once it has failed to // open either comment. Each lookup sits in the branch that needs it, so // none of them runs speculatively - which is why a quote is asked whether // it is code only once a literal would open there. Asked on every // character, that question cost a tenth of the scan. const opener = openerAt(source, start, literals); if (opener) { const code = codeAfterQuote(source, start, syntax); if (code > start) { index = code; } else { const span = endOfString(source, opener); index = span.end; strings.push([start, index]); if (!span.closed) unterminated = true; } } else { const lineToken = line.find((token) => startsWith(token)); // PHP's `#[` is an attribute (ADR-0006, amended for PHP). // Stryker disable next-line ConditionalExpression: PHP's other line token is `//`, whose second character is `/`, never `[`; the test of the token says which is meant. if (lineToken !== undefined && (!wordComments || startsWord(source, start)) && !(attributes && lineToken === '#' && source[start + 1] === '[')) { // A line comment is closed by the end of the file as legitimately as // by a newline, so running off the end is not a lost scan. const newline = source.indexOf('\\n', start); index = newline === -1 ? source.length : newline; comments.push([start, index]); } else { const blockPair = block.find(([open]) => startsWith(open)); // In JSX a `>` ends a tag, and what follows is text that may say // anything: `<div>/*</div>` opens no comment, and reading one there // hid every line up to the next `*/` in the file. if (blockPair && !(jsxText && source[start - 1] === '>')) { const span = endOfBlock(source, start, blockPair, nested); index = span.end; comments.push([start, index]); if (!span.closed) unterminated = true; } else if (regexLiterals && source[start] === '/' && source[start + 1] !== '*' && opensRegex(source, start, comments)) { // No regular expression begins with `*`, so the only `/*` that // reaches here is the JSX text above, and it stays code. // // The test for `/` looks redundant, because in this profile every // other opening character opens a literal. It is not: a rule whose // opener may open nothing - Rust's `r`, which needs a quote after // its hashes - reaches here too, and without this the scan would // read from that `r` to the next slash on the line. const end = endOfRegex(source, start); if (end > start) { index = end; strings.push([start, index]); } } } } } // The single advance point, and the only place termination depends on. if (index <= start) index = start + 1; }",
+   "replacement": "{}",
+   "kind": "clock",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
    "mutator": "ConditionalExpression",
    "original": "starts[source.charCodeAt(start)] !== 0",
    "replacement": "true",
@@ -743,14 +751,6 @@
    "original": "match.index - scan.bom",
    "replacement": "match.index + scan.bom",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/parser.ts",
-   "mutator": "ArrowFunction",
-   "original": "(): string => raw.charAt(i)",
-   "replacement": "() => undefined",
-   "kind": "clock",
    "count": 1
   },
   {

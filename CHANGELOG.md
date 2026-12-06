@@ -239,6 +239,14 @@ is deprecated before it goes, is spec-core's
   those mutants is a fast kill and leaves `mutation-baseline.json`.
   Development only: the same matches are counted.
 
+- **The TOML front matter reader ends under every mutant.** Its walks stop
+  at a character they know or at the empty string that `charAt` reads past
+  the end, so a mutant that made the reader's one read of a character return
+  nothing walked for ever, and Stryker's clock called a Timeout on it. The
+  reader's first read now takes the character's length, which fails at once
+  on nothing, so the mutant is a fast kill and leaves
+  `mutation-baseline.json`. Development only: the same status is read.
+
 ### Fixed
 
 - **A structure rule reads a target that is a link inside the root.**
