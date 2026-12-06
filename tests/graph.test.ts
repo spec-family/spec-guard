@@ -318,13 +318,15 @@ describe('the loop a report shows', () => {
     // A cost contract: the answer would be the same, and the time would not be.
     // On a large tree with many small cycles, a search that wandered out of each
     // one would walk most of the graph once per cycle.
+    // `x` comes first, so a search that queued it would read it before the
+    // file that closes the loop.
     const reads: string[] = [];
     const successors = new (class extends Map<string, string[]> {
       override get(key: string): string[] | undefined {
         reads.push(key);
         return super.get(key);
       }
-    })(Object.entries({ a: ['b', 'x'], b: ['a'], x: ['y'], y: ['z'], z: [] }));
+    })(Object.entries({ a: ['x', 'b'], b: ['a'], x: ['y'], y: ['z'], z: [] }));
 
     expect(witness(['a', 'b'], successors)).toEqual(['a', 'b', 'a']);
     expect(reads.filter((key) => !['a', 'b'].includes(key))).toEqual([]);

@@ -288,10 +288,14 @@ export function cyclicComponents(graph: Pick<ImportGraph, 'nodes' | 'successors'
  * imports itself.
  */
 export function witness(component: readonly string[], successors: ReadonlyMap<string, readonly string[]>): string[] {
-  const start = component[0] as string;
+  const start = component[0]!;
   const members = new Set(component);
-  const previous = new Map<string, string>();
-  const queue = [start];
+  // Each file is queued with the way to it, so the way back is read, never
+  // walked: a walk back through a record of where each file came from runs on
+  // without end where the record is missing one, and a search that ran out
+  // before reading it walked back from nothing.
+  const queue: string[][] = [[start]];
+  const reached = new Set<string>();
 
   // No `?? []` on these lookups. Every file in a cyclic component imports at
   // least one other file in it - that is what being in one means - so the
@@ -299,17 +303,20 @@ export function witness(component: readonly string[], successors: ReadonlyMap<st
   // like one that something can.
   const out = (node: string): readonly string[] => successors.get(node) as readonly string[];
 
-  for (let at = 0; at < queue.length; at++) {
-    const node = queue[at] as string;
-    for (const next of out(node)) {
-      if (!members.has(next) || previous.has(next)) continue;
-      previous.set(next, node);
-      queue.push(next);
+  // Ends by construction: every file of a cyclic component leads back to the
+  // start, and each is queued once, so the queue holds the way back before it
+  // runs out. Where it is not a cycle, the queue runs out and the read past
+  // its end throws.
+  for (let head = 0; ; head += 1) {
+    const path = queue[head]!;
+    for (const next of out(path[path.length - 1]!)) {
+      if (next === start) return [...path, start];
+      if (!members.has(next)) continue;
+      // mutation-equivalent next-line ConditionalExpression `reached.has(next)` -> `false`: a file queued twice is a longer search for the same shortest way back
+      if (reached.has(next)) continue;
+      // mutation-equivalent next-line CallExpression `reached.add(next);` -> `;`: a file queued twice is a longer search for the same shortest way back
+      reached.add(next);
+      queue.push([...path, next]);
     }
   }
-
-  const last = queue.find((node) => out(node).includes(start))!;
-  const loop = [start];
-  for (let node = last; node !== start; node = previous.get(node) as string) loop.splice(1, 0, node);
-  return [...loop, start];
 }
