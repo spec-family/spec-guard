@@ -1,11 +1,12 @@
 {
- "schemaVersion": 1,
+ "schemaVersion": 2,
  "entries": [
   {
    "file": "src/cites.ts",
    "mutator": "EqualityOperator",
    "original": "value < wanted",
    "replacement": "value <= wanted",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -13,6 +14,7 @@
    "mutator": "EqualityOperator",
    "original": "value > wanted",
    "replacement": "value >= wanted",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -20,6 +22,7 @@
    "mutator": "Regex",
    "original": "/^(.*\\p{L})['’]s$/u",
    "replacement": "/(.*\\p{L})['’]s$/u",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -27,6 +30,7 @@
    "mutator": "Regex",
    "original": "/^[\\p{L}\\p{N}_\\-/'’]$/u",
    "replacement": "/[\\p{L}\\p{N}_\\-/'’]$/u",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -34,6 +38,7 @@
    "mutator": "Regex",
    "original": "/^[\\p{L}\\p{N}_\\-/'’]$/u",
    "replacement": "/^[\\p{L}\\p{N}_\\-/'’]/u",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -41,6 +46,7 @@
    "mutator": "StringLiteral",
    "original": "''",
    "replacement": "\"Stryker was here!\"",
+   "kind": "unexplained",
    "count": 2
   },
   {
@@ -48,6 +54,7 @@
    "mutator": "ArithmeticOperator",
    "original": "scan.index.lineStart(directive.location.line) + directive.location.column - 1",
    "replacement": "scan.index.lineStart(directive.location.line) + directive.location.column + 1",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -55,6 +62,7 @@
    "mutator": "EqualityOperator",
    "original": "a.file < b.file",
    "replacement": "a.file <= b.file",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -62,6 +70,7 @@
    "mutator": "EqualityOperator",
    "original": "candidate.start <= span.start",
    "replacement": "candidate.start < span.start",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -69,6 +78,7 @@
    "mutator": "EqualityOperator",
    "original": "child.start <= item.start",
    "replacement": "child.start < item.start",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -76,6 +86,7 @@
    "mutator": "EqualityOperator",
    "original": "child.start >= item.end",
    "replacement": "child.start > item.end",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -83,6 +94,7 @@
    "mutator": "EqualityOperator",
    "original": "claim.item.start <= offset",
    "replacement": "claim.item.start < offset",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -90,6 +102,7 @@
    "mutator": "EqualityOperator",
    "original": "offset < claim.item.end",
    "replacement": "offset <= claim.item.end",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -97,6 +110,7 @@
    "mutator": "EqualityOperator",
    "original": "span.start < candidate.end",
    "replacement": "span.start <= candidate.end",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -104,6 +118,7 @@
    "mutator": "StringLiteral",
    "original": "''",
    "replacement": "\"Stryker was here!\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -111,6 +126,7 @@
    "mutator": "BooleanLiteral",
    "original": "false",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -118,6 +134,7 @@
    "mutator": "MethodExpression",
    "original": "process.argv.slice(2)",
    "replacement": "process.argv",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -125,6 +142,7 @@
    "mutator": "MethodExpression",
    "original": "resolved.charAt(0)",
    "replacement": "resolved",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -132,6 +150,7 @@
    "mutator": "MethodExpression",
    "original": "resolved.charAt(0).toUpperCase()",
    "replacement": "resolved.charAt(0).toLowerCase()",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -139,6 +158,15 @@
    "mutator": "ArithmeticOperator",
    "original": "start + 1",
    "replacement": "start - 1",
+   "kind": "clock",
+   "count": 1
+  },
+  {
+   "file": "src/comments.ts",
+   "mutator": "ArrayDeclaration",
+   "original": "[start, index]",
+   "replacement": "[]",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -146,6 +174,7 @@
    "mutator": "ConditionalExpression",
    "original": "starts[source.charCodeAt(start)] !== 0",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -153,6 +182,7 @@
    "mutator": "EqualityOperator",
    "original": "index < source.length",
    "replacement": "index <= source.length",
+   "kind": "unexplained",
    "count": 3
   },
   {
@@ -160,13 +190,15 @@
    "mutator": "EqualityOperator",
    "original": "index < source.length",
    "replacement": "index >= source.length",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/comments.ts",
    "mutator": "EqualityOperator",
    "original": "index <= start",
    "replacement": "index > start",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -174,6 +206,7 @@
    "mutator": "StringLiteral",
    "original": "'/-'",
    "replacement": "\"\"",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -181,6 +214,7 @@
    "mutator": "StringLiteral",
    "original": "'/*'",
    "replacement": "\"\"",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -188,13 +222,15 @@
    "mutator": "StringLiteral",
    "original": "\"'\"",
    "replacement": "\"\"",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/dialect.ts",
    "mutator": "EqualityOperator",
    "original": "at < source.length",
    "replacement": "at <= source.length",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -202,13 +238,15 @@
    "mutator": "StringLiteral",
    "original": "`${flags}mv`",
    "replacement": "``",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/engine.ts",
    "mutator": "ArrayDeclaration",
    "original": "[...scope.skippedDirectories.keys()]",
    "replacement": "[]",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -216,6 +254,7 @@
    "mutator": "ArrayDeclaration",
    "original": "['ignore', 'pipe', 'ignore']",
    "replacement": "[]",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -223,6 +262,7 @@
    "mutator": "ArrayDeclaration",
    "original": "['ignore', 'pipe', 'pipe']",
    "replacement": "[]",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -230,6 +270,7 @@
    "mutator": "ArrayDeclaration",
    "original": "[]",
    "replacement": "[\"Stryker was here\"]",
+   "kind": "unexplained",
    "count": 2
   },
   {
@@ -237,6 +278,7 @@
    "mutator": "ArrowFunction",
    "original": "(index: number): number => index + (content.codePointAt(index)! > 0xffff ? 2 : 1)",
    "replacement": "() => undefined",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -244,6 +286,7 @@
    "mutator": "BlockStatement",
    "original": "{ // So that the context holds no file's text past its scan. Left out, the // next call replaces it: an equivalent mutant. BUDGET_CONTEXT.work = undefined; }",
    "replacement": "{}",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -251,6 +294,7 @@
    "mutator": "BlockStatement",
    "original": "{ tallies.set(pattern, scanContent(content, relativePath, regexp, getMask)); continue; }",
    "replacement": "{}",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -258,6 +302,7 @@
    "mutator": "BooleanLiteral",
    "original": "!regex",
    "replacement": "regex",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -265,6 +310,7 @@
    "mutator": "BooleanLiteral",
    "original": "true",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 4
   },
   {
@@ -272,6 +318,7 @@
    "mutator": "CallExpression",
    "original": "this.listings.set(key, listing);",
    "replacement": ";",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -279,6 +326,7 @@
    "mutator": "ConditionalExpression",
    "original": "!file",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -286,6 +334,7 @@
    "mutator": "ConditionalExpression",
    "original": "!listing",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -293,6 +342,7 @@
    "mutator": "ConditionalExpression",
    "original": "!regex",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -300,6 +350,7 @@
    "mutator": "ConditionalExpression",
    "original": "!regex",
    "replacement": "true",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -307,6 +358,7 @@
    "mutator": "ConditionalExpression",
    "original": "!this.ripgrepMissing",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -314,6 +366,7 @@
    "mutator": "ConditionalExpression",
    "original": "name === '.git'",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -321,6 +374,7 @@
    "mutator": "EqualityOperator",
    "original": "cursor < files.length",
    "replacement": "cursor <= files.length",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -328,6 +382,7 @@
    "mutator": "EqualityOperator",
    "original": "index < Math.min(left.length, right.length)",
    "replacement": "index <= Math.min(left.length, right.length)",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -335,6 +390,7 @@
    "mutator": "MethodExpression",
    "original": "Math.min(left.length, right.length)",
    "replacement": "Math.max(left.length, right.length)",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -342,6 +398,7 @@
    "mutator": "ObjectLiteral",
    "original": "{ timeout: ms }",
    "replacement": "{}",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -349,6 +406,7 @@
    "mutator": "StringLiteral",
    "original": "'--glob'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -356,6 +414,7 @@
    "mutator": "StringLiteral",
    "original": "'!**/.git/*/'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -363,6 +422,7 @@
    "mutator": "StringLiteral",
    "original": "'rg'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -370,6 +430,7 @@
    "mutator": "StringLiteral",
    "original": "`!${name}/`",
    "replacement": "``",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -377,6 +438,7 @@
    "mutator": "StringLiteral",
    "original": "`${flags}u`",
    "replacement": "``",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -384,6 +446,7 @@
    "mutator": "StringLiteral",
    "original": "`g${options.ignoreCase ? 'i' : ''}`",
    "replacement": "``",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -391,6 +454,7 @@
    "mutator": "UpdateOperator",
    "original": "sealedCount++",
    "replacement": "sealedCount--",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -398,6 +462,7 @@
    "mutator": "ArrowFunction",
    "original": "(alternative) => alternative",
    "replacement": "() => undefined",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -405,6 +470,7 @@
    "mutator": "CallExpression",
    "original": "held.clear();",
    "replacement": ";",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -412,6 +478,7 @@
    "mutator": "CallExpression",
    "original": "held.set(pattern, reading);",
    "replacement": ";",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -419,6 +486,7 @@
    "mutator": "ConditionalExpression",
    "original": "held.size >= MAX_READINGS",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -426,6 +494,7 @@
    "mutator": "ConditionalExpression",
    "original": "held.size >= MAX_READINGS",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -433,6 +502,7 @@
    "mutator": "ConditionalExpression",
    "original": "reading === undefined",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -440,6 +510,7 @@
    "mutator": "ConditionalExpression",
    "original": "stats?.isDirectory()",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -447,6 +518,7 @@
    "mutator": "EqualityOperator",
    "original": "held.size >= MAX_READINGS",
    "replacement": "held.size < MAX_READINGS",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -454,6 +526,7 @@
    "mutator": "EqualityOperator",
    "original": "held.size >= MAX_READINGS",
    "replacement": "held.size > MAX_READINGS",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -461,6 +534,7 @@
    "mutator": "EqualityOperator",
    "original": "index < segments.length",
    "replacement": "index <= segments.length",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -468,6 +542,7 @@
    "mutator": "StringLiteral",
    "original": "'/'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -475,6 +550,7 @@
    "mutator": "StringLiteral",
    "original": "'file'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -482,6 +558,7 @@
    "mutator": "StringLiteral",
    "original": "'include'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -489,6 +566,7 @@
    "mutator": "StringLiteral",
    "original": "'path'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -496,6 +574,7 @@
    "mutator": "StringLiteral",
    "original": "'spec'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -503,13 +582,15 @@
    "mutator": "ArithmeticOperator",
    "original": "frames.length - 1",
    "replacement": "frames.length + 1",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/graph.ts",
    "mutator": "ArrayDeclaration",
    "original": "[]",
    "replacement": "[\"Stryker was here\"]",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -517,6 +598,7 @@
    "mutator": "ArrayDeclaration",
    "original": "[start]",
    "replacement": "[]",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -524,6 +606,7 @@
    "mutator": "ArrowFunction",
    "original": "(node) => out(node).includes(start)",
    "replacement": "() => undefined",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -531,6 +614,7 @@
    "mutator": "BlockStatement",
    "original": "{ const node = queue[at] as string; for (const next of out(node)) { if (!members.has(next) || previous.has(next)) continue; previous.set(next, node); queue.push(next); } }",
    "replacement": "{}",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -538,6 +622,7 @@
    "mutator": "BlockStatement",
    "original": "{ if (!members.has(next) || previous.has(next)) continue; previous.set(next, node); queue.push(next); }",
    "replacement": "{}",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -545,6 +630,7 @@
    "mutator": "BooleanLiteral",
    "original": "!members.has(next)",
    "replacement": "members.has(next)",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -552,6 +638,7 @@
    "mutator": "CallExpression",
    "original": "low.set(parent.node, Math.min(low.get(parent.node) as number, low.get(frame.node) as number));",
    "replacement": ";",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -559,6 +646,7 @@
    "mutator": "CallExpression",
    "original": "queue.push(next);",
    "replacement": ";",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -566,6 +654,7 @@
    "mutator": "ConditionalExpression",
    "original": "!members.has(next) || previous.has(next)",
    "replacement": "true",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -573,6 +662,7 @@
    "mutator": "ConditionalExpression",
    "original": "at < queue.length",
    "replacement": "false",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -580,6 +670,7 @@
    "mutator": "ConditionalExpression",
    "original": "parent",
    "replacement": "false",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -587,6 +678,7 @@
    "mutator": "EqualityOperator",
    "original": "at < queue.length",
    "replacement": "at >= queue.length",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -594,20 +686,23 @@
    "mutator": "EqualityOperator",
    "original": "component.length > 1",
    "replacement": "component.length <= 1",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/graph.ts",
    "mutator": "MethodExpression",
    "original": "Math.min(low.get(parent.node) as number, low.get(frame.node) as number)",
    "replacement": "Math.max(low.get(parent.node) as number, low.get(frame.node) as number)",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/graph.ts",
    "mutator": "MethodExpression",
    "original": "stronglyConnected(graph.nodes, graph.successors) .filter((component) => { const first = component[0] as string; // A file with no imports is not in the map at all; `?.` says so rather // than inventing an empty list for it to be absent from. return component.length > 1 || graph.successors.get(first)?.includes(first) === true; })",
    "replacement": "stronglyConnected(graph.nodes, graph.successors)",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -615,13 +710,15 @@
    "mutator": "ObjectLiteral",
    "original": "{ node, next: 0 }",
    "replacement": "{}",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/impact.ts",
    "mutator": "ConditionalExpression",
    "original": "target === '.'",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -629,6 +726,7 @@
    "mutator": "Regex",
    "original": "/^\\.+/",
    "replacement": "/\\.+/",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -636,6 +734,7 @@
    "mutator": "StringLiteral",
    "original": "'python'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 2
   },
   {
@@ -643,6 +742,7 @@
    "mutator": "StringLiteral",
    "original": "`${target}/`",
    "replacement": "``",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -650,13 +750,15 @@
    "mutator": "ArithmeticOperator",
    "original": "index + 1",
    "replacement": "index - 1",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/imports.ts",
    "mutator": "ArithmeticOperator",
    "original": "scan + 1",
    "replacement": "scan - 1",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -664,13 +766,15 @@
    "mutator": "AssignmentOperator",
    "original": "index += 1",
    "replacement": "index -= 1",
-   "count": 2
+   "count": 2,
+   "kind": "clock"
   },
   {
    "file": "src/imports.ts",
    "mutator": "AssignmentOperator",
    "original": "scan += 1",
    "replacement": "scan -= 1",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -678,6 +782,7 @@
    "mutator": "ConditionalExpression",
    "original": "after.type === 'word'",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -685,6 +790,7 @@
    "mutator": "ConditionalExpression",
    "original": "current.type !== 'word'",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -692,6 +798,7 @@
    "mutator": "ConditionalExpression",
    "original": "current.type === 'punct'",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -699,6 +806,7 @@
    "mutator": "ConditionalExpression",
    "original": "following?.type !== 'string'",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -706,6 +814,7 @@
    "mutator": "ConditionalExpression",
    "original": "isImport || isRequire",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -713,6 +822,7 @@
    "mutator": "ConditionalExpression",
    "original": "isRequire",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -720,13 +830,15 @@
    "mutator": "ConditionalExpression",
    "original": "scan < source.length",
    "replacement": "true",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/imports.ts",
    "mutator": "ConditionalExpression",
    "original": "templateStack.length > 0",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -734,6 +846,7 @@
    "mutator": "ConditionalExpression",
    "original": "token.type === 'punct'",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -741,6 +854,7 @@
    "mutator": "EqualityOperator",
    "original": "index < source.length",
    "replacement": "index <= source.length",
+   "kind": "unexplained",
    "count": 2
   },
   {
@@ -748,6 +862,7 @@
    "mutator": "EqualityOperator",
    "original": "scan < end",
    "replacement": "scan <= end",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -755,6 +870,7 @@
    "mutator": "EqualityOperator",
    "original": "scan < source.length",
    "replacement": "scan <= source.length",
+   "kind": "unexplained",
    "count": 5
   },
   {
@@ -762,13 +878,15 @@
    "mutator": "EqualityOperator",
    "original": "source[index] !== '\\n'",
    "replacement": "source[index] === '\\n'",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/imports.ts",
    "mutator": "EqualityOperator",
    "original": "templateStack.length > 0",
    "replacement": "templateStack.length >= 0",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -776,6 +894,7 @@
    "mutator": "StringLiteral",
    "original": "''",
    "replacement": "\"Stryker was here!\"",
+   "kind": "unexplained",
    "count": 2
   },
   {
@@ -783,6 +902,7 @@
    "mutator": "StringLiteral",
    "original": "'string'",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -790,13 +910,15 @@
    "mutator": "UpdateOperator",
    "original": "scan++",
    "replacement": "scan--",
-   "count": 1
+   "count": 1,
+   "kind": "clock"
   },
   {
    "file": "src/layers.ts",
    "mutator": "CallExpression",
    "original": "seen.set(name, layers);",
    "replacement": ";",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -804,6 +926,7 @@
    "mutator": "ConditionalExpression",
    "original": "layers === undefined",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -811,6 +934,7 @@
    "mutator": "ConditionalExpression",
    "original": "written.length === 0",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -818,6 +942,7 @@
    "mutator": "ArithmeticOperator",
    "original": "match.index - scan.bom",
    "replacement": "match.index + scan.bom",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -825,6 +950,7 @@
    "mutator": "ArrowFunction",
    "original": "(): string => raw.charAt(i)",
    "replacement": "() => undefined",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -832,6 +958,7 @@
    "mutator": "EqualityOperator",
    "original": "candidate.line < end",
    "replacement": "candidate.line <= end",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -839,6 +966,7 @@
    "mutator": "EqualityOperator",
    "original": "candidate.start <= offset",
    "replacement": "candidate.start < offset",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -846,6 +974,7 @@
    "mutator": "EqualityOperator",
    "original": "offset < candidate.end",
    "replacement": "offset <= candidate.end",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -853,6 +982,7 @@
    "mutator": "EqualityOperator",
    "original": "offset < scan.bodyStart",
    "replacement": "offset <= scan.bodyStart",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -860,6 +990,7 @@
    "mutator": "MethodExpression",
    "original": "scan.text.slice(0, block.bodyStart)",
    "replacement": "scan.text",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -867,6 +998,7 @@
    "mutator": "ArithmeticOperator",
    "original": "matchingClose(code, RUST_BODY.lastIndex - 1, '{', '}') + 1",
    "replacement": "matchingClose(code, RUST_BODY.lastIndex - 1, '{', '}') - 1",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -874,6 +1006,7 @@
    "mutator": "AssignmentOperator",
    "original": "depth += 1",
    "replacement": "depth -= 1",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -881,6 +1014,7 @@
    "mutator": "BooleanLiteral",
    "original": "false",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -888,6 +1022,7 @@
    "mutator": "ConditionalExpression",
    "original": "!syntax",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -895,6 +1030,7 @@
    "mutator": "ConditionalExpression",
    "original": "guard !== null",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -902,6 +1038,7 @@
    "mutator": "EqualityOperator",
    "original": "comments[comment]![0] < at",
    "replacement": "comments[comment]![0] <= at",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -909,6 +1046,7 @@
    "mutator": "EqualityOperator",
    "original": "conditions[condition]![0] <= match.index",
    "replacement": "conditions[condition]![0] < match.index",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -916,6 +1054,7 @@
    "mutator": "EqualityOperator",
    "original": "conditions[condition]![1] <= match.index",
    "replacement": "conditions[condition]![1] < match.index",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -923,6 +1062,7 @@
    "mutator": "EqualityOperator",
    "original": "index < text.length",
    "replacement": "index <= text.length",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -930,6 +1070,7 @@
    "mutator": "EqualityOperator",
    "original": "macros[macro]![0] <= at",
    "replacement": "macros[macro]![0] < at",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -937,6 +1078,7 @@
    "mutator": "EqualityOperator",
    "original": "start >= from",
    "replacement": "start > from",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -944,6 +1086,7 @@
    "mutator": "EqualityOperator",
    "original": "start >= to",
    "replacement": "start > to",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -951,6 +1094,7 @@
    "mutator": "EqualityOperator",
    "original": "this.index < this.text.length",
    "replacement": "this.index <= this.text.length",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -958,6 +1102,7 @@
    "mutator": "MethodExpression",
    "original": "specifier.trim()",
    "replacement": "specifier",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -965,6 +1110,7 @@
    "mutator": "StringLiteral",
    "original": "''",
    "replacement": "\"Stryker was here!\"",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -972,6 +1118,7 @@
    "mutator": "StringLiteral",
    "original": "'gmu'",
    "replacement": "\"\"",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -979,6 +1126,7 @@
    "mutator": "StringLiteral",
    "original": "`[${CSHARP_BLANK}${CSHARP_BREAK}]`",
    "replacement": "``",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -986,6 +1134,7 @@
    "mutator": "StringLiteral",
    "original": "`[${RUST_SPACE}]`",
    "replacement": "``",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -993,6 +1142,7 @@
    "mutator": "StringLiteral",
    "original": "`^[${CSHARP_BLANK}]*#[^${CSHARP_BREAK}]*`",
    "replacement": "``",
+   "kind": "clock",
    "count": 1
   },
   {
@@ -1000,6 +1150,7 @@
    "mutator": "StringLiteral",
    "original": "`no comment syntax for ${language}`",
    "replacement": "``",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1007,6 +1158,7 @@
    "mutator": "Regex",
    "original": "/^(?:\\?(?::|<[A-Za-z_]\\w*>|(<?[=!])))?/",
    "replacement": "/(?:\\?(?::|<[A-Za-z_]\\w*>|(<?[=!])))?/",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1014,6 +1166,7 @@
    "mutator": "Regex",
    "original": "/^(?:\\\\.|[^\\\\\\]])*/",
    "replacement": "/(?:\\\\.|[^\\\\\\]])*/",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1021,6 +1174,7 @@
    "mutator": "ArrayDeclaration",
    "original": "[]",
    "replacement": "[\"Stryker was here\"]",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1028,6 +1182,7 @@
    "mutator": "ConditionalExpression",
    "original": "!batch",
    "replacement": "false",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1035,6 +1190,7 @@
    "mutator": "ConditionalExpression",
    "original": "search.regex",
    "replacement": "true",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1042,6 +1198,7 @@
    "mutator": "EqualityOperator",
    "original": "cursor < batches.length",
    "replacement": "cursor <= batches.length",
+   "kind": "unexplained",
    "count": 1
   },
   {
@@ -1049,6 +1206,7 @@
    "mutator": "StringLiteral",
    "original": "\"include\"",
    "replacement": "\"\"",
+   "kind": "unexplained",
    "count": 1
   }
  ]
