@@ -581,7 +581,10 @@ function tomlStatus(raw: string, lineAt: (offset: number) => number): Declared |
   };
 
   let root = true;
-  while (peek() !== '') {
+  // The first read of every call, and it reads the character's length: a
+  // `peek` that read nothing fails here, where each walk below, which stops
+  // only at a character it knows or at the empty string, would go on for ever.
+  while (peek().length !== 0) {
     blank();
     const at = i;
     if (peek() === '[') {
