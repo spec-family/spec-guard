@@ -21,8 +21,16 @@ describe('lineStarts', () => {
     expect(lineStarts('ab\ncd\n\nx')).toEqual([0, 3, 6, 7]);
   });
 
-  it('counts a trailing newline as opening a line', () => {
-    expect(lineStarts('a\n')).toEqual([0, 2]);
+  it('opens no line after the last line end, as an editor counts none', () => {
+    expect(lineStarts('a\n')).toEqual([0]);
+    expect(lineStarts('a\r\n')).toEqual([0]);
+  });
+
+  it('ends a line at a lone CR, as the rules read one for ^ and $', () => {
+    // A lone CR ran into the line after it, and a finding after one was
+    // placed a line early.
+    expect(lineStarts('a\rb\nc')).toEqual([0, 2, 4]);
+    expect(locate(lineStarts('a\rb\nc'), 4)).toEqual({ line: 3, column: 1 });
   });
 
   it('finds a single line in a source with no newline at all', () => {
@@ -36,7 +44,7 @@ describe('lineStarts', () => {
   });
 
   it('records consecutive newlines as separate line starts', () => {
-    expect(lineStarts('\n\n\n')).toEqual([0, 1, 2, 3]);
+    expect(lineStarts('\n\n\n')).toEqual([0, 1, 2]);
   });
 });
 
@@ -81,6 +89,8 @@ describe('maskRanges', () => {
     // Line numbers are derived from this string afterwards, so a newline
     // turned into a space moves every later report by a line.
     expect(maskRanges('a\nbc\nd', [[0, 6]])).toBe(' \n  \n ');
+    // A CR too, which ends a line as an LF does: blanked, it joined two.
+    expect(maskRanges('a\r\nb\rc', [[0, 6]])).toBe(' \r\n \r ');
   });
 
   it('masks several ranges', () => {

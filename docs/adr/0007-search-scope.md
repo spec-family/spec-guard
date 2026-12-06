@@ -808,3 +808,28 @@ target. A link that stays inside the root is read as before.
 
 <!-- @assert-count target="src/runner.ts" symbol="export async function linkedOutside(" expected="1" reason="a target is held to the root by its real path" -->
 <!-- @assert-present file="tests/links.test.ts" reason="real links, made as junctions so they run on every host" -->
+
+## Amended 2026-12-06: a lone CR ends a numbered line
+
+The amendment that gave the regex `m` read a line as ripgrep does with
+`--crlf`: a line ends at LF, at CRLF and at a lone CR. The numbers did not
+follow it. `src/text.ts` numbered lines at LF alone, so a file whose lines
+end in lone CRs was one numbered line, and `^uses:` met on its third line
+was reported on its first. spec-graph, which reads lines through spec-core,
+numbers a lone CR as a line end, and round 29 found one finding on line 9
+here and line 12 there.
+
+`lineStarts`, `locate` and `maskRanges` are now spec-core's (`text`), under
+the names and shapes spec-guard's library has exported:
+
+- **A lone CR ends a line**, for the numbers as for the anchors, so a
+  finding after one is placed on the line the regex read it on.
+- **No line follows the last line end.** The scanner already places no match
+  there, so no report moves.
+- **A mask keeps a CR** where it blanked one, as it keeps an LF: blanked,
+  a CR joined two lines a regex reads apart. Only a lone CR inside a comment
+  or a string can change what the import scanners read.
+
+A file with no lone CR is numbered as before. spec-core's
+`tests/text-guard.test.ts` holds the three differences against the old
+`src/text.ts`.

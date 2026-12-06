@@ -5,11 +5,15 @@
  * about positions in a file, and they live here rather than in whichever module
  * needed them first. That is not tidiness: a second copy of "which line is this
  * offset on" is a second chance to be off by one, and a report that points at
- * the wrong line is worse than one that points nowhere.
+ * the wrong line is worse than one that points nowhere. For the same reason,
+ * since 2026-12-06 each is spec-core's, by which every tool of the family
+ * reads lines, under the names and shapes spec-guard's library has exported.
  *
  * What a snippet of a line is cut to, and with what, is here for the same
  * reason: the engine cuts one and the reporter has to know one that was cut.
  */
+
+import { lineStarts as coreLineStarts, locate as coreLocate, maskRanges as coreMaskRanges } from './vendor/spec-core/text/index.js';
 
 /** Longest line snippet echoed back to the terminal. */
 export const MAX_SNIPPET_LENGTH = 200;
@@ -32,75 +36,35 @@ export function wasCut(snippet: string): boolean {
   return snippet.length === MAX_SNIPPET_LENGTH + 1 && snippet.endsWith(CUT_MARK);
 }
 
-/** Offsets at which each line begins. Index 0 is line 1. */
-export function lineStarts(source: string): number[] {
-  const starts = [0];
-  // Driven by indexOf rather than a character loop. Same answer, one less
-  // bound to get wrong - `index < source.length` reads past the end harmlessly
-  // when loosened, so nothing could ever fail on it - and it hands the scan to
-  // the engine's own memchr instead of walking UTF-16 units in JavaScript.
-  for (let at = source.indexOf('\n'); at !== -1; at = source.indexOf('\n', at + 1)) {
-    starts.push(at + 1);
-  }
-  return starts;
-}
-
 /**
- * Resolves an offset to a 1-based line and column, in O(log n).
- *
- * The search is half-open - `high` is one past the last candidate - and narrows
- * until exactly one candidate is left. Written with an inclusive `high` it
- * needed a `- 1` that could be perturbed without changing any answer, because
- * an out-of-range probe reads `undefined`, compares false, and converges anyway.
- * There is no arithmetic here that a wrong value would leave working.
+ * Offsets at which each line begins, index 0 line 1, as spec-core reads
+ * lines: a line ends at LF, at CRLF and at a lone CR, as the rules' regular
+ * expressions already read one for `^` and `$` (ADR-0007), and no line
+ * follows the last line end. A lone CR ran into the line after it here, so a
+ * finding after one was placed on a line the regex had not read.
  */
+export function lineStarts(source: string): number[] {
+  return coreLineStarts(source);
+}
+
+/** Resolves an offset to a 1-based line and column, in O(log n). */
 export function locate(starts: readonly number[], index: number): { line: number; column: number } {
-  let low = 0;
-  let high = starts.length;
-  while (high - low > 1) {
-    const mid = (low + high) >> 1;
-    if ((starts[mid] as number) <= index) low = mid;
-    else high = mid;
-  }
-  return { line: low + 1, column: index - (starts[low] as number) + 1 };
+  const { line, column } = coreLocate(starts, index);
+  return { line, column };
 }
 
 /**
- * Blanks out the given ranges, preserving every other byte and every newline.
+ * Blanks out the given ranges, preserving every other character and every
+ * line end, a CR as well as an LF.
  *
  * Offsets survive masking, which is the point: a keyword found at offset 400 of
  * the masked text is at offset 400 of the original, so it can be reported at
- * the line and column a human will find it on. Newlines are kept for the same
- * reason.
+ * the line and column a human will find it on. Line ends are kept for the same
+ * reason; a CR blanked to a space would join two lines a regex reads apart.
  */
 export function maskRanges(source: string, ranges: Iterable<readonly [number, number]>): string {
-  // Built from slices rather than a character array. The obvious version -
-  // source.split(''), blank in place, join('') - allocates one string object
-  // per character in the file, and measured at roughly half the throughput of
-  // this on a 1 MB source. Both are O(n); only one of them is fast.
-  // Sorted because the cursor only moves forward: an out-of-order range would
-  // be clamped away and silently never masked.
-  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
-  const parts: string[] = [];
-  let cursor = 0;
-
-  for (const [start, end] of sorted) {
-    const from = Math.max(start, cursor);
-    const to = Math.min(end, source.length);
-    // No guard on the degenerate cases, because there is nothing left for one
-    // to do. An empty range, an inverted one and a range already inside one
-    // that has been masked all produce two empty or already-emitted slices,
-    // and advancing the cursor to the furthest point reached - rather than to
-    // `to`, which can lie behind it - is what stops it moving backwards and
-    // duplicating the text between. The special case used to be a branch whose
-    // only distinguishing input was one nothing produces; now it is arithmetic.
-    parts.push(source.slice(cursor, from));
-    // No `u` flag: the replacement walks UTF-16 code units, so a surrogate pair
-    // becomes two spaces and every later offset still lands where it did.
-    parts.push(source.slice(from, to).replace(/[^\n]/g, ' '));
-    cursor = Math.max(from, to);
-  }
-
-  parts.push(source.slice(cursor));
-  return parts.join('');
+  return coreMaskRanges(
+    source,
+    [...ranges].map(([start, end]) => ({ start, end })),
+  );
 }
