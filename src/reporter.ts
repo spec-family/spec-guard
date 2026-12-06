@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { literal } from './literal.js';
 import { CUT_MARK, wasCut } from './text.js';
 import { useAscii, useColor } from './vendor/spec-core/color/index.js';
-import { findingText, fingerprintKeys, githubCommand, gitlabIssues } from './vendor/spec-core/report/index.js';
+import { findingText, type FingerprintEncoding, fingerprintKeys, githubCommand, gitlabIssues } from './vendor/spec-core/report/index.js';
 import { LENIENT } from './grammar.js';
 import { mergeLedgers, tallyLedger, type ScopeLedger } from './scope.js';
 import type {
@@ -1306,11 +1306,19 @@ function described(annotation: Annotation): string {
  * findings with one identity, one ghost cited on two lines, are told apart by
  * the order they come in, each a finding of its own.
  */
+/**
+ * How guard writes an identity before it hashes it, as it always has: the
+ * parts joined by U+0000 (spec-core's `nul`). A change of way would reopen
+ * every GitLab issue once.
+ */
+// Stryker disable next-line StringLiteral: spec-core writes every encoding but "json" as "nul", so an empty one writes the same keys
+const ENCODING: FingerprintEncoding = 'nul';
+
 export function formatGitlab(annotations: readonly Annotation[]): string {
   const issues = gitlabIssues(
     annotations.map((annotation) => ({ ...annotation, text: described(annotation) })),
     (key) => createHash('sha256').update(key).digest('hex'),
-    'nul',
+    ENCODING,
   );
   return JSON.stringify(issues, null, 2);
 }
@@ -1319,7 +1327,7 @@ export function formatGitlab(annotations: readonly Annotation[]): string {
 function occurrences(annotations: readonly Annotation[]): string[] {
   return fingerprintKeys(
     annotations.map(({ identity }) => identity),
-    'nul',
+    ENCODING,
   );
 }
 
