@@ -1315,7 +1315,6 @@ export function scanContent(
   // place. The bound holds a walk that would not end there: one over a
   // regular expression without `g`, which meets its first match for ever, or
   // one that no longer steps past an empty match.
-  // mutation-equivalent next-line ConditionalExpression `round <= content.length` -> `true`: each match starts past the last one's start, so `exec` finds no more within the bound
   // mutation-equivalent next-line AssignmentOperator `round += 1` -> `round -= 1`: each match starts past the last one's start, so `exec` finds no more within the bound
   for (let round = 0; round <= content.length; round += 1) {
     const match = regexp.exec(content);
