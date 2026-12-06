@@ -248,6 +248,14 @@ is deprecated before it goes, is spec-core's
   mutants is a fast kill and leaves `mutation-baseline.json`. Development
   only: the same comments and strings are found.
 
+- **The comment scanner ends under a mutant that empties its loop.** The
+  advance stood at the foot of the loop's body, so a mutant that emptied
+  the body took it away, and the scan ran until Stryker's hit counter or
+  its clock stopped it. The advance is now the loop's update, with the
+  progress check at the head of the body, so that mutant moves on a
+  character a turn and is a fast kill. Development only: the same comments
+  and strings are found.
+
 ### Fixed
 
 - **A structure rule reads a target that is a link inside the root.**

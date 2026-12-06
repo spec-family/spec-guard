@@ -1019,13 +1019,28 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
   const { line, block, strings: literals, nested, wordComments, attributes, regexLiterals, jsxText } = syntax;
   const starts = openingCharacters(syntax);
   let unterminated = false;
+  // Where a turn that opened something ended. Only written in a turn, never
+  // read there, so a turn that opened nothing leaves it behind its start.
   let index = 0;
+  // Where the last turn began. Every turn begins past it, so one that does
+  // not is a fault of the scanner's: it fails at its head, where a loop
+  // without an end would hang the run.
+  let last = -1;
 
   // `<=` for `<` is an equivalent mutant here too: past the last character
   // nothing opens, since no token starts where the source has ended, and the
   // turn only advances.
-  while (index < source.length) {
-    const start = index;
+  //
+  // The update is the single advance point, and the only place termination
+  // depends on: a turn that opened nothing moves on by a character. It
+  // stands outside the body so that a mutant that empties the body still
+  // moves on.
+  for (let start = 0; start < source.length; start = index <= start ? start + 1 : index) {
+    // mutation-equivalent next-line ConditionalExpression `start <= last` -> `false`: every turn begins past the last one's start, so the check never holds
+    // mutation-equivalent next-line EqualityOperator `start <= last` -> `start < last`: every turn begins past the last one's start, so the two are never equal
+    // mutation-equivalent next-line StringLiteral `` `internal: the comment scanner made no progress at ${start}` `` -> ```` `` ````: every turn begins past the last one's start, so the error is never thrown
+    if (start <= last) throw new Error(`internal: the comment scanner made no progress at ${start}`);
+    last = start;
     // A character that opens nothing in this language is code, and there is
     // nothing further to ask about it. Written this way round because a
     // character outside the table's reach reads back `undefined`, which is not
@@ -1094,15 +1109,6 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
         }
       }
     }
-
-    // The single advance point, and the only place termination depends on.
-    // It always moves, so a turn that does not is a fault of the scanner's:
-    // it fails here, where a loop without an end would hang the run.
-    if (index <= start) index = start + 1;
-    // mutation-equivalent next-line ConditionalExpression `index <= start` -> `false`: the advance above always moves, so the check never holds
-    // mutation-equivalent next-line EqualityOperator `index <= start` -> `index < start`: the advance above always moves, so the two are never equal
-    // mutation-equivalent next-line StringLiteral `` `internal: the comment scanner made no progress at ${start}` `` -> ```` `` ````: the advance above always moves, so the error is never thrown
-    if (index <= start) throw new Error(`internal: the comment scanner made no progress at ${start}`);
   }
 
   return { comments, strings, unterminated };
