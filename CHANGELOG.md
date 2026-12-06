@@ -247,6 +247,17 @@ is deprecated before it goes, is spec-core's
   on nothing, so the mutant is a fast kill and leaves
   `mutation-baseline.json`. Development only: the same status is read.
 
+- **The walks back over a name and over spaces end under every mutant.**
+  `cites` walked back over the name before an id, and the C# and Rust
+  readers over the spaces before a `using` or a `use`, until a test failed.
+  A mutant that emptied the test's class or dropped its anchors walked past
+  the start of the text, reading `undefined` as the letters of "undefined",
+  and Stryker's clock called a Timeout on it. The name is now read with
+  `charAt`, which reads nothing there, and the spaces stop at the start of
+  the code. Each of those mutants is a fast kill or an explained equivalent,
+  and leaves `mutation-baseline.json`. Development only: the same citations
+  and imports are read.
+
 ### Fixed
 
 - **A structure rule reads a target that is a link inside the root.**
