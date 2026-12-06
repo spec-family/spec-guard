@@ -50,6 +50,14 @@
    "count": 2
   },
   {
+   "file": "src/cites.ts",
+   "mutator": "StringLiteral",
+   "original": "`${prefix}${NUMBER}`",
+   "replacement": "``",
+   "kind": "clock",
+   "count": 1
+  },
+  {
    "file": "src/claims.ts",
    "mutator": "ArithmeticOperator",
    "original": "scan.index.lineStart(directive.location.line) + directive.location.column - 1",
@@ -620,33 +628,9 @@
   {
    "file": "src/imports.ts",
    "mutator": "ArithmeticOperator",
-   "original": "index + 1",
-   "replacement": "index - 1",
-   "count": 1,
-   "kind": "clock"
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "ArithmeticOperator",
    "original": "scan + 1",
    "replacement": "scan - 1",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "AssignmentOperator",
-   "original": "index += 1",
-   "replacement": "index -= 1",
-   "count": 2,
-   "kind": "clock"
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "AssignmentOperator",
-   "original": "scan += 1",
-   "replacement": "scan -= 1",
-   "kind": "clock",
    "count": 1
   },
   {
@@ -700,14 +684,6 @@
   {
    "file": "src/imports.ts",
    "mutator": "ConditionalExpression",
-   "original": "scan < source.length",
-   "replacement": "true",
-   "count": 1,
-   "kind": "clock"
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "ConditionalExpression",
    "original": "templateStack.length > 0",
    "replacement": "true",
    "kind": "unexplained",
@@ -727,14 +703,6 @@
    "original": "index < source.length",
    "replacement": "index <= source.length",
    "kind": "unexplained",
-   "count": 2
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "EqualityOperator",
-   "original": "scan < end",
-   "replacement": "scan <= end",
-   "kind": "unexplained",
    "count": 1
   },
   {
@@ -743,23 +711,7 @@
    "original": "scan < source.length",
    "replacement": "scan <= source.length",
    "kind": "unexplained",
-   "count": 5
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "EqualityOperator",
-   "original": "scan < source.length",
-   "replacement": "scan >= source.length",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "EqualityOperator",
-   "original": "source[index] !== '\\n'",
-   "replacement": "source[index] === '\\n'",
-   "count": 1,
-   "kind": "clock"
+   "count": 3
   },
   {
    "file": "src/imports.ts",
@@ -784,14 +736,6 @@
    "replacement": "\"\"",
    "kind": "unexplained",
    "count": 1
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "UpdateOperator",
-   "original": "scan++",
-   "replacement": "scan--",
-   "count": 1,
-   "kind": "clock"
   },
   {
    "file": "src/layers.ts",
@@ -871,6 +815,14 @@
    "original": "scan.text.slice(0, block.bodyStart)",
    "replacement": "scan.text",
    "kind": "unexplained",
+   "count": 1
+  },
+  {
+   "file": "src/parser.ts",
+   "mutator": "StringLiteral",
+   "original": "'g'",
+   "replacement": "\"\"",
+   "kind": "clock",
    "count": 1
   },
   {
