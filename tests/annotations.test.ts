@@ -331,6 +331,12 @@ describe('GitLab Code Quality', () => {
 });
 
 describe('GitHub workflow commands', () => {
+  it('stop a message that ends a sentence once before its hint, as GitLab does', () => {
+    const annotations: Annotation[] = [{ rule: 'assert-absence', identity: ['a'], level: 'error', severity: 'major', file: 'a.md', line: 3, message: 'found.', hint: 'remove it' }];
+    expect(formatGithub(annotations)).toBe('::error file=a.md,line=3,title=assert-absence::found. remove it');
+    expect((JSON.parse(formatGitlab(annotations)) as Array<{ description: string }>)[0]?.description).toBe('found. remove it');
+  });
+
   it('are one line per finding, at its level, with the file, line and rule as properties', () => {
     expect(
       formatGithub([

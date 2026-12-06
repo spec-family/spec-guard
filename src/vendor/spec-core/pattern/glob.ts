@@ -206,12 +206,14 @@ function build(source: string, options: GlobOptions): Glob | string {
   const builder = new Builder();
   const fragments: Fragment[] = [];
   const bases: string[] = [];
+  const fixed: Fixed[] = [];
   let automaton: Automaton;
   try {
     for (const alternative of alternatives) {
       const compiled = compileAlternative(builder, alternative, options);
       fragments.push(compiled.fragment);
       bases.push(compiled.base);
+      fixed.push({ base: compiled.base, name: compiled.name });
     }
     automaton = builder.finish(builder.either(fragments), options.caseSensitive);
   } catch (error) {
@@ -222,7 +224,7 @@ function build(source: string, options: GlobOptions): Glob | string {
     throw error;
   }
   let matcher: Matcher | null = null;
-  return {
+  const glob: Glob = {
     source,
     dialect: options.dialect,
     caseSensitive: options.caseSensitive,
@@ -233,7 +235,12 @@ function build(source: string, options: GlobOptions): Glob | string {
       return matcher.test(path);
     },
   };
+  FIXED.set(glob, fixed);
+  return glob;
 }
+
+/** What each alternative of a glob built here fixes, kept beside the glob rather than on it. */
+const FIXED = new WeakMap<Glob, readonly Fixed[]>();
 
 /* ------------------------------------------------------------------ braces */
 
@@ -609,7 +616,36 @@ function segmentsFragment(b: Builder, segments: readonly Segment[]): Fragment {
   return b.sequence(parts);
 }
 
-function compileAlternative(b: Builder, alternative: Alternative, options: GlobOptions): { fragment: Fragment; base: string } {
+/**
+ * What an alternative fixes of every path it matches: the directory every
+ * match lies under (`''` for any), and the text the last name of every match
+ * starts and ends with, or `null` where the path may go on below the
+ * pattern's last segment, which then says nothing of the last name.
+ */
+interface Fixed {
+  readonly base: string;
+  readonly name: { readonly prefix: string; readonly suffix: string } | null;
+}
+
+/** The literal text a segment's name starts with and ends with: the whole name where it is all literal. */
+function lastName(segments: readonly Segment[]): Fixed['name'] {
+  const last = segments[segments.length - 1]!;
+  if (last.kind === 'globstar') return null;
+  // A name all literal is its own start and end.
+  let prefix = '';
+  for (const token of last.tokens) {
+    if (token.kind !== 'literal') break;
+    prefix += String.fromCodePoint(token.point);
+  }
+  let suffix = '';
+  for (const token of last.tokens.toReversed()) {
+    if (token.kind !== 'literal') break;
+    suffix = String.fromCodePoint(token.point) + suffix;
+  }
+  return { prefix, suffix };
+}
+
+function compileAlternative(b: Builder, alternative: Alternative, options: GlobOptions): { fragment: Fragment } & Fixed {
   const { segments, rooted } = alternative;
   const body = segmentsFragment(b, segments);
   const root = rooted ? '/' : '';
@@ -621,25 +657,31 @@ function compileAlternative(b: Builder, alternative: Alternative, options: GlobO
     const parts = [body, b.optional(beneath(b))];
     if (floating) parts.unshift(anyDirectories(b));
     const base = literal !== null ? leading.slice(0, -1) : leading;
-    return { fragment: b.sequence(parts), base: floating ? '' : base.join('/') };
+    // A match may be any path beneath the one written.
+    return { fragment: b.sequence(parts), base: floating ? '' : base.join('/'), name: null };
   }
 
   if (options.dialect === 'ripgrep' && !rooted && !alternative.slashed) {
-    return { fragment: b.sequence([anyDirectories(b), body]), base: '' };
+    return { fragment: b.sequence([anyDirectories(b), body]), base: '', name: lastName(segments) };
   }
 
   const parts = rooted ? [b.char(SEPARATOR), body] : [body];
+  let name = lastName(segments);
   if (options.dialect === 'path' && literal !== null) {
     const reading = typeof options.literal === 'function' ? options.literal(root + literal) : options.literal ?? 'either';
     if (reading === 'directory') {
       parts.push(beneath(b));
-      return { fragment: b.sequence(parts), base: root + literal };
+      return { fragment: b.sequence(parts), base: root + literal, name: null };
     }
-    if (reading === 'either') parts.push(b.optional(beneath(b)));
+    if (reading === 'either') {
+      parts.push(b.optional(beneath(b)));
+      // It may be a directory, and a match a path below it.
+      name = null;
+    }
   }
   // A literal path may be a file, whose base is the directory holding it.
   const base = literal !== null ? leading.slice(0, -1) : leading;
-  return { fragment: b.sequence(parts), base: root + base.join('/') };
+  return { fragment: b.sequence(parts), base: root + base.join('/'), name };
 }
 
 function leadingLiteral(segments: readonly Segment[]): string[] {
@@ -660,10 +702,42 @@ function assertComparable(globs: readonly Glob[]): void {
   }
 }
 
+/** Whether one directory is the other or lies beneath it; `''` holds every path, and `/` every rooted one. */
+function nested(p: string, q: string): boolean {
+  const under = (outer: string, inner: string): boolean => inner.startsWith(outer.endsWith('/') ? outer : `${outer}/`);
+  return p === '' || q === '' || p === q || under(p, q) || under(q, p);
+}
+
+/** Whether some name can start and end as both say. */
+function meetable(a: NonNullable<Fixed['name']>, b: NonNullable<Fixed['name']>): boolean {
+  const starts = a.prefix.startsWith(b.prefix) || b.prefix.startsWith(a.prefix);
+  return starts && (a.suffix.endsWith(b.suffix) || b.suffix.endsWith(a.suffix));
+}
+
+/**
+ * Whether two globs are proved to share no path by what each of their
+ * alternatives fixes: for every pair, each match of one lies under a
+ * directory no match of the other can be under, or no last name can start
+ * and end as both require. A proof, read from the patterns alone and in time
+ * linear in them; `false` says nothing, and the witness search decides.
+ * Always `false` for a glob that ignores case, whose letters a literal
+ * prefix does not fix.
+ */
+export function globsApart(x: Glob, y: Glob): boolean {
+  if (!x.caseSensitive || !y.caseSensitive) return false;
+  // Every glob is built by `build`, which keeps its alternatives' facts.
+  const fx = FIXED.get(x)!;
+  const fy = FIXED.get(y)!;
+  return fx.every((a) => fy.every((b) => !nested(a.base, b.base) || (a.name !== null && b.name !== null && !meetable(a.name, b.name))));
+}
+
 /**
  * A shortest path every glob in `include` matches and no glob in `exclude`
  * does: the file two scopes would both write, less what either protects.
  * `none` is a proof that there is no such path. Case-sensitive globs only.
+ * Two globs of `include` that {@link globsApart} proves apart answer `none`
+ * before any search, so a pair the search would leave undecided at its
+ * budget may be decided.
  */
 export function globWitness(
   include: readonly Glob[],
@@ -671,6 +745,9 @@ export function globWitness(
   budget: number = WITNESS_BUDGET,
 ): Witness {
   assertComparable([...include, ...exclude]);
+  // No glob is apart from itself, and the question is symmetric, so every
+  // ordered pair is asked rather than each pair once.
+  if (include.some((x) => include.some((y) => globsApart(x, y)))) return { kind: 'none' };
   return findWitness(
     include.map((glob) => glob.automaton),
     exclude.map((glob) => glob.automaton),

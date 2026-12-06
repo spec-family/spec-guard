@@ -1154,7 +1154,10 @@ agreed in every row; the row with git in it was measured for a run:
 - **Anywhere but Windows the marks are always drawn**, with a `TERM` as
   without one, and colour reads `TERM=dumb` as it did.
 
-<!-- @assert-count target="src/reporter.ts" symbol="env['TERM']" expected="1" reason="TERM is read once, for colour, where dumb turns it off, and never for whether the marks are drawn" -->
+Since 2026-12-06 both decisions are spec-core's `color` module, which
+spec-guard copies and `src/reporter.ts` calls, so the rule reads that copy.
+
+<!-- @assert-count target="src/vendor/spec-core/color/decide.ts" symbol="env['TERM']" expected="1" reason="TERM is read once, for colour, where dumb turns it off, and never for whether the marks are drawn" -->
 
 ## Amended 2026-10-12: the marks can be asked for outright
 

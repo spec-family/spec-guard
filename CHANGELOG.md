@@ -166,6 +166,14 @@ is deprecated before it goes, is spec-core's
   amended 2026-12-06).
   Upgrading: an `exclude` written only to pass `--strict` over one of these
   can go.
+- **The `github` and `gitlab` formats are written by spec-core's `report`,
+  and colour and ASCII are decided by its `color`,** the modules every tool
+  of the family moves to. A finding whose message ends with a full stop and
+  has a hint was written `message.. hint` in both formats; it is written
+  `message. hint`. GitLab fingerprints are hashed as before, so no issue
+  reopens, and colour and ASCII answer as before for every environment.
+  `sarif` stays spec-guard's own for now: spec-core's log does not yet carry
+  a warning among a run's notifications or a run that did not succeed.
 
 ### Fixed
 

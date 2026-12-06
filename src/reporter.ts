@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
 
 import { literal } from './literal.js';
 import { CUT_MARK, wasCut } from './text.js';
+import { useAscii, useColor } from './vendor/spec-core/color/index.js';
+import { findingText, type FingerprintEncoding, fingerprintKeys, githubCommand, gitlabIssues } from './vendor/spec-core/report/index.js';
 import { LENIENT } from './grammar.js';
 import { mergeLedgers, tallyLedger, type ScopeLedger } from './scope.js';
 import type {
@@ -80,11 +82,7 @@ export function shouldUseColor(
   flag: boolean | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  if (flag !== undefined) return flag;
-  if (env['NO_COLOR']) return false;
-  if (env['FORCE_COLOR']) return env['FORCE_COLOR'] !== '0' && env['FORCE_COLOR'] !== 'false';
-  if (env['TERM'] === 'dumb') return false;
-  return Boolean(stream.isTTY);
+  return useColor({ env, isTTY: stream.isTTY }, flag);
 }
 
 /**
@@ -109,10 +107,7 @@ export function shouldUseColor(
  * asks here (ADR-0014, amended 2026-10-12).
  */
 export function shouldUseAscii(env: NodeJS.ProcessEnv = process.env, platform = process.platform): boolean {
-  const asked = (env['SPEC_GUARD_ASCII'] ?? '').trim().toLowerCase();
-  if (asked !== '' && asked !== '0' && asked !== 'false') return true;
-  if (platform !== 'win32') return false;
-  return !env['WT_SESSION'] && !env['TERM_PROGRAM'];
+  return useAscii({ env, platform, variable: 'SPEC_GUARD_ASCII' });
 }
 
 /**
@@ -983,7 +978,7 @@ export function formatSarif(report: RunResult, options: { version?: string } = {
  * alert and opened a new one.
  */
 function invalidFingerprints(errors: readonly DirectiveError[]): string[] {
-  return occurrences(errorAnnotations(errors)).map(fingerprint);
+  return occurrences(errorAnnotations(errors)).map((key) => fingerprint([key]));
 }
 
 /**
@@ -1294,7 +1289,7 @@ export interface Annotation {
 
 /** A finding's message, and its hint after it when it has one. */
 function described(annotation: Annotation): string {
-  return annotation.hint === undefined ? annotation.message : `${annotation.message}. ${annotation.hint}`;
+  return findingText(annotation.message, annotation.hint);
 }
 
 /**
@@ -1311,43 +1306,33 @@ function described(annotation: Annotation): string {
  * findings with one identity, one ghost cited on two lines, are told apart by
  * the order they come in, each a finding of its own.
  */
+/**
+ * How guard writes an identity before it hashes it, as it always has: the
+ * parts joined by U+0000 (spec-core's `nul`). A change of way would reopen
+ * every GitLab issue once.
+ */
+// Stryker disable next-line StringLiteral: spec-core writes every encoding but "json" as "nul", so an empty one writes the same keys
+const ENCODING: FingerprintEncoding = 'nul';
+
 export function formatGitlab(annotations: readonly Annotation[]): string {
-  const identities = occurrences(annotations);
-  const issues = annotations.map((annotation, index) => ({
-    description: described(annotation),
-    check_name: annotation.rule,
-    fingerprint: createHash('sha256')
-      .update((identities[index] as readonly string[]).join('\u0000'))
-      .digest('hex'),
-    severity: annotation.severity,
-    location: { path: annotation.file, lines: { begin: Math.max(annotation.line, 1) } },
-  }));
+  const issues = gitlabIssues(
+    annotations.map((annotation) => ({ ...annotation, text: described(annotation) })),
+    (key) => createHash('sha256').update(key).digest('hex'),
+    ENCODING,
+  );
   return JSON.stringify(issues, null, 2);
 }
 
-/**
- * Each finding's identity, and for the second and later of those that share
- * one, the count of those before it: what a fingerprint is made of.
- */
-function occurrences(annotations: readonly Annotation[]): Array<readonly string[]> {
-  const seen = new Map<string, number>();
-  return annotations.map(({ identity }) => {
-    const key = identity.join('\u0000');
-    const repeat = seen.get(key) ?? 0;
-    seen.set(key, repeat + 1);
-    return repeat === 0 ? identity : [...identity, String(repeat)];
-  });
+/** What each finding's fingerprint is made of, as GitLab's is (spec-core's `nul` encoding). */
+function occurrences(annotations: readonly Annotation[]): string[] {
+  return fingerprintKeys(
+    annotations.map(({ identity }) => identity),
+    ENCODING,
+  );
 }
 
-/** A workflow command's message: `%`, and the line breaks that would end the command. */
-function escapeData(text: string): string {
-  return text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
-}
-
-/** A workflow command's property: as a message, and the `:` and `,` that would end the property. */
-function escapeProperty(text: string): string {
-  return escapeData(text).replace(/:/g, '%3A').replace(/,/g, '%2C');
-}
+/** GitHub's word for a level, as the family's: a `notice` is a note. */
+const GITHUB_LEVEL: Readonly<Record<Annotation['level'], 'error' | 'warning' | 'note'>> = { error: 'error', warning: 'warning', notice: 'note' };
 
 /**
  * Findings as GitHub Actions workflow commands, one line each, which a job's log
@@ -1356,9 +1341,9 @@ function escapeProperty(text: string): string {
  */
 export function formatGithub(annotations: readonly Annotation[]): string {
   return annotations
-    .map(
-      (annotation) =>
-        `::${annotation.level} file=${escapeProperty(annotation.file)},line=${Math.max(annotation.line, 1)},title=${escapeProperty(annotation.rule)}::${escapeData(described(annotation))}`,
+    .map((annotation) =>
+      // Each command ends in a line feed, and these are joined by one, as they always were.
+      githubCommand({ level: GITHUB_LEVEL[annotation.level], file: annotation.file, line: annotation.line, title: annotation.rule, text: described(annotation) }).slice(0, -1),
     )
     .join('\n');
 }

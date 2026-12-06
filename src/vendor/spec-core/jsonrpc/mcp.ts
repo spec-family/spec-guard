@@ -51,7 +51,7 @@ export interface ErrorObject {
   readonly data?: unknown;
 }
 
-/** Everything a server here writes. It never sends a request. */
+/** Everything a server here answers with. A request of its own goes out through {@link createClientRequester}. */
 export type OutgoingMessage =
   | { readonly jsonrpc: '2.0'; readonly id: RequestId; readonly result: JsonObject }
   | { readonly jsonrpc: '2.0'; readonly id?: RequestId; readonly error: ErrorObject };
@@ -346,6 +346,101 @@ export function createMcpServer(definition: McpServerDefinition): (message: unkn
           : { code: INTERNAL_ERROR, message: `Internal error: ${error instanceof Error ? error.message : String(error)}` };
       return { jsonrpc: '2.0', id, error: failure };
     }
+  };
+}
+
+/* ---------------------------------------------------------- client requests */
+
+/**
+ * Requests a server sends its client, such as `roots/list`, and the answers it
+ * waits for. Every message the client sends is read here first, by
+ * {@link ClientRequester.observe}: an answer to one of these requests is no
+ * one else's, and the server's handler would pass it over.
+ */
+export interface ClientRequester {
+  /**
+   * Reads a message before the server's handler does: `true` where it was the
+   * answer to a request of this requester's, which is then handled. Notes the
+   * capabilities the client declares, in `initialize` or in a request's `_meta`.
+   */
+  observe(message: unknown): boolean;
+  /** Whether the client has declared the capability, such as `roots`, in any message read so far. */
+  declares(capability: string): boolean;
+  /**
+   * Sends a request and waits for its answer: the result, or `null` for an
+   * error, a result that is no object, or no answer within the limit. It never
+   * rejects, so a tool falls back to what it knows without a request.
+   */
+  request(method: string, params?: JsonObject): Promise<JsonObject | null>;
+}
+
+export interface ClientRequesterOptions {
+  /** Sends one line, as `serveLines` is given its writer. */
+  readonly write: (line: string) => void;
+  /** Request ids are this and a count, strings, so none meets a number the client chose. */
+  readonly idPrefix: string;
+  /** How long a request waits before it answers `null`. */
+  readonly limitMs: number;
+  /**
+   * Calls `fire` after `ms`, and returns what cancels it: the caller's
+   * `setTimeout` and `clearTimeout`. Passed in, as `serveLines` is passed its
+   * byte source, so that the module reads no clock (ADR-0002).
+   */
+  readonly timer: (ms: number, fire: () => void) => () => void;
+}
+
+/** A requester that writes through `options.write`; see {@link ClientRequester}. */
+export function createClientRequester(options: ClientRequesterOptions): ClientRequester {
+  const declared = new Set<string>();
+  const waiting = new Map<string, (result: JsonObject | null) => void>();
+  let asked = 0;
+  const note = (capabilities: unknown): void => {
+    if (!isObject(capabilities)) return;
+    for (const [name, value] of Object.entries(capabilities)) if (isObject(value)) declared.add(name);
+  };
+  return {
+    observe(message) {
+      if (!isObject(message)) return false;
+      const params = message['params'];
+      if (isObject(params)) {
+        if (message['method'] === 'initialize') note(params['capabilities']);
+        const meta = params['_meta'];
+        if (isObject(meta)) note(meta[CLIENT_CAPABILITIES_KEY]);
+      }
+      if ('method' in message) return false;
+      const id = message['id'];
+      // Its ids are strings with the prefix, so an id of another type, read as
+      // a string, finds nothing waiting.
+      const settle = waiting.get(String(id));
+      if (settle === undefined) return false;
+      const answer = message['result'];
+      settle(isObject(answer) ? answer : null);
+      return true;
+    },
+    declares(capability) {
+      return declared.has(capability);
+    },
+    request(method, params) {
+      asked += 1;
+      const id = `${options.idPrefix}-${asked}`;
+      return new Promise((resolve) => {
+        // A timer fires later, never while it is being set, so `cancel` is
+        // there by the time anything settles.
+        const cancel = options.timer(options.limitMs, () => settle(null));
+        function settle(result: JsonObject | null): void {
+          waiting.delete(id);
+          cancel();
+          resolve(result);
+        }
+        waiting.set(id, settle);
+        try {
+          // A request without params leaves the key out, as JSON.stringify drops an undefined value.
+          options.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+        } catch {
+          settle(null);
+        }
+      });
+    },
   };
 }
 
