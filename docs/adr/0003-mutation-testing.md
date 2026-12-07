@@ -1558,6 +1558,38 @@ ran high where they were least measured: `runner.ts` and `text.ts` took 7m35s
 against 15.2 minutes, and `cli.ts` alone 8m18s against 15.1, so the next
 split starts from this run's logs rather than 398fe94's.
 
+### 0.36.0: the first on the family's gate, and the clock's loops ended
+
+CI's full run of 0699812 (run 47779318282), every mutant against
+`mutation-baseline.json`, came out at **99.34% over 18,144 mutants with 117
+survivors and 1 without coverage**. 188 of them were Timeouts of Stryker's
+hit counter, counted as caught, and 1 a Timeout of its clock, which is
+never caught; the 59 that a disable or a precise equivalence comment
+ignores are counted apart. Against 0.35.0's sweep of db398ad (run
+43457852467), 99.27% over 16,757 with 121 survivors and 1 without
+coverage, the release has 1,387 mutants more, those of round 30's pull
+requests:
+
+- no undetected mutant is new against the baseline, and six it holds are
+  gone, each a Timeout of the clock this run detected: five in
+  `src/comments.ts`, among them the scan's block emptied and
+  `index < source.length` made `>=`, and the flags `${flags}mv` made empty
+  in `src/dialect.ts`. The Timeout of the clock left, a string made `""` at
+  `src/comments.ts:266:12`, is one the baseline holds;
+- the baseline #150 recorded from a full run on main held 166 mutants, 122
+  undetected and 44 Timeouts of the clock. #151 to #156 and #160 made each
+  loop a mutant could keep going end, in the cycle report, the import
+  tokenizer, a scan's walk over its matches, the TOML front matter reader,
+  the walks back over a name and over spaces, and the comment scanner's
+  advance, so the baseline holds 125 at 0699812, 118 undetected and 7 of
+  the clock, and this run makes it 119;
+- the 117 survivors and the one without coverage are the 118 undetected
+  the baseline holds, the same 118 it held before the run.
+
+The round's pull requests before #144 were swept incrementally; from #144
+on, each ran the mutants of the lines it changed on the gate, which fails
+on one that no test detects and no comment explains.
+
 ### 0.35.0: an equivalent that was not, and five that are
 
 CI's full sweep of db398ad (run 43457852467) came out at **99.27% over

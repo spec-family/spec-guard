@@ -296,8 +296,8 @@ build fails if they stop being true. CI proves every one of those rules can
 fail, and `spec-guard cites` holds every ADR a comment in the code cites to
 existing and being in force.
 
-Line coverage is 100%, CI's last full mutation sweep killed 99.27% of 16,757
-mutants (0.35.0), and a pull request fails on a mutant of a line it changes
+Line coverage is 100%, CI's last full mutation run killed 99.34% of 18,144
+mutants (0.36.0), and a pull request fails on a mutant of a line it changes
 that no test detects and no comment explains
 ([ADR-0003](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0003-mutation-testing.md));
 [CONTRIBUTING.md](https://github.com/spec-family/spec-guard/blob/main/CONTRIBUTING.md)

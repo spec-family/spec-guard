@@ -10,7 +10,21 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
-## Unreleased
+## 0.36.0
+
+Round 30 renames and removes what round 29 froze: every JSON document
+drops `formatVersion` and is `schemaVersion` 2, and a run and `prove` list
+`findings` where they listed `errors`; a blind spot and a file over 20 MiB
+fail `--strict`; a target found only because the filesystem ignores case is
+missing, and one a link leads out of the root fails its rule; `-v` is
+`--version`; and a `deferred` document is not in force. The status is read
+where spec-graph reads it, a MADR 2 bullet included; `.lean` and `.php`
+files are read with comment profiles of their own; Lean 4 imports are read,
+under the family's `roots`; `prove --base` proves only the rules changed
+since a base; and an opt-in strict grammar reads directives one way, with
+what became of each in the JSON report. A structure rule reads a target
+that is a link inside the root, a lone CR ends a numbered line, and
+mutation testing runs on the family's gate.
 
 ### Breaking
 
