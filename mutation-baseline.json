@@ -276,14 +276,6 @@
   {
    "file": "src/engine.ts",
    "mutator": "BooleanLiteral",
-   "original": "!regex",
-   "replacement": "regex",
-   "kind": "clock",
-   "count": 1
-  },
-  {
-   "file": "src/engine.ts",
-   "mutator": "BooleanLiteral",
    "original": "true",
    "replacement": "false",
    "kind": "unexplained",
@@ -319,14 +311,6 @@
    "original": "!regex",
    "replacement": "false",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/engine.ts",
-   "mutator": "ConditionalExpression",
-   "original": "!regex",
-   "replacement": "true",
-   "kind": "clock",
    "count": 1
   },
   {
