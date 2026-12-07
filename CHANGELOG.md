@@ -156,6 +156,15 @@ is deprecated before it goes, is spec-core's
 
 ### Changed
 
+- **`findCitations` refuses a family id that the configuration would
+  refuse.** An id passed in `families` with no `{n}`, nothing before it,
+  or a digit beside it ends the check with a `CitesError` that names it,
+  such as `cites: "RFC" has no {n}: an id template says where the number
+  goes, as in ADR-{n}`, where such an id held the scan or read nothing. A
+  `.spec-guard.json` is unchanged: its ids were already refused as it
+  loaded (ADR-0017, amended 2026-12-07).
+  Upgrading: give every id you pass `{n}` once, with text before it, as in
+  `ADR-{n}`.
 - **A package's manifest holds no import.** An import rule over a package's
   folder no longer counts its manifest, lock or toolchain file as one whose
   imports were not read, so `--strict` passes over `lakefile.toml` and

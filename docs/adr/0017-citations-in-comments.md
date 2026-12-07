@@ -471,3 +471,24 @@ that must not fail, and that no report of a check that failed ends as one
 that passed, over each way of failing and each pair; and
 `tests/unmatched-specs.test.ts` holds the rows above through the command
 line.
+
+## Amended 2026-12-07: a family id is held to the template's rules wherever it comes from
+
+The configuration's `cites` ids were checked as the configuration loaded:
+an id needs `{n}` once, literal text before it, and no digit beside it. A
+caller of `findCitations` with its own `families`, and the families read
+off the specs, reached the scanner unchecked. Reading off the specs gives an
+id such as `ADR-{n}` only, but a caller's id was taken as written, and one
+with nothing before the number is a literal `indexOf` finds at the same
+place every time: a mutation run that left the derived id empty held the
+scan of every comment until Stryker's clock ended it.
+
+Every family is now held to the same rules before any file is read, and one
+that breaks them ends the check with a `CitesError` that names the id and
+says what is wrong, in the configuration's words after `cites: `. A
+project's configuration is unchanged: it was refused already, and no
+configuration or document of the family holds an id without `{n}`. A
+caller that passed such an id gets the error where it got a scan that never
+ended or read nothing, so this is a minor by spec-core's
+[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
+`tests/cites.test.ts` holds both refusals.

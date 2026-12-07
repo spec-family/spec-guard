@@ -898,6 +898,15 @@ describe('a scan', () => {
     );
   });
 
+  it('refuses a family id that says nothing of where the number goes, naming it, before any file is read', async () => {
+    await expect(cites({ 'docs/rfc/1-a.md': '', 'src/a.ts': '// RFC 1\n' }, { families: [{ id: 'RFC', files: 'docs/rfc/{n}-*.md' }] })).rejects.toThrow(
+      new CitesError('cites: "RFC" has no {n}: an id template says where the number goes, as in ADR-{n}'),
+    );
+    await expect(cites({}, { families: [{ id: '{n}', files: 'doc/adr/{n}-*.md' }] })).rejects.toThrow(
+      new CitesError('cites: "{n}" has nothing before {n}, so every number in every comment would be a citation'),
+    );
+  });
+
   it('gives the same answer every time, in path order', async () => {
     const files = { 'z.ts': '// ADR-0099\n', 'a/b.ts': '// ADR-0098\n', 'a.ts': '// ADR-0097\n', 'A.ts': '// ADR-0096\n' };
     const first = await cites(files);
