@@ -1,0 +1,61 @@
+name: Measure engines
+
+# ADR-0004's measurements of a change that reaches the engines: the scanner,
+# ripgrep and `auto`, each timed in this build and in another on the same
+# trees, the two taken in turn, and their answers held equal. A change to the
+# modules spec-core vendors here shows only in these: the comment lexer that
+# measure-lexer.yml times uses none of them. Run on a branch by hand and read
+# from the log; dispatched with `ref` set to the branch under change; never
+# on a laptop (the workspace's CI-first rule, 2026-11-11).
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: The spec-guard commit, branch or tag whose build the branch is compared with
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    # Where the mutation runs and the release were measured (spec-core's ADR-0008).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Build
+        run: npm run build
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.baseline }}
+          path: baseline
+          persist-credentials: false
+
+      # The baseline's src/, built by this checkout's compiler into its own dist/.
+      - name: Build the baseline
+        run: npx --no-install tsc -p baseline/tsconfig.build.json
+
+      # The ripgrep the suite runs, from @vscode/ripgrep's package for this platform.
+      - name: ripgrep
+        run: echo "SPEC_GUARD_RG=$(node -p "require('@vscode/ripgrep').rgPath")" >> "$GITHUB_ENV"
+
+      # One search for a word every file holds, so every engine reads every
+      # line: where spec-core's line table and scanner are paid for.
+      - name: One search
+        run: node scripts/bench-engines.mjs --old baseline/dist --new dist --sizes 100,1000 --lines 200 --common --runs 7
+
+      - name: Whole runs
+        if: ${{ !cancelled() }}
+        run: node scripts/bench-engines.mjs --old baseline/dist --new dist --run 8x1,1x16 --sizes 32,512 --runs 7

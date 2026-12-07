@@ -156,6 +156,6 @@ describe('when the gate runs', () => {
   it('has no other run of Stryker: no script or workflow starts one but through the vendored configuration', () => {
     const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
     expect(Object.entries(scripts).filter(([, script]) => /\bstryker\b/.test(script))).toEqual([['test:mutation', 'stryker run']]);
-    for (const name of ['ci.yml', 'mutation.yml', 'release.yml', 'measure-lexer.yml', 'mcp-registry.yml']) expect(read(`.github/workflows/${name}`), name).not.toMatch(/stryker run/);
+    for (const name of ['ci.yml', 'mutation.yml', 'release.yml', 'measure-lexer.yml', 'measure-engines.yml', 'mcp-registry.yml']) expect(read(`.github/workflows/${name}`), name).not.toMatch(/stryker run/);
   });
 });
