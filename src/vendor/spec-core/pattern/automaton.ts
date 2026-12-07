@@ -187,8 +187,11 @@ function close(
   into: number[],
 ): void {
   const { kinds, first, second } = automaton;
-  while (stack.length > 0) {
-    const state = stack.pop() as number;
+  // The stack is popped in the loop's header, so every turn takes a state off
+  // it whatever the body does, and the loop ends when it is empty: no mutant
+  // of the test or of the body keeps it going, where `stack.length >= 0`
+  // popped an empty stack for ever and an emptied body never popped.
+  for (let state = stack.pop(); state !== undefined; state = stack.pop()) {
     if (visited[state] === stamp) continue;
     visited[state] = stamp;
     switch (kinds[state]) {
@@ -234,9 +237,12 @@ export class Matcher {
     this.stamp += 1;
     close(automaton, this.stack, this.visited, this.stamp, this.live);
 
-    for (let i = 0; i < subject.length; i += 1) {
-      const point = subject.codePointAt(i) as number;
-      if (point > 0xffff) i += 1;
+    // The string's iterator takes the subject a code point at a time, as
+    // `codePointAt` with a step over the second half of a pair did: a pair is
+    // one point, and a lone surrogate is a point of its own, its code unit.
+    // It always ends, where the counter's `i -= 1` turned for ever.
+    for (const ch of subject) {
+      const point = ch.codePointAt(0)!;
       this.next.length = 0;
       this.stamp += 1;
       for (const state of this.live) {

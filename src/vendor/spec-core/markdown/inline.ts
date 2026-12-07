@@ -359,7 +359,8 @@ function unlink(list: Delimiters, delimiter: Delimiter): void {
  * whose parentheses balance, an optional title after a space, and `)`.
  */
 function linkTailEnd(source: string, open: number): number {
-  let at = skipSpaces(source, open + 1);
+  // `| 0` leaves `skipSpaces`' int alone and turns an `undefined` from it into 0, which `charCodeAt` would read as 0 while `at += 1` stayed `NaN`.
+  let at = skipSpaces(source, open + 1) | 0;
   if (source.charCodeAt(at) === LESS_THAN) {
     for (at += 1; source.charCodeAt(at) !== GREATER_THAN; at += source.charCodeAt(at) === BACKSLASH ? 2 : 1) {
       if (Number.isNaN(source.charCodeAt(at)) || source.charCodeAt(at) === LESS_THAN) return -1;
@@ -375,14 +376,16 @@ function linkTailEnd(source: string, open: number): number {
     }
     if (depth !== 0) return -1;
   }
-  const spaced = skipSpaces(source, at);
+  // `| 0` leaves `skipSpaces`' int alone and turns an `undefined` from it into 0, which `charCodeAt` would read as 0 while `at += 1` stayed `NaN`.
+  const spaced = skipSpaces(source, at) | 0;
   const quote = source.charCodeAt(spaced);
   if (spaced > at && (quote === DOUBLE_QUOTE || quote === SINGLE_QUOTE || quote === OPEN_PAREN)) {
     const close = quote === OPEN_PAREN ? CLOSE_PAREN : quote;
     for (at = spaced + 1; source.charCodeAt(at) !== close; at += source.charCodeAt(at) === BACKSLASH ? 2 : 1) {
       if (Number.isNaN(source.charCodeAt(at)) || (quote === OPEN_PAREN && source.charCodeAt(at) === OPEN_PAREN)) return -1;
     }
-    at = skipSpaces(source, at + 1);
+    // `| 0` leaves `skipSpaces`' int alone and turns an `undefined` from it into 0, which `charCodeAt` would read as 0 while `at += 1` stayed `NaN`.
+    at = skipSpaces(source, at + 1) | 0;
   } else at = spaced;
   return source.charCodeAt(at) === CLOSE_PAREN ? at + 1 : -1;
 }

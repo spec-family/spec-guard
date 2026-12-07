@@ -329,14 +329,23 @@ function readBrackets(layout: Layout, definitions: ReadonlyMap<string, Definitio
     let ends: Ends | null = null;
 
     // Spaces and tabs, and at most one line ending inside the paragraph. The
-    // character at `to` ends the paragraph's last line and is none of these.
+    // character at `to` ends the paragraph's last line and is none of these,
+    // so the walks stop there by themselves; `at < to` keeps a mutant of
+    // `isSpaceOrTab` that passes every character inside the paragraph, where
+    // it walked the rest of the document at every call.
     const skipSpace = (start: number): number => {
       let at = start;
-      while (isSpaceOrTab(structure, at)) at += 1;
+      // mutation-equivalent next-line ConditionalExpression `at < to` -> `true`: the character at `to` is no space or tab
+      // mutation-equivalent next-line EqualityOperator `at < to` -> `at <= to`: the character at `to` is no space or tab
+      while (at < to && isSpaceOrTab(structure, at)) at += 1;
+      // mutation-equivalent next-line ConditionalExpression `at < to` -> `true`: past the line ending at `to` the next line opens a block of its own: a `<` there finds no `>` before `to`, and none opens with `)`, a quote or `(`
+      // mutation-equivalent next-line EqualityOperator `at < to` -> `at <= to`: past the line ending at `to` the next line opens a block of its own: a `<` there finds no `>` before `to`, and none opens with `)`, a quote or `(`
       if (at < to) {
         if (structure.charCodeAt(at) === CR) at += 1;
         if (structure.charCodeAt(at) === LF) at += 1;
-        while (isSpaceOrTab(structure, at)) at += 1;
+        // mutation-equivalent next-line ConditionalExpression `at < to` -> `true`: the character at `to` is no space or tab
+        // mutation-equivalent next-line EqualityOperator `at < to` -> `at <= to`: the character at `to` is no space or tab
+        while (at < to && isSpaceOrTab(structure, at)) at += 1;
       }
       return at;
     };
@@ -481,7 +490,24 @@ function readBrackets(layout: Layout, definitions: ReadonlyMap<string, Definitio
     // therefore written with `Math.min`, as the walk's own end is (the header,
     // ADR-0007, 2026-11-08).
     let inside: { readonly end: number; readonly resume: number } | null = null;
-    while (Math.min(at, to) !== to) {
+    // Whether the walk goes on, asked before each turn. Each turn moves on,
+    // so how far the walk has reached, `reached`, grows from turn to turn, and a
+    // turn that has not moved it is the walk's fault: it fails here, where a
+    // loop without an end would hang the run. A turn that does nothing, a
+    // link's end read as `undefined` (no number is less than `NaN`), and a
+    // turn past `to` all fail it, and an emptied check ends the walk at once.
+    let before = from - 1;
+    const goesOn = (): boolean => {
+      const reached = Math.min(at, to);
+      // mutation-equivalent next-line ConditionalExpression `!(reached > before)` -> `false`: each turn moves on, so the check never holds
+      // mutation-equivalent next-line ConditionalExpression `reached > before` -> `true`: each turn moves on, so `reached > before` always holds
+      // mutation-equivalent next-line EqualityOperator `reached > before` -> `reached >= before`: each turn moves on, so `reached` never equals `before`
+      // mutation-equivalent next-line StringLiteral `` `internal: the link walk made no progress at ${at}` `` -> ```` `` ````: each turn moves on, so the error is never thrown
+      if (!(reached > before)) throw new Error(`internal: the link walk made no progress at ${at}`);
+      before = reached;
+      return reached !== to;
+    };
+    while (goesOn()) {
       if (inside !== null && Math.min(at, inside.end) === inside.end) {
         at = inside.resume;
         inside = null;
