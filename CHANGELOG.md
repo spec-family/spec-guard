@@ -209,6 +209,12 @@ is deprecated before it goes, is spec-core's
   in comments only.
   Development tooling only: nothing spec-guard checks or reports changed.
   Upgrading: nothing to do.
+- **`measure-engines.yml` measures a change against another build.** It
+  times the scanner, ripgrep and `auto` of the branch and of a baseline
+  commit, main by default, in turn on the same trees, and holds their
+  answers equal; `scripts/bench-engines.mjs` takes `--old` and `--new`
+  for it (ADR-0004, amended 2026-12-07). Development tooling only: nothing
+  spec-guard checks or reports changed. Upgrading: nothing to do.
 
 - **The loop a cycle report shows ends under every mutant.** The search
   walked back from the file that closes the loop through a record of where
