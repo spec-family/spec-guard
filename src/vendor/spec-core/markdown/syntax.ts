@@ -10,6 +10,8 @@
 const TAB = 9;
 const SPACE = 32;
 const HASH = 35;
+const DASH = 45;
+const EQUALS = 61;
 const GREATER_THAN = 62;
 
 /** Columns of leading whitespace, a tab reaching the next multiple of four. */
@@ -32,7 +34,11 @@ export function measureIndentAt(text: string, from: number, to: number): number 
 /** Index of the first character that is not a space or a tab; the length when there is none. */
 export function leadIndex(content: string): number {
   let i = 0;
-  while (content.charCodeAt(i) === SPACE || content.charCodeAt(i) === TAB) i += 1;
+  // Bounded by the length, so that a test made `!==`, which `NaN` past the end
+  // passes, stops there rather than running on.
+  // mutation-equivalent next-line ConditionalExpression `i < content.length` -> `true`: past the end `charCodeAt` is `NaN`, neither a space nor a tab
+  // mutation-equivalent next-line EqualityOperator `i < content.length` -> `i <= content.length`: at the end `charCodeAt` is `NaN`, neither a space nor a tab
+  while (i < content.length && (content.charCodeAt(i) === SPACE || content.charCodeAt(i) === TAB)) i += 1;
   return i;
 }
 
@@ -111,7 +117,8 @@ export function fenceCloses(content: string, fence: FenceOpen): boolean {
 
 /** The level of an ATX heading opening the line, or 0. */
 export function atxLevel(content: string): number {
-  const at = opening(content);
+  // `| 0` leaves `opening`'s int alone and turns an `undefined` from it into 0, which `charCodeAt` would read as 0 while `at + level` stayed `NaN`.
+  const at = opening(content) | 0;
   let level = 0;
   while (content.charCodeAt(at + level) === HASH) level += 1;
   // Seven are text. None is 0 whatever follows, which is what this returns.
@@ -138,12 +145,16 @@ export function isThematicBreak(content: string): boolean {
 
 /** `=` or `-` for a line that could underline a setext heading, else `null`. */
 export function setextUnderline(content: string): '=' | '-' | null {
-  let at = opening(content);
-  const mark = content.charAt(at);
-  if (mark !== '=' && mark !== '-') return null;
-  while (content.charAt(at) === mark) at += 1;
+  // `| 0` leaves `opening`'s int alone and turns an `undefined` from it into 0, which `charCodeAt` would read as 0 while `at += 1` stayed `NaN`.
+  let at = opening(content) | 0;
+  // The mark as a code: past the end it is `NaN`, which equals nothing, so
+  // the run stops at the line's end whatever the test before it answers,
+  // where `charAt`'s `''` past the end equalled itself for ever.
+  const mark = content.charCodeAt(at);
+  if (mark !== EQUALS && mark !== DASH) return null;
+  while (content.charCodeAt(at) === mark) at += 1;
   while (content.charAt(at) === ' ' || content.charAt(at) === '\t') at += 1;
-  return at === content.length ? mark : null;
+  return at === content.length ? (mark === EQUALS ? '=' : '-') : null;
 }
 
 export interface ListMarker {

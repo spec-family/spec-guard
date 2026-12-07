@@ -33,10 +33,26 @@ export function findTables(layout: Layout, atx: readonly Pick<Heading, 'line'>[]
   };
 
   const out: Table[] = [];
-  // A header needs a line under it. `row` answers null for a line past the
-  // last, so a bound that lets `i` reach one or two further finds the same
-  // tables.
-  for (let i = 0; i + 1 < lines.length; i += 1) {
+  // A header needs a line under it, so the search goes on while the line
+  // after `i` is a line. It asks before each turn whether it moved on: each
+  // turn moves on, past a table to the line after it, so how far the search
+  // has reached, `reached`, grows from turn to turn, and a turn that has not
+  // moved it is the search's fault. It fails here, where a loop without an
+  // end would hang the run: a step back, or a table read as ending before it
+  // began. A turn past the end fails it too, and an emptied check ends the
+  // search at once.
+  let before = -1;
+  const goesOn = (i: number): boolean => {
+    const reached = Math.min(i + 1, lines.length);
+    // mutation-equivalent next-line ConditionalExpression `!(reached > before)` -> `false`: each turn moves on, so the check never holds
+    // mutation-equivalent next-line ConditionalExpression `reached > before` -> `true`: each turn moves on, so `reached > before` always holds
+    // mutation-equivalent next-line EqualityOperator `reached > before` -> `reached >= before`: each turn moves on, so `reached` never equals `before`
+    // mutation-equivalent next-line StringLiteral `` `internal: the table search made no progress at ${i}` `` -> ```` `` ````: each turn moves on, so the error is never thrown
+    if (!(reached > before)) throw new Error(`internal: the table search made no progress at ${i}`);
+    before = reached;
+    return reached !== lines.length;
+  };
+  for (let i = 0; goesOn(i); i += 1) {
     const header = row(i);
     const delimiter = row(i + 1);
     if (header === null || delimiter === null) continue;

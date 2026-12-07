@@ -71,7 +71,8 @@ export function findAtxHeadings(layout: Layout): Unanchored[] {
   const out: Unanchored[] = [];
   const strip = commentStripper(layout);
   for (const line of layout.lines) {
-    const level = atxLevel(line.content);
+    // `| 0` leaves `atxLevel`'s 0 to 6 alone and turns an `undefined` from it into 0, where it made `opened` `NaN`.
+    const level = atxLevel(line.content) | 0;
     if (level === 0 || !visibleLead(layout, line)) continue;
     const opened = line.contentStart + leadIndex(line.content) + level;
     const [textStart, textEnd] = atxText(layout.prose, opened, line.end);

@@ -51,5 +51,11 @@ export function visibleLead(layout: Layout, line: ScannedLine): boolean {
 /** Whether the character at an offset of a text is a space or a tab. */
 export function isSpaceOrTab(text: string, at: number): boolean {
   const ch = text.charCodeAt(at);
-  return ch === 32 || ch === 9;
+  // `ch >= 0` is false for `NaN`, what `charCodeAt` answers outside the text
+  // on either side, so a loop over this stops at either end even when a test
+  // is made `!==`, which `NaN` passes: headings walk back from a line's end
+  // with no bound but this.
+  // mutation-equivalent next-line ConditionalExpression `ch >= 0` -> `true`: `NaN` is neither a space nor a tab
+  // mutation-equivalent next-line EqualityOperator `ch >= 0` -> `ch > 0`: 0 is neither a space nor a tab
+  return ch >= 0 && (ch === 32 || ch === 9);
 }

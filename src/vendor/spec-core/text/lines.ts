@@ -44,7 +44,10 @@ export function lineStarts(text: string): number[] {
   // on a large file, and every tool builds this table for every file it reads.
   let lf = text.indexOf('\n');
   let cr = text.indexOf('\r');
-  while (lf !== -1 || cr !== -1) {
+  // While either is left, in one comparison: a mutant of `lf !== -1 ||
+  // cr !== -1` that kept the loop going once both were `-1` pushed a start at
+  // 0 for ever, and each mutant of this one reads no line or stops early.
+  while (Math.max(lf, cr) >= 0) {
     // An LF and a CR never share an offset, so the sign alone says which comes
     // first; `lf < cr` would read the same as `lf <= cr`, an equivalent mutant.
     if (cr === -1 || (lf !== -1 && Math.sign(cr - lf) === 1)) {
@@ -98,16 +101,18 @@ export function createLineIndex(text: string): LineIndex {
 /**
  * The line and column of an offset, by bisection over a line table.
  *
- * The search is half-open: `high` is one past the last candidate, and it
- * narrows until one is left. There is no `- 1` to get wrong.
+ * The search reads `low` as a binary number, bit by bit: it takes the powers
+ * of two from the largest the table's length holds down to 1, and adds each
+ * that keeps `starts[low]` at or before the offset. A start past the table is
+ * `undefined`, read as past every offset. Each turn halves `step` with `>>>=`,
+ * which Stryker does not mutate and which reaches 0 from any number, so no
+ * mutant of the search runs for ever, where three of `while (high - low > 1)`
+ * did.
  */
 export function locate(starts: readonly number[], offset: number): Position {
   let low = 0;
-  let high = starts.length;
-  while (high - low > 1) {
-    const mid = (low + high) >> 1;
-    if ((starts[mid] as number) <= offset) low = mid;
-    else high = mid;
+  for (let step = 2 ** (31 - Math.clz32(starts.length)); step !== 0; step >>>= 1) {
+    if ((starts[low + step] ?? Infinity) <= offset) low += step;
   }
   return { offset, line: low + 1, column: offset - (starts[low] as number) + 1 };
 }

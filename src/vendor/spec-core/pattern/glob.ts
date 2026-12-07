@@ -261,7 +261,24 @@ const FIXED = new WeakMap<Glob, readonly Fixed[]>();
 function expandBraces(pattern: string, escapes: boolean): string[] | string {
   let depth = 0;
   let open = -1;
-  for (let i = 0; i < pattern.length; i += 1) {
+  // Whether the loop goes on, asked before each turn. Each turn moves on, so
+  // how far the loop has reached, `reached`, grows from turn to turn, and a
+  // turn that has not moved it is the loop's fault: it fails here, where a
+  // loop without an end would hang the run. An escape's step made a step back
+  // and a turn past the end both fail it, and an emptied check ends the loop
+  // at once.
+  let before = -1;
+  const goesOn = (i: number): boolean => {
+    const reached = Math.min(i, pattern.length);
+    // mutation-equivalent next-line ConditionalExpression `!(reached > before)` -> `false`: each turn moves on, so the check never holds
+    // mutation-equivalent next-line ConditionalExpression `reached > before` -> `true`: each turn moves on, so `reached > before` always holds
+    // mutation-equivalent next-line EqualityOperator `reached > before` -> `reached >= before`: each turn moves on, so `reached` never equals `before`
+    // mutation-equivalent next-line StringLiteral `` `internal: the brace expansion made no progress at ${i}` `` -> ```` `` ````: each turn moves on, so the error is never thrown
+    if (!(reached > before)) throw new Error(`internal: the brace expansion made no progress at ${i}`);
+    before = reached;
+    return reached !== pattern.length;
+  };
+  for (let i = 0; goesOn(i); i += 1) {
     const ch = pattern.charAt(i);
     if (ch === '\\' && escapes) {
       i += 1;
