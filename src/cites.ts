@@ -532,6 +532,12 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
 
   const families: ResolvedFamily[] = [];
   for (const family of declared) {
+    // The configuration's ids are held to this as it loads; a caller's own
+    // `families` and the ids derived from the specs are held here, before
+    // a template that says nothing of where the number goes is read as one:
+    // an empty id held a scan of every comment.
+    const refused = citeIdError(family.id);
+    if (refused !== null) throw new CitesError(`cites: ${refused}`);
     const documents = await findDocuments(family, root, io, defaultSkips);
     if (documents.size === 0) {
       throw new CitesError(

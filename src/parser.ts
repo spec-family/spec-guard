@@ -1196,23 +1196,24 @@ function firstLine(source: string, at: number): string {
 function unclosedDirective(source: string, view: string, from: number, starts: readonly number[], context: ParseContext): (DirectiveComment & { at: number }) | undefined {
   const shape = new RegExp(DIRECTIVE_SHAPE_RE.source, 'g');
   shape.lastIndex = from;
-  let match: RegExpExecArray | null;
-  let kind: string;
-  do {
-    match = shape.exec(view);
-    if (match === null) return undefined;
-    kind = match[1]!.toLowerCase();
-  } while (!kind.startsWith('assert') && !kind.startsWith('spec-'));
-  const { line, column } = locate(starts, match.index);
-  return {
-    at: match.index,
-    location: { file: context.file, relativeFile: context.relativeFile, line, column },
-    kind,
-    attributes: [],
-    raw: firstLine(source, match.index),
-    strict: 'it is never closed: close it with -->',
-    notRead: NEVER_CLOSED,
-  };
+  // `matchAll` starts where `lastIndex` is, and refuses a pattern without
+  // `g` with a TypeError, where `exec` would answer its first match for
+  // ever and this walk never end.
+  for (const match of view.matchAll(shape)) {
+    const kind = match[1]!.toLowerCase();
+    if (!kind.startsWith('assert') && !kind.startsWith('spec-')) continue;
+    const { line, column } = locate(starts, match.index);
+    return {
+      at: match.index,
+      location: { file: context.file, relativeFile: context.relativeFile, line, column },
+      kind,
+      attributes: [],
+      raw: firstLine(source, match.index),
+      strict: 'it is never closed: close it with -->',
+      notRead: NEVER_CLOSED,
+    };
+  }
+  return undefined;
 }
 
 const BLOCKS: Readonly<Record<Block['kind'], MaskedContext>> = { fenced: 'fenced code', indented: 'indented code', html: 'raw HTML' };

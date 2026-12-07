@@ -34,14 +34,6 @@
    "count": 2
   },
   {
-   "file": "src/cites.ts",
-   "mutator": "StringLiteral",
-   "original": "`${prefix}${NUMBER}`",
-   "replacement": "``",
-   "kind": "clock",
-   "count": 1
-  },
-  {
    "file": "src/claims.ts",
    "mutator": "ArithmeticOperator",
    "original": "scan.index.lineStart(directive.location.line) + directive.location.column - 1",
@@ -735,14 +727,6 @@
    "original": "scan.text.slice(0, block.bodyStart)",
    "replacement": "scan.text",
    "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/parser.ts",
-   "mutator": "StringLiteral",
-   "original": "'g'",
-   "replacement": "\"\"",
-   "kind": "clock",
    "count": 1
   },
   {
