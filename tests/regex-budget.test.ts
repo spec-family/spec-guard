@@ -77,6 +77,34 @@ describe('a regex rule stopped on a file', () => {
     });
   }
 
+  it('is stopped at its budget, however long its match would have run', async () => {
+    // The trap below answers the same question, but a scanner that left a
+    // regex rule unbudgeted would hold it for a minute or more before any
+    // assertion could fail. Here the match is held past the budget by a
+    // clock instead: half a second over, stopped at the budget, and over
+    // within seconds where nothing stops it.
+    const SLOW = 'slowmatch';
+    const exec = RegExp.prototype.exec;
+    RegExp.prototype.exec = function (this: RegExp, text: string) {
+      if (this.source.includes(SLOW)) {
+        const until = performance.now() + regexBudget(0) + 500;
+        while (performance.now() < until);
+      }
+      return exec.call(this, text);
+    };
+    try {
+      const report = await runSpecGuard({
+        patterns: ['docs/adr.md'],
+        root: ROOT,
+        io: memoryIo(ROOT, { 'docs/adr.md': `# ADR\n\n<!-- @assert-absence symbol="${SLOW}" regex="true" target="src" -->\n`, 'src/held.txt': 'b\n' }),
+        engine: 'javascript',
+      });
+      expect(report.results[0]!.scope.skipped).toEqual([{ path: 'src/held.txt', reason: 'timed-out' }]);
+    } finally {
+      RegExp.prototype.exec = exec;
+    }
+  });
+
   it('names the file as a gap, which --strict fails on, and the run ends', async () => {
     const plain = await run(false);
     const strict = await run(true);
