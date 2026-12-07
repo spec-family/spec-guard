@@ -530,3 +530,25 @@ that differ, a program that is not ripgrep and a pattern ripgrep cannot read,
 are each said, in the order they were met. `reportRun` in `src/runner.ts`
 does it, so the engine's own list, which the package exposes as `fallbacks`,
 still holds one entry for each search group that fell back.
+
+## Amended 2026-12-07: a change is measured against another build, in Actions
+
+The tables above measured one build. A change that reaches the engines,
+above all one to the modules spec-core vendors here, is measured against
+the build it changes: `scripts/bench-engines.mjs --old <dist> --new <dist>`
+takes each engine of the old build in turn with the same engine of the new
+one, on the same trees, holds their answers equal, and gives each row the
+change. `measure-engines.yml`, dispatched on the branch with `baseline` set
+to the commit it changes (main by default), builds that commit's `src/` with
+the branch's compiler and runs it for one search of a word every file holds,
+100 and 1,000 files of 200 lines, and for whole runs of `8x1` and `1x16`
+over 32 and 512 files a target, seven runs each, on `ubuntu-24.04`. It runs
+only there, never on a laptop. A change more than 5% slower in an engine,
+beyond the runs' noise, is revisited before it merges.
+
+Without `--old` and `--new`, the script measures `dist/` as before.
+
+The line table vendored with #143 slowed the scanner by 22% to 35% in this
+benchmark alone, until spec-core #93 replaced it. The comment lexer that
+`measure-lexer.yml` times uses none of spec-core's modules, and spec-core's
+own benchmark measures its scanner, not the engines around it.

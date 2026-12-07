@@ -9,6 +9,7 @@
  *
  *   node scripts/bench-engines.mjs [--sizes 10,100,1000] [--runs 5] [--lines 40] [--common]
  *   node scripts/bench-engines.mjs --run 8x1,1x16 [--sizes 32,512] [--runs 5] [--lines 40]
+ *   node scripts/bench-engines.mjs --old <dist> --new <dist> [any of the above]
  *
  * Without `--run`, one literal search over a tree of each size, asked of each
  * engine directly. `--common` searches for a word every file holds, so
@@ -22,17 +23,20 @@
  * Every figure is a median, the engines taken in turn so that a busy stretch
  * slows all three. `auto` is timed beside the two it chooses between, with the
  * engine it chose. ripgrep is `SPEC_GUARD_RG`, or `rg` on PATH. ADR-0004.
+ *
+ * With `--old` and `--new`, two builds of spec-guard, each a `dist/`, run on
+ * the same trees, each engine of one taken in turn with the same engine of the
+ * other, and each row says how much longer or shorter the new build took. The
+ * two must answer the same. `measure-engines.yml` measures a change so in
+ * Actions, never on a laptop (the workspace's CI-first rule, 2026-11-11).
+ * Without them, the build is `dist/`.
  */
 
 import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import { javascriptEngine, resolveEngine, SMALL_TREE_BUDGET } from '../dist/engine.js';
-import { runSpecGuard } from '../dist/runner.js';
-import { DEFAULT_SCOPE } from '../dist/scope.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRATCH = path.join(ROOT, 'tests', 'fixtures', '.tmp', `bench-engines-${process.pid}`);
@@ -40,8 +44,10 @@ const FILES_PER_DIRECTORY = 25;
 const SPEC = 'docs/rules.md';
 
 function parseArgs(argv) {
-  const options = { sizes: null, runs: 5, lines: 40, common: false, layouts: [] };
+  const options = { sizes: null, runs: 5, lines: 40, common: false, layouts: [], old: null, new: null };
   for (let index = 0; index < argv.length; index++) {
+    if (argv[index] === '--old') options.old = argv[++index];
+    if (argv[index] === '--new') options.new = argv[++index];
     if (argv[index] === '--sizes') options.sizes = argv[++index].split(',').map(Number);
     if (argv[index] === '--runs') options.runs = Number(argv[++index]);
     if (argv[index] === '--lines') options.lines = Number(argv[++index]);
@@ -147,15 +153,62 @@ function verdict(times) {
   return javascript < ripgrep ? `scanner, ${(ripgrep / javascript).toFixed(1)}x` : `ripgrep, ${(javascript / ripgrep).toFixed(1)}x`;
 }
 
+const ENGINES = ['javascript', 'ripgrep', 'auto'];
+
+/** How much longer the new build took than the old, as a signed percentage. */
+const change = (old, current) => {
+  const percent = ((current - old) / old) * 100;
+  return `${percent >= 0 ? '+' : ''}${percent.toFixed(1)}%`;
+};
+
+/** The modules of a build's `dist/` the measurements call. */
+async function load(dist) {
+  const at = (name) => pathToFileURL(path.resolve(dist, name)).href;
+  const [engine, runner, scope] = await Promise.all([import(at('engine.js')), import(at('runner.js')), import(at('scope.js'))]);
+  return {
+    javascriptEngine: engine.javascriptEngine,
+    resolveEngine: engine.resolveEngine,
+    SMALL_TREE_BUDGET: engine.SMALL_TREE_BUDGET,
+    runSpecGuard: runner.runSpecGuard,
+    DEFAULT_SCOPE: scope.DEFAULT_SCOPE,
+  };
+}
+
+/**
+ * The piece of work of each engine of each build, keyed by engine and then by
+ * build, so that each engine of the old build is taken in turn with the same
+ * engine of the new one.
+ */
+function workOf(builds, of) {
+  const work = {};
+  for (const engine of ENGINES) for (const build of builds) work[`${engine}${build.key}`] = of(build, engine);
+  return work;
+}
+
+/** The columns after a row's sizes: each engine's time, or each engine's time in each build and the change. */
+function headings(builds) {
+  if (builds.length === 1) return [['scanner', 'ripgrep', 'auto', 'auto chose', 'faster'], ['---:', '---:', '---:', '---', '---']];
+  const names = { javascript: 'scanner', ripgrep: 'ripgrep', auto: 'auto' };
+  const cells = ENGINES.flatMap((engine) => [`${names[engine]}, old`, 'new', 'change']);
+  return [[...cells, 'auto chose'], [...cells.map(() => '---:'), '---']];
+}
+
+function cells(builds, times, answers) {
+  if (builds.length === 1) return [ms(times.javascript), ms(times.ripgrep), ms(times.auto), answers.auto.engine, verdict(times)];
+  const timed = ENGINES.flatMap((engine) => [ms(times[`${engine} old`]), ms(times[`${engine} new`]), change(times[`${engine} old`], times[`${engine} new`])]);
+  return [...timed, answers['auto new'].engine];
+}
+
 /** One literal search over `src`, asked of each engine directly. */
-async function benchSearches(options, ripgrep) {
+async function benchSearches(options, builds) {
   console.log(`\n### One search over src${options.common ? ', for a word every file holds' : ''} (${options.lines} lines a file)\n`);
-  row(['files', 'size', 'scanner', 'ripgrep', 'auto', 'auto chose', 'faster']);
-  row(['---:', '---:', '---:', '---:', '---:', '---', '---']);
+  const [titles, alignment] = headings(builds);
+  row(['files', 'size', ...titles]);
+  row(['---:', '---:', ...alignment]);
   for (const files of options.sizes) {
     const root = path.join(SCRATCH, `search-${files}`);
     const bytes = await makeTree(root, 1, files, options.lines);
-    const request = {
+    const request = (build) => ({
       root,
       symbol: options.common ? 'export' : 'Sentinel0_0',
       targets: ['src'],
@@ -166,29 +219,33 @@ async function benchSearches(options, ripgrep) {
         globs: [],
         excludeGlobs: [],
         ignoreComments: false,
-        scope: DEFAULT_SCOPE,
+        scope: build.modules.DEFAULT_SCOPE,
         excludeFiles: new Set(),
       },
-    };
-    const { times, answers } = await timeInTurn(options.runs, {
-      javascript: () => javascriptEngine.search(request),
-      ripgrep: () => ripgrep.search(request),
-      // A new one each time: an adaptive engine keeps its probe of a tree.
-      auto: async () => (await resolveEngine('auto')).search(request),
     });
+    const { times, answers } = await timeInTurn(
+      options.runs,
+      workOf(builds, (build, engine) => {
+        if (engine === 'javascript') return () => build.modules.javascriptEngine.search(request(build));
+        if (engine === 'ripgrep') return () => build.ripgrep.search(request(build));
+        // A new one each time: an adaptive engine keeps its probe of a tree.
+        return async () => (await build.modules.resolveEngine('auto')).search(request(build));
+      }),
+    );
     const counts = new Set(Object.values(answers).map((answer) => answer.count));
-    if (counts.size !== 1) throw new Error(`the engines disagree over ${files} files: ${JSON.stringify([...counts])}`);
-    row([files, size(bytes), ms(times.javascript), ms(times.ripgrep), ms(times.auto), answers.auto.engine, verdict(times)]);
+    if (counts.size !== 1) throw new Error(`the engines${builds.length === 1 ? '' : ' and builds'} disagree over ${files} files: ${JSON.stringify([...counts])}`);
+    row([files, size(bytes), ...cells(builds, times, answers)]);
     await fs.rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
 /** A run of `groups` targets, `rules` rules on each, over trees of each size. */
-async function benchRuns(options, layout) {
+async function benchRuns(options, layout, builds) {
   const { groups, rules } = layout;
   console.log(`\n### A run of ${groups * rules} rules: ${groups} ${groups === 1 ? 'target' : 'targets'}, ${rules} on each (${options.lines} lines a file)\n`);
-  row(['files a target', 'files', 'size', 'scanner', 'ripgrep', 'auto', 'auto chose', 'faster']);
-  row(['---:', '---:', '---:', '---:', '---:', '---:', '---', '---']);
+  const [titles, alignment] = headings(builds);
+  row(['files a target', 'files', 'size', ...titles]);
+  row(['---:', '---:', '---:', ...alignment]);
   for (const files of options.sizes) {
     const root = path.join(SCRATCH, `run-${groups}x${rules}-${files}`);
     const bytes = await makeTree(root, groups, files, options.lines);
@@ -201,41 +258,51 @@ async function benchRuns(options, layout) {
     await fs.mkdir(path.join(root, 'docs'), { recursive: true });
     await fs.writeFile(path.join(root, SPEC), `# Rules\n\n${directives.join('\n')}\n`, 'utf8');
 
-    const run = (engine) => () => runSpecGuard({ patterns: [SPEC], root, engine });
-    const { times, answers } = await timeInTurn(options.runs, {
-      javascript: run('javascript'),
-      ripgrep: run('ripgrep'),
-      auto: run('auto'),
-    });
+    const { times, answers } = await timeInTurn(
+      options.runs,
+      workOf(builds, (build, engine) => () => build.modules.runSpecGuard({ patterns: [SPEC], root, engine })),
+    );
     for (const [engine, answer] of Object.entries(answers)) {
       const { total, passed } = answer.summary;
       if (!answer.ok || total !== groups * rules || passed !== total) {
         throw new Error(`${engine} over ${groups}x${rules} at ${files} files: ${JSON.stringify(answer.summary)} ${JSON.stringify(answer.warnings)}`);
       }
     }
-    row([files, groups * files, size(bytes), ms(times.javascript), ms(times.ripgrep), ms(times.auto), answers.auto.engine, verdict(times)]);
+    row([files, groups * files, size(bytes), ...cells(builds, times, answers)]);
     await fs.rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
 const options = parseArgs(process.argv.slice(2));
-const binary = process.env.SPEC_GUARD_RG || 'rg';
-const ripgrep = await resolveEngine('ripgrep').catch(() => null);
-if (!ripgrep) {
-  console.error('ripgrep is not available; set SPEC_GUARD_RG or install rg.');
+if ((options.old === null) !== (options.new === null)) {
+  console.error('--old and --new name two builds to compare, and come together.');
   process.exit(2);
 }
+const dists = options.old === null ? [{ key: '', dist: path.join(ROOT, 'dist') }] : [{ key: ' old', dist: options.old }, { key: ' new', dist: options.new }];
+const builds = [];
+for (const { key, dist } of dists) {
+  const modules = await load(dist);
+  const ripgrep = await modules.resolveEngine('ripgrep').catch(() => null);
+  if (!ripgrep) {
+    console.error('ripgrep is not available; set SPEC_GUARD_RG or install rg.');
+    process.exit(2);
+  }
+  builds.push({ key, dist, modules, ripgrep });
+}
+const binary = process.env.SPEC_GUARD_RG || 'rg';
+const budget = builds.at(-1).modules.SMALL_TREE_BUDGET;
 
 const cpus = os.cpus();
 console.log(`platform: ${process.platform} ${os.release()} ${process.arch}, ${cpus[0]?.model.trim() ?? 'unknown'} x${cpus.length}`);
 console.log(`node: ${process.version}  ripgrep: ${await ripgrepVersion(binary)} (${binary})`);
 console.log(`starting ripgrep: ${ms(await spawnFloor(binary))} (median of 20)`);
-console.log(`auto scans in process up to ${SMALL_TREE_BUDGET.maxFiles} files and ${size(SMALL_TREE_BUDGET.maxBytes)}`);
-console.log(`runs: ${options.runs} (median, engines in turn)`);
+if (builds.length > 1) console.log(`builds: old ${options.old}, new ${options.new}`);
+console.log(`auto scans in process up to ${budget.maxFiles} files and ${size(budget.maxBytes)}${builds.length > 1 ? ' (the new build)' : ''}`);
+console.log(`runs: ${options.runs} (median, engines${builds.length > 1 ? ' and builds' : ''} in turn)`);
 
 try {
-  if (options.layouts.length === 0) await benchSearches(options, ripgrep);
-  for (const layout of options.layouts) await benchRuns(options, layout);
+  if (options.layouts.length === 0) await benchSearches(options, builds);
+  for (const layout of options.layouts) await benchRuns(options, layout, builds);
 } finally {
   await fs.rm(SCRATCH, { recursive: true, force: true, maxRetries: 3 });
 }
