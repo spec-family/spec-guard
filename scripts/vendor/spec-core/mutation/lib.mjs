@@ -125,6 +125,140 @@ export function isWorkerCrash(m) {
   return workerCrash(m) !== undefined;
 }
 
+// --------------------------------------------------------------------------------- time stops
+
+// A verdict on time alone is a question, not an answer (dev-method 1.8.0, mutation-testing part 1;
+// docs/adr/0010-the-family-mutation-gate.md, 2026-12-12). A full run ends a few mutants on
+// Stryker's clock, a different few each run, though each dies within a second when it runs alone:
+// how long a run takes depends on the runner, on the three mutants beside it and on which worker
+// it lands in. So a shard reruns each of its time stops before it reports, alone, in the same
+// instrumented code, with every limit four times wider, and the rerun's result is the mutant's.
+
+/** The environment variable that names the confirm pass's incremental file, set only in that pass. */
+export const CONFIRM_FILE_ENV = 'MUTATION_CONFIRM_FILE';
+/** The environment variable that multiplies every time limit: Stryker's clock here, a test's in each tool's vitest.mutation.config.ts. */
+export const LIMIT_FACTOR_ENV = 'MUTATION_LIMIT_FACTOR';
+/** How much wider the confirm pass makes every limit, as `CONFIRM_FACTOR` in .github/workflows/mutation.yml: dev-method's example. */
+export const CONFIRM_FACTOR = 4;
+/** The mutants the confirm pass runs at once, as `CONFIRM_CONCURRENCY` in the workflow: one, so no rerun shares the runner. */
+export const CONFIRM_CONCURRENCY = 1;
+/** Where a shard's first pass writes Stryker's JSON report, relative to the tool's root. */
+export const FIRST_REPORT = 'reports/mutation-run/mutation.json';
+/** Where the confirm pass writes its own, so the first pass's stays until the two are merged. */
+export const CONFIRM_REPORT = 'reports/mutation-confirm/mutation.json';
+/** Stryker's defaults, which a tool's configuration may leave unset. */
+export const STRYKER_TIMEOUT_MS = 5000;
+export const STRYKER_TIMEOUT_FACTOR = 1.5;
+
+/**
+ * vitest's message for a test or a hook stopped by its own limit (`run.*.js` in vitest's dist),
+ * which Stryker's vitest runner reports as Killed with that message as the reason: a failed test,
+ * whatever failed it (`convertTaskStateToTestStatus` in @stryker-mutator/vitest-runner,
+ * `toMutantRunResult` in @stryker-mutator/api). tests/mutation-gate.test.ts holds it to the
+ * template in the installed vitest.
+ */
+export const TIME_LIMIT_REASON = /^(?:Test|Hook) timed out in \d+ms\b/;
+
+/** The factor every time limit is multiplied by, from the environment: a whole number from 1, and 1 where none is set. */
+export function limitFactor(env) {
+  const value = env[LIMIT_FACTOR_ENV];
+  if (value === undefined || value === '') return 1;
+  if (!/^[1-9]\d{0,2}$/.test(value)) throw new Error(`${LIMIT_FACTOR_ENV} must be a whole number from 1 to 999, and is ${JSON.stringify(value)}`);
+  return Number(value);
+}
+
+/** Whether a mutant was killed by a test's or a hook's own time limit, with no assertion failing. */
+export function isTimeLimitKill(m) {
+  return m.status === 'Killed' && typeof m.reason === 'string' && TIME_LIMIT_REASON.test(m.reason);
+}
+
+/**
+ * Whether a shard's first pass leaves a mutant to confirm: a Timeout of the clock, which would fail
+ * the gate or stand undetected, and a kill on a test's time limit of a mutant a precise
+ * equivalence comment names, which would refute the comment. The other kills on a time limit stay
+ * kills, unconfirmed and listed: they change no verdict, and rerunning each at four times its
+ * limit would cost about an hour of a harness run.
+ */
+export function toConfirm(m, equivalentKeys) {
+  return (m.status === 'Timeout' && timeoutKind(m) === 'clock') || (isTimeLimitKill(m) && equivalentKeys.has(mutantKey(m)));
+}
+
+/**
+ * What a Killed mutant's kill rests on: `assertion`; `test limit`, a test's own limit and no
+ * assertion, unconfirmed; `rerun`, a time stop of the first pass that the rerun killed by an
+ * assertion; `confirmed-time`, one the rerun stopped on a limit four times wider. Undefined for
+ * every other status.
+ */
+export function killEvidence(m) {
+  if (m.status !== 'Killed') return undefined;
+  const timed = isTimeLimitKill(m);
+  if (m.confirm?.outcome === 'rerun') return timed ? 'confirmed-time' : 'rerun';
+  return timed ? 'test limit' : 'assertion';
+}
+
+/** A Stryker JSON report's mutants, each with its file's name, by mutantKey. */
+function reportMutants(report) {
+  const byKey = new Map();
+  for (const [name, entry] of Object.entries(report.files ?? {})) {
+    for (const raw of entry.mutants ?? []) byKey.set(mutantKey(fromReport(name, raw)), { name, raw });
+  }
+  return byKey;
+}
+
+/**
+ * The confirm set of a shard's first-pass report: the key of each mutant to confirm, with its
+ * first result. `equivalentKeys` holds the mutantKey of each mutant a precise comment names.
+ */
+export function confirmSet(report, equivalentKeys) {
+  const set = [];
+  for (const [key, { name, raw }] of reportMutants(report)) {
+    const m = fromReport(name, raw);
+    if (m.status !== 'Ignored' && toConfirm(m, equivalentKeys)) set.push({ key, status: m.status, reason: m.reason ?? null });
+  }
+  return set.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/**
+ * The first pass's report less the mutants of `keys`, as the confirm pass's incremental file:
+ * Stryker reuses the result of every mutant it finds there and runs each it does not, so the
+ * confirm pass runs exactly those, among the same mutants placed in the same code. An ignorer
+ * could not narrow it: Stryker places no mutant an ignorer ignores, which would change the code.
+ */
+export function withoutMutants(report, keys) {
+  const drop = new Set(keys);
+  const files = {};
+  for (const [name, entry] of Object.entries(report.files ?? {})) {
+    files[name] = { ...entry, mutants: (entry.mutants ?? []).filter((raw) => !drop.has(mutantKey(fromReport(name, raw)))) };
+  }
+  return { ...report, files };
+}
+
+/**
+ * The shard's report with each confirmed mutant's result taken from the confirm pass, marked with
+ * its first result. A mutant the confirm pass left no result for (it was stopped at its step's
+ * limit, failed, or left the mutant Pending) keeps its first result, marked `unfinished`: the
+ * confirm pass turns a time stop into a verdict or leaves it as it was, and never hides one.
+ */
+export function mergeConfirmed(first, second, set, factor) {
+  const rerun = second ? reportMutants(second) : new Map();
+  const wanted = new Map(set.map((s) => [s.key, s]));
+  const files = {};
+  for (const [name, entry] of Object.entries(first.files ?? {})) {
+    files[name] = {
+      ...entry,
+      mutants: (entry.mutants ?? []).map((raw) => {
+        const key = mutantKey(fromReport(name, raw));
+        if (!wanted.has(key)) return raw;
+        const firstResult = { status: raw.status, statusReason: raw.statusReason ?? null };
+        const again = rerun.get(key)?.raw;
+        if (!again || again.status === 'Pending' || again.status === 'Ignored') return { ...raw, confirm: { first: firstResult, factor, outcome: 'unfinished' } };
+        return { ...again, id: raw.id, confirm: { first: firstResult, factor, outcome: 'rerun' } };
+      }),
+    };
+  }
+  return { ...first, files };
+}
+
 // ---------------------------------------------------------------------------------- locations
 
 // A location is { file, sl, sc, el, ec }: lines from 1 and columns from 0, as Babel's node.loc and
@@ -163,6 +297,8 @@ export function fromReport(file, m) {
     replacement: m.replacement,
     status: m.status,
     reason: m.statusReason,
+    // A shard's confirm pass marks the mutants it reran, with their first result (mergeConfirmed).
+    ...(m.confirm === undefined ? {} : { confirm: m.confirm }),
   };
 }
 

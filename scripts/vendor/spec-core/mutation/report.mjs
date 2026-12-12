@@ -10,6 +10,15 @@
 // precise equivalence comment names while it survives; a test that catches such a mutant, or a
 // Timeout of either kind, refutes the comment and fails the report.
 //
+// A stop on time alone is a question each shard answers before it reports (confirm.mjs): it reruns
+// each Timeout of the clock, and each kill on a test's own time limit of a mutant a precise comment
+// names, alone, with every limit four times wider, and the rerun's result is the mutant's. A
+// mutant whose rerun did not finish keeps its first result, so a Timeout of the clock still fails.
+// A kill on a test's limit that no rerun confirmed counts as killed, is listed, and refutes no
+// comment (dev-method 1.8.0). The report counts the kills by what each rests on, and how the
+// shards' reruns ended: how many of the first pass's clock Timeouts the rerun overturned measures
+// what the runner's load costs.
+//
 // Every run fails when the plan, the dry run or a shard failed, when the shards do not hold the
 // plan's mutants each once, or when a comment is refuted. With --gate, the pull request's diff
 // gate, it also fails on an unexplained mutant, a Timeout of the clock's, or a mutant that ended
@@ -42,6 +51,7 @@ import {
   entryKey,
   fromReport,
   isWorkerCrash,
+  killEvidence,
   mergeTests,
   mutantKey,
   readBaseline,
@@ -146,10 +156,13 @@ const equivalent = new Map((plan.equivalent ?? []).map((m) => [mutantKey(m), m])
 const refuted = [];
 const outcomes = plan.mutants.map((p) => {
   const found = byPlace.get(`${mutantKey(p)} in shard ${p.shard}`);
-  const m = { ...p, status: found?.status ?? 'Pending', reason: found?.reason };
+  const m = { ...p, status: found?.status ?? 'Pending', reason: found?.reason, ...(found?.confirm ? { confirm: found.confirm } : {}) };
   const named = equivalent.get(mutantKey(m));
   if (!named) return m;
   if (m.status === 'Survived' || m.status === 'NoCoverage') return { ...m, status: 'Ignored', reason: `${EQUIVALENT_REASON_PREFIX}${named.reason}`, equivalent: true };
+  // A stop on a test's limit alone, which no rerun confirmed, neither refutes the comment nor
+  // stands for it; it is listed with the other unconfirmed time stops.
+  if (killEvidence(m) === 'test limit') return { ...m, unconfirmedUnder: named.comment };
   if (m.status === 'Killed' || m.status === 'Timeout') {
     const how = m.status === 'Timeout' ? `a Timeout of the ${timeoutKind(m) === 'hit-limit' ? 'hit counter' : 'clock'}` : 'Killed';
     refuted.push({ mutant: describe(m), comment: named.comment, outcome: how });
@@ -178,6 +191,47 @@ lines.push(
 );
 const all = tally(everything);
 summary.counts = all;
+
+// What each kill rests on, and how the shards' reruns of their time stops ended.
+const evidence = { assertion: 0, 'test limit': 0, rerun: 0, 'confirmed-time': 0 };
+for (const m of outcomes) {
+  const kind = killEvidence(m);
+  if (kind !== undefined) evidence[kind] += 1;
+}
+const rerunOf = (m) => {
+  if (m.confirm.outcome === 'unfinished') return 'unfinished';
+  if (m.status === 'Killed') return 'killed';
+  if (m.status === 'Timeout') return timeoutKind(m) === 'hit-limit' ? 'hit counter' : 'clock again';
+  if (m.status === 'Survived' || m.status === 'NoCoverage') return 'survived';
+  return 'error';
+};
+const confirmed = outcomes.filter((m) => m.confirm !== undefined);
+const firstClock = confirmed.filter((m) => m.confirm.first.status === 'Timeout');
+const firstLimit = confirmed.filter((m) => m.confirm.first.status === 'Killed');
+const ended = (list) => {
+  const t = { killed: 0, 'hit counter': 0, survived: 0, 'clock again': 0, error: 0, unfinished: 0 };
+  for (const m of list) t[rerunOf(m)] += 1;
+  return t;
+};
+const clockRerun = ended(firstClock);
+const limitRerun = ended(firstLimit);
+const overturned = clockRerun.killed + clockRerun['hit counter'] + clockRerun.survived + clockRerun.error;
+summary.kills = evidence;
+summary.confirm = { factor: confirmed[0]?.confirm.factor ?? null, clock: { first: firstClock.length, overturned, ...clockRerun }, testLimit: { first: firstLimit.length, ...limitRerun } };
+const unconfirmed = outcomes.filter((m) => killEvidence(m) === 'test limit');
+lines.push(
+  '| Kills by evidence | Assertion | Test limit, unconfirmed | Rerun, assertion | Rerun, test limit (confirmed-time) |',
+  '| :--- | ---: | ---: | ---: | ---: |',
+  `| **All** | ${evidence.assertion} | ${evidence['test limit']} | ${evidence.rerun} | ${evidence['confirmed-time']} |`,
+  '',
+  '| Time stops rerun alone, every limit ×4 | First pass | Overturned | Killed | Hit counter | Survived | Error | Clock again | Did not finish |',
+  '| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+  `| Timeouts of the clock | ${firstClock.length} | ${overturned} | ${clockRerun.killed} | ${clockRerun['hit counter']} | ${clockRerun.survived} | ${clockRerun.error} | ${clockRerun['clock again']} | ${clockRerun.unfinished} |`,
+  `| Kills on a test's limit under a precise comment | ${firstLimit.length} | | ${limitRerun.killed} | ${limitRerun['hit counter']} | ${limitRerun.survived} | ${limitRerun.error} | ${limitRerun['clock again']} | ${limitRerun.unfinished} |`,
+  '',
+  "Each shard reruns its first pass's Timeouts of the clock, and its kills on a test's own time limit of a mutant a precise comment names, alone and with every limit four times wider; the rerun's result is the mutant's. Overturned counts the clock Timeouts the rerun gave another result: time the runner's load cost, not the mutant. A rerun that did not finish leaves the first result, so its Timeout still counts. A kill on a test's limit that no rerun confirmed counts as killed and refutes no comment.",
+  '',
+);
 const unexplained = all.Survived + all.NoCoverage;
 // A mutant that ended in an error has no verdict: a vitest worker that crashed or a suite that failed
 // to load reports its mutants so, and those that would have survived would pass unseen. The diff gate
@@ -237,6 +291,7 @@ if (args.gate) {
   if (unheld.length > 0) refused.push(`${unheld.length} mutant(s) that ended in an error, with no verdict`);
 }
 
+const firstLine = (reason) => String(reason).split('\n')[0];
 const survivors = outcomes.filter((m) => m.status === 'Survived' || m.status === 'NoCoverage');
 const clock = outcomes.filter((m) => m.status === 'Timeout' && timeoutKind(m) === 'clock');
 const excused = [...ignored, ...outcomes.filter((m) => m.equivalent)];
@@ -247,11 +302,11 @@ Object.assign(summary, {
   // Held or not where a baseline was read, and null where none was, as in a diff run.
   crashes: crashes.map((m) => ({ mutant: describe(m), reason: m.reason, held: against ? heldBy.has(m) : null })),
   refutedComments: refuted,
+  unconfirmedTimeStops: unconfirmed.map((m) => ({ mutant: describe(m), reason: firstLine(m.reason), ...(m.unconfirmedUnder ? { comment: m.unconfirmedUnder } : {}) })),
   ignoredWithReason: excused.map((m) => ({ mutant: describe(m), reason: m.reason })),
 });
 fs.writeFileSync(path.join(out, 'survivors.txt'), [...survivors.map((m) => `${m.status}\t${describe(m)}`), ...clock.map((m) => `Timeout\t${describe(m)}`)].join('\n') + '\n');
 const listed = (list, show) => (list.length === 0 ? ['None.'] : ['```text', ...list.slice(0, 200).map(show), ...(list.length > 200 ? [`… and ${list.length - 200} more, in summary.json`] : []), '```']);
-const firstLine = (reason) => String(reason).split('\n')[0];
 lines.push('### Unexplained mutants', '', ...listed(survivors, (m) => `${m.status === 'NoCoverage' ? 'NoCoverage ' : ''}${describe(m)}`), '');
 lines.push('### Timeouts of the clock, not counted as caught', '', ...listed(clock, describe), '');
 lines.push('### Mutants that ended in an error, with no verdict', '', ...listed(erred, (m) => `${m.status} ${describe(m)}${m.reason ? `: ${firstLine(m.reason)}` : ''}`), '');
@@ -264,6 +319,16 @@ lines.push(
   '',
 );
 lines.push('### Mutants a comment ignores, with its reason', '', ...listed(excused, (m) => `${describe(m)}\n    ${m.reason}`), '');
+lines.push(
+  "### Kills on a test's time limit alone, unconfirmed",
+  '',
+  `<details><summary>${unconfirmed.length} mutant(s), each counted as killed</summary>`,
+  '',
+  ...listed(unconfirmed, (m) => `${describe(m)}: ${firstLine(m.reason)}${m.unconfirmedUnder ? ` (named by the comment at ${m.unconfirmedUnder}, which it does not refute)` : ''}`),
+  '',
+  '</details>',
+  '',
+);
 
 if (against) {
   const { added, gone, known, present } = against;

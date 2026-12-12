@@ -437,3 +437,19 @@ describe("the mutation suite's bound on a test", () => {
     }
   });
 });
+
+describe("the mutation suite's bounds in the gate's confirm pass", () => {
+  it("are four times as wide under MUTATION_LIMIT_FACTOR 4, as Stryker's clock is, so a mutant stopped on time alone is rerun with every limit wider (spec-core's ADR-0010, 2026-12-12)", () => {
+    // Node reads the configuration as vitest would, its types stripped, in a process of its own.
+    const config = new URL('../vitest.mutation.config.ts', import.meta.url).href;
+    const bounds = (factor: string): number[] =>
+      JSON.parse(
+        execFileSync(process.execPath, ['--input-type=module', '-e', `const c = (await import(${JSON.stringify(config)})).default; console.log(JSON.stringify([c.test.testTimeout, c.test.hookTimeout]));`], {
+          encoding: 'utf8',
+          env: { ...process.env, MUTATION_LIMIT_FACTOR: factor },
+        }),
+      ) as number[];
+    expect(bounds('')).toEqual([30_000, 30_000]);
+    expect(bounds('4')).toEqual([120_000, 120_000]);
+  });
+});
