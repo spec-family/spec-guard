@@ -10,6 +10,23 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
+## Unreleased
+
+### Changed
+
+- **The mutation gate's scripts follow spec-core 488c1b4: a stop on time
+  alone is rerun before it counts.** After its first pass, each shard of a
+  mutation run reruns alone, with every time limit four times wider, the
+  mutants Stryker's clock stopped and those an equivalence comment names
+  that a test's own time limit killed, and takes each rerun's result; a
+  mutant whose rerun does not finish keeps its first.
+  `vitest.mutation.config.ts` multiplies its bounds by
+  `MUTATION_LIMIT_FACTOR`, which the rerun sets, and the report counts
+  kills by their evidence and the stops the rerun overturned (spec-core's
+  ADR-0010, 2026-12-12; ADR-0003, amended 2026-12-12). Development
+  tooling only: nothing spec-guard decides or reports changed. Upgrading:
+  nothing to do.
+
 ## 0.36.0
 
 Round 30 renames and removes what round 29 froze: every JSON document

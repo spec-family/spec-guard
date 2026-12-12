@@ -44,7 +44,7 @@ jobs:
   # spec-core's workflow, at the commit the vendored scripts came from, which
   # tests/mutation-gate.test.ts holds together.
   full:
-    uses: spec-family/spec-core/.github/workflows/mutation.yml@9eaf6876a2cc6aef83a57198c20f5301b4b32e7d # scripts/vendor/spec-core/VENDOR.json
+    uses: spec-family/spec-core/.github/workflows/mutation.yml@488c1b43f6a0d8ddff5187dfc56ff42ff4fe21f8 # scripts/vendor/spec-core/VENDOR.json
     with:
       scope: full
       baseline: mutation-baseline.json

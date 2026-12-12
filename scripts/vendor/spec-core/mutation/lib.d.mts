@@ -13,6 +13,27 @@ export interface Mutant extends Location {
   replacement: string;
   status?: string | undefined;
   reason?: string | undefined;
+  confirm?: Confirm | undefined;
+}
+
+/** How a shard's confirm pass left a mutant it was to rerun, beside its first result. */
+export interface Confirm {
+  first: { status: string; statusReason: string | null };
+  factor: number;
+  outcome: 'rerun' | 'unfinished';
+}
+
+/** A mutant a shard's confirm pass reruns, by mutantKey, with its first result. */
+export interface ConfirmEntry {
+  key: string;
+  status: string;
+  reason: string | null;
+}
+
+/** As much of Stryker's JSON report as the confirm pass reads and writes. */
+export interface StrykerReport {
+  files: Record<string, { mutants: Array<Record<string, unknown>>; [field: string]: unknown }>;
+  [field: string]: unknown;
 }
 
 export interface Piece {
@@ -105,6 +126,15 @@ export const CONCURRENCY: number;
 export const PIECE_LIMIT: number;
 export const MUTATOR_NAMES: string[];
 export const HIT_LIMIT_REASON: RegExp;
+export const CONFIRM_FILE_ENV: string;
+export const LIMIT_FACTOR_ENV: string;
+export const CONFIRM_FACTOR: number;
+export const CONFIRM_CONCURRENCY: number;
+export const FIRST_REPORT: string;
+export const CONFIRM_REPORT: string;
+export const STRYKER_TIMEOUT_MS: number;
+export const STRYKER_TIMEOUT_FACTOR: number;
+export const TIME_LIMIT_REASON: RegExp;
 export type WorkerCrash = 'child process' | 'vitest worker' | 'out of memory';
 export const WORKER_CRASH_REASONS: Readonly<Record<WorkerCrash, RegExp>>;
 export const CONFIG_FILE: string;
@@ -115,6 +145,13 @@ export const V1_KIND: 'unexplained or clock';
 export const HELD_BY: Readonly<Record<BaselineKind, ReadonlyArray<BaselineKind | 'unexplained or clock'>>>;
 
 export function timeoutKind(m: { status?: string | undefined; reason?: string | undefined }): 'hit-limit' | 'clock';
+export function limitFactor(env: Readonly<Record<string, string | undefined>>): number;
+export function isTimeLimitKill(m: { status?: string | undefined; reason?: string | undefined }): boolean;
+export function toConfirm(m: Mutant, equivalentKeys: ReadonlySet<string>): boolean;
+export function killEvidence(m: { status?: string | undefined; reason?: string | undefined; confirm?: Confirm | undefined }): 'assertion' | 'test limit' | 'rerun' | 'confirmed-time' | undefined;
+export function confirmSet(report: StrykerReport, equivalentKeys: ReadonlySet<string>): ConfirmEntry[];
+export function withoutMutants(report: StrykerReport, keys: readonly string[]): StrykerReport;
+export function mergeConfirmed(first: StrykerReport, second: StrykerReport | undefined, set: readonly ConfirmEntry[], factor: number): StrykerReport;
 export function workerCrash(m: { status?: string | undefined; reason?: string | undefined }): WorkerCrash | undefined;
 export function isWorkerCrash(m: { status?: string | undefined; reason?: string | undefined }): boolean;
 export function relative(root: string, file: string): string;

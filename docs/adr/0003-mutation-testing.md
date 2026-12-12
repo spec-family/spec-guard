@@ -3208,5 +3208,27 @@ section from here on gives that run's figures where it gave the sweep's.
 The assertion under 0.12.1 that the merge's files exist went with them, and
 these take its place.
 
+## Amended 2026-12-12: a stop on time alone is rerun before it counts
+
+spec-core's
+[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md)
+(2026-12-12) takes dev-method 1.8.0's rule. A mutant that a full run or a
+pull request's gate ends on Stryker's clock is no verdict yet. Each shard
+reruns it alone, in the same instrumented code, with every limit four
+times wider. The rerun's result is the mutant's, and a rerun that does
+not finish leaves the Timeout, which fails as before.
+
+- A kill on the mutation suite's own bound (thirty seconds) is reported by
+  Stryker as Killed with vitest's `Test timed out` message. It still
+  counts as killed, is listed as unconfirmed, and refutes a precise
+  comment only once a rerun confirms it.
+- `vitest.mutation.config.ts` multiplies its bounds by
+  `limitFactor(process.env)` from the vendored `lib.mjs`.
+  `tests/mutation-order.test.ts` holds them at thirty seconds, and at four
+  times that under `MUTATION_LIMIT_FACTOR` 4.
+- The scripts and the workflow's pin moved together, as every re-vendor
+  moves them. The report also counts the kills by evidence, and how many
+  of the clock's Timeouts the reruns overturned.
+
 <!-- @assert-present file="scripts/vendor/spec-core/VENDOR.json,scripts/vendor/spec-core/mutation/plan.mjs,scripts/vendor/spec-core/mutation/report.mjs,mutation-baseline.json,tests/mutation-gate.test.ts" reason="the gate is the family's only while its scripts, its record and the test that holds the workflow's pin to them exist" -->
 <!-- @assert-count target="stryker.config.mjs" symbol="break: null" expected="1" reason="the score is reported, never a gate; the family's plan refuses a break" -->
