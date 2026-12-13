@@ -314,6 +314,8 @@ describe('a status, and where it points', () => {
     expect(report.findings[2]?.hint).toBe(
       'docs/rules/a.md:1 says "Superseded by [ADR-0002](../adr/0002-old.md)"; it was followed through ADR-0002, which is not in force either, to [[use-postgres]]',
     );
+    // An anchor no heading has names no heading at all, not the file's first: the successor is reached directly.
+    expect(report.findings[3]?.hint).toBe('docs/records/older-way.md says "Superseded by [the rules](../rules/a.md#no-such-rule) and [the record](use-postgres.md#context)"');
   });
 
   it('names no successor where the links go round, or lead nowhere', async () => {
@@ -425,6 +427,8 @@ describe('the report', () => {
       `${RED}${B}✖ 1 citation names a record two documents are named${R}`,
       `${RED}${B}✖ 2 citations are no record's name${R}`,
     ]);
+    const one = { ...report, summary: { ...report.summary, malformed: 1 }, durationMs: 1 };
+    expect(formatCites(one, { color: false, verbose: false }).split('\n').at(-1)).toBe("✖ 1 citation is no record's name");
     expect(report.families).toStrictEqual([{ id: '[[{slug}]]', headings: 'docs/rules/*.md', level: 2, source: 'config', documents: 3 }]);
     const json = JSON.parse(formatCitesJson(report)) as { ok: boolean; summary: Record<string, number>; families: unknown[] };
     expect(json.ok).toBe(false);
