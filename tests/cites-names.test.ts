@@ -189,6 +189,10 @@ describe('a named files family', () => {
     await expect(refused('docs/adr/adr-0007.md', [{ id: '[[{slug}]]', files: 'docs/adr/{slug}.md' }])).rejects.toThrow(
       new CitesError('docs/adr/adr-0007.md reads as ADR-0007, a numbered document; move it out of docs/adr/{slug}.md'),
     );
+    // A known family's number is never foreign, in any directory, so no id takes it back.
+    await expect(cites({ 'docs/records/adr-0007.md': '---\nid: adr-0007\n---\n', 'src/a.ts': '' })).rejects.toThrow(
+      new CitesError('docs/records/adr-0007.md reads as ADR-0007, a numbered document; move it out of docs/records/{slug}.md'),
+    );
     await expect(refused('docs/records/0014-a.md')).rejects.toThrow(
       new CitesError('docs/records/0014-a.md reads as the number 0014, a numbered document; move it out of docs/records/{slug}.md'),
     );
@@ -418,9 +422,14 @@ describe('a {n} family beside names', () => {
     // A stem that names a record whatever its front matter says needs no escape, and keeps its number.
     const sprint = memoryIo(ROOT, { 'docs/sprints/sprint-12.md': '---\nid: sprint-12\n---\n' });
     expect([...(await findDocuments({ id: 'SPRINT-{n}', files: 'docs/sprints/sprint-{n}.md' }, ROOT, sprint, true, ['docs/sprints/{slug}.md'])).keys()]).toEqual(['12']);
-    // A number of its own directory's family is no escape.
-    const adr = memoryIo(ROOT, { 'docs/adr/adr-0001-x.md': '---\nid: adr-0001-x\n---\n' });
-    expect([...(await findDocuments({ id: 'ADR-{n}', files: 'docs/adr/adr-{n}-*.md' }, ROOT, adr, true, ['docs/adr/{slug}.md'])).keys()]).toEqual(['1']);
+    // A slug stem whose title takes a foreign number is a name where its id says so.
+    const titled = memoryIo(ROOT, { 'docs/sprints/sprint-12.md': '---\nid: sprint-12\n---\n# OAuth2 sessions\n' });
+    expect([...(await findDocuments({ id: 'SPRINT-{n}', files: 'docs/sprints/sprint-{n}.md' }, ROOT, titled, true, ['docs/sprints/{slug}.md'])).keys()]).toEqual([]);
+    // A known family's number is no escape, in any directory.
+    for (const directory of ['docs/adr', 'docs/architecture']) {
+      const adr = memoryIo(ROOT, { [`${directory}/adr-0001-x.md`]: '---\nid: adr-0001-x\n---\n' });
+      expect([...(await findDocuments({ id: 'ADR-{n}', files: `${directory}/adr-{n}-*.md` }, ROOT, adr, true, [`${directory}/{slug}.md`])).keys()]).toEqual(['1']);
+    }
   });
 
   it("keeps a Docusaurus id's file in its {n} family where no named files family reads it, as 0.36.0 did", async () => {
@@ -429,29 +438,32 @@ describe('a {n} family beside names', () => {
         'docs/architecture/adr-0001-use-postgres.md': `---\nid: adr-0001-use-postgres\n---\n${ACCEPTED}`,
         'docs/architecture/adr-0002-use-redis.md': `---\nid: adr-0002-use-redis\n---\n${ACCEPTED}`,
         'docs/rfc/rfc-0001-x.md': '---\nid: rfc-0001-x\n---\n',
-        'src/a.ts': '// ADR-0001 ADR-0002 RFC-0001\n',
+        // A foreign number too, which only a named files family would take out.
+        'docs/decisions/dec-0001-x.md': '---\nid: dec-0001-x\n---\n',
+        'src/a.ts': '// ADR-0001 ADR-0002 RFC-0001 DEC-0001\n',
       },
       [
         { id: 'ADR-{n}', files: 'docs/architecture/adr-{n}-*.md' },
         { id: 'RFC-{n}', files: 'docs/rfc/rfc-{n}-*.md' },
+        { id: 'DEC-{n}', files: 'docs/decisions/dec-{n}-*.md' },
       ],
     );
     expect(report.ok).toBe(true);
     expect(report.findings).toEqual([]);
-    expect(report.families.map(({ documents }) => documents)).toEqual([2, 1]);
+    expect(report.families.map(({ documents }) => documents)).toEqual([2, 1, 1]);
   });
 
   it('takes the file out of its {n} family only where a named files family reads it as a record', async () => {
     const report = await cites(
       {
-        'docs/architecture/adr-0001-use-postgres.md': '---\nid: adr-0001-use-postgres\n---\n',
-        'docs/old/adr-0002-use-redis.md': '---\nid: adr-0002-use-redis\n---\n',
+        'docs/architecture/dec-0001-use-postgres.md': '---\nid: dec-0001-use-postgres\n---\n',
+        'docs/old/dec-0002-use-redis.md': '---\nid: dec-0002-use-redis\n---\n',
         'docs/rules/a.md': '## x-y\n',
-        'src/a.ts': '// ADR-0001 ADR-0002 [[adr-0001-use-postgres]]\n',
+        'src/a.ts': '// DEC-0001 DEC-0002 [[dec-0001-use-postgres]]\n',
       },
-      [{ id: 'ADR-{n}', files: 'docs/**/adr-{n}-*.md' }, { id: '[[{slug}]]', files: 'docs/architecture/{slug}.md' }, RULES],
+      [{ id: 'DEC-{n}', files: 'docs/**/dec-{n}-*.md' }, { id: '[[{slug}]]', files: 'docs/architecture/{slug}.md' }, RULES],
     );
-    expect(found(report)).toEqual(['src/a.ts:1 ghost-citation ADR-0001']);
+    expect(found(report)).toEqual(['src/a.ts:1 ghost-citation DEC-0001']);
     expect(report.families.map(({ documents }) => documents)).toEqual([1, 1, 1]);
   });
 

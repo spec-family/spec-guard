@@ -34,6 +34,7 @@ import {
   readStem,
   recordNameOfFile,
   scanNameCitations,
+  slugReadAsNumber,
   whyNotARecordName,
   type NameScan,
   type NameTemplate,
@@ -507,12 +508,13 @@ export async function findDocuments(family: CiteFamily, root: string, io: Io, de
   const documents = new Map<string, CitedDocument[]>();
   for (const [index, text] of (await readTexts(io, found)).entries()) {
     const { file, spelled } = found[index]!;
-    // A file that declares its whole-slug stem as its id, where the stem's
-    // number is foreign to its directory, has said it is a name, and is no
-    // document of a number (V2), where a named files family reads it as one.
+    // A file that declares its whole-slug stem as its id, where the stem or
+    // the title, read without that id, takes a foreign number - one of no
+    // known family's prefix - has said it is a name, and is no document of
+    // a number (V2), where a named files family reads it as one.
     // Elsewhere the id is no escape: Docusaurus writes `id:` too, and a
     // project that names no records reads its numbers as 0.36.0 did.
-    if (named.some((matches) => matches(file)) && recordNameOfFile(file, null) === null && recordNameOfFile(file, parseDeclaredId(text)) !== null) continue;
+    if (named.some((matches) => matches(file)) && slugReadAsNumber(file, parseTitle(text) ?? null, parseDeclaredId(text))?.escaped === true) continue;
     const key = numberKey(spelled);
     documents.set(key, [...(documents.get(key) ?? []), { file, spelled, title: parseTitle(text), status: parseStatus(text) }]);
   }
@@ -576,7 +578,7 @@ function unnamedFile(file: string, files: string): string {
     return `${file} is under ${files} and names no record: its name holds ${whyNotARecordName(stem)!}; rename it, or move it out of ${files}`;
   }
   const read = reading.prefix === null ? `the number ${reading.digits}` : `${reading.prefix.toUpperCase()}-${reading.digits}`;
-  return isSlug(stem) && isForeignNumber(reading.prefix, file)
+  return isSlug(stem) && isForeignNumber(reading.prefix)
     ? `${file} reads as ${read}: write "id: ${stem}" in its front matter, or move it out of ${files}`
     : `${file} reads as ${read}, a numbered document; move it out of ${files}`;
 }
