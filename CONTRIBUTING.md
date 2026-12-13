@@ -4,7 +4,7 @@ What spec-guard does is in the [README](README.md) and the reference in
 [`docs/reference`](docs/reference), and why in the ADRs in
 [`docs/adr`](docs/adr). This file is what a contributor needs besides: how
 to build and test it, how its tests are measured, and how a release is made.
-[CLAUDE.md](CLAUDE.md) holds the same working agreements, written for a coding
+[AGENTS.md](AGENTS.md) holds the same working agreements, written for a coding
 agent.
 
 ## Development setup
