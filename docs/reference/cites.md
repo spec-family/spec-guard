@@ -66,6 +66,7 @@ name, and either `files`, whose file name is `{slug}` and one extension, or
 - **One name is one document's** across every family that shares the id
   template. A name two documents hold, in one family or two, is an
   `ambiguous-citation` at every citation of it, an error: rename all but one.
+  A document two families both reach, by patterns that overlap, is one.
 - **Text in the citation's shape that is no name**, `[[Use-Postgres]]`,
   `[[x-y|label]]` or `[[ x-y ]]`, is a `malformed-citation`, an error, with
   its reason and the name it most likely meant. Text that attempts no name is
@@ -109,13 +110,18 @@ name, and either `files`, whose file name is `{slug}` and one extension, or
   document of any family, `Superseded by [the record](../records/use-postgres.md)`
   or `[the rule](../rules/a.md#keep-it)` - and followed to the one in force,
   which the message says to cite: `cite [[use-postgres]] instead`. The first
-  of them in the line is the successor. A link is read from the document's
+  of them in the line is the successor. A link is followed under `{n}`
+  families alone too: `Superseded by [the new one](0002-new.md)` names
+  ADR-0002, which 0.36.0 did not. A link is read from the document's
   own directory, and `#keep-it` alone from its own file; one that starts with
   `/` is read from a root, and names no document.
 - **A `{n}` family reads no date as a number**: `2026-12-13-x.md` under
   `docs/adr/{n}-*.md` is no document, and is no longer ADR-2026. Nor is a file
-  whose front matter names it by its stem, as above. Every other file is read
-  as before, `sprint-12.md` and `20200925-x.md` included.
+  whose front matter names it by its stem, as above, where a `{slug}` files
+  family's pattern covers it too; elsewhere an `id`, as Docusaurus writes
+  one, changes nothing. Every other file is read as before, `sprint-12.md`
+  and `20200925-x.md` included. A `{n}` family left with no file but dated
+  ones and ones named by their `id` matches no document, and exits 2.
 - **Comments only.** dev-method's own check that slugs resolve reads strings
   and configuration values too; `cites` reads comments, as it reads ids.
 
@@ -140,8 +146,14 @@ patterns that left a family unread. `--json` says which of the three that
 are no citation it was, beside `"ok": false`: `nothingRead`,
 `unreadComments` or `unreadFamily`.
 
-`--json` (versioned by `schemaVersion`), `--format sarif`, `--format github`
-and `--format gitlab` carry the same findings; `spec-guard cites src lib/a.ts`
+`--json` (versioned by `schemaVersion`, 2), `--format sarif`, `--format github`
+and `--format gitlab` carry the same findings. A name's findings add to
+`--json`: `summary` counts `ambiguous` and `malformed`, an
+`ambiguous-citation` lists in `documents` the places its name is, a
+`malformed-citation` says in `why` what it holds that a name does not, and
+a headings family's entry in `families` has `headings` and `level` where a
+files family has `files`. Each is a field added, so `schemaVersion` stays 2
+(ADR-0017, amended 2026-12-13); `spec-guard cites src lib/a.ts`
 reads only those paths.
 [ADR-0017](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0017-citations-in-comments.md) has the design, and what is
 out of scope: links to symbols, which need a parser the family does not ship.

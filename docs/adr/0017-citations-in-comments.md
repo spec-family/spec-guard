@@ -513,24 +513,52 @@ module, for every tool of the family, and `cites` reads through it
   for a whole slug whose number is foreign to its directory. A heading is a
   record where its whole text is a slug; its status is its section's.
 - **One name, one document**, across the families that share the id
-  template. A name two hold is `ambiguous-citation`, an error. Text in the
+  template. A document two families of the template both reach, by
+  patterns that overlap or one family written twice, is one document. A name
+  two documents hold is `ambiguous-citation`, an error. Text in the
   citation's shape that is no name is `malformed-citation`, an error, with
   spec-core's reason. Both fail a check without `--strict`, as a ghost does;
   `stale` counts stale citations only.
 - **No owner before a name.** `qualified` reads no name: `[[x-y]]` is the
-  project's own after any word. One in a URL is still a page's.
+  project's own after any word. One in a URL is still a page's. Each comment
+  is scanned for names alone, so a span opened in a string, `"[[a-b|"`,
+  hides no citation in the comment after it on its line. Whether an id or a
+  name is in a URL is read forward through the file once: walked back to the
+  last whitespace from each, a comment of ids with none between them took
+  minutes at 1 MiB, under `{n}` families too.
 - **A template is refused** only where no family that shares it holds a
   document; an empty family beside one that does is a note.
 - **A successor by link.** A stale document's status line is read for links
   as well as ids: a destination that is a document of any family, its
-  `#anchor` against a heading family, is the successor.
-- **A `{n}` family** reads no stem with a date's shape and no file named
-  through the escape (D8, V2, V3); every other file it read, it reads.
+  `#anchor` against a heading family, is the successor. This holds under
+  `{n}` families alone too: `Superseded by [the new one](0002-new.md)`
+  names ADR-0002, where the release before named none.
+- **A `{n}` family** reads no stem with a date's shape (D8, V3), and no
+  file named through the escape where a `{slug}` files family's pattern
+  covers it too (V2). The escape exists to make a file a record: elsewhere a
+  front matter `id`, as Docusaurus writes one, changes nothing, and a
+  project that names no records reads its numbers as before. Every other
+  file it read, it reads. A `{n}` family left with no file but dated or
+  escaped ones matches no document, and exits 2 as any such family does.
   Families read off the specs leave out any file spec-core does not read as
   a number (D9).
+- **The report.** `--json` adds `ambiguous` and `malformed` to `summary`,
+  `ambiguous-citation` and `malformed-citation` to `rule`, `documents`
+  to an ambiguous finding, the places of the documents its name is, and
+  `why` to a malformed one, and `headings` and `level` to a headings
+  family's entry in `families`, which has no `files`. `schemaVersion`
+  stays 2. The version moves on a field removed, renamed or given another
+  meaning, as spec-core's
+  [ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)
+  has it and `CITES_FORMAT_VERSION` in `src/reporter.ts` says, and on
+  none added. Each of these is added; `files` is missing only from the
+  entry of a headings family, a shape no earlier release wrote, so no
+  reader of one loses it. A reader tells a release that writes them by the
+  keys being there, as
+  [ADR-0021](0021-a-strict-grammar-and-what-was-read.md) does for its own.
 
 A run that passed can fail after this: a citation that now reads as a name,
-a dated record no longer a number. That is a minor by spec-core's
+a dated record no longer a number, a `{n}` family left with none. That is a minor by spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 `tests/cites-names.test.ts` holds each rule, and runs spec-core's
 conformance vector through this tool's glue; a disagreement the vector does

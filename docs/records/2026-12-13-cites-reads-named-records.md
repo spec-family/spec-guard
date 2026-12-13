@@ -37,6 +37,13 @@ as recommended". `cites` reads through `records`:
 - **A file under a `{slug}` pattern names a record or is refused.** One that
   reads as a number names itself where its front matter declares its stem as
   its `id` and the number is foreign to its directory.
+- **The escape takes a file out of a `{n}` family only where a `{slug}`
+  files family's pattern covers it too.** The escape exists to make a file a
+  record, so a project that names no records reads its numbers as 0.36.0
+  did, and a Docusaurus `id:` changes nothing (Q1, V2). The maintainer
+  chose this after the review of the first implementation, which took the
+  file out wherever the escape held: under a directory spec-core knows no
+  family of, `docs/architecture/`, every ADR that declared an `id` was lost.
 - **`ambiguous-citation`**, an error, for a name two documents hold in the
   families that share a template (Q7), and **`malformed-citation`**, an
   error, for text in the citation's shape that is no name. Both fail a check
@@ -45,15 +52,21 @@ as recommended". `cites` reads through `records`:
   shares it holds a document, a section's own status for a heading, and a
   successor reached by a link in a stale document's status line.
 - **A `{n}` family reads no date's shape as a number**, nor a file named
-  through the escape; families read off the specs leave out any file
-  spec-core does not read as a number.
+  through the escape where a `{slug}` files family covers it; families read
+  off the specs leave out any file spec-core does not read as a number.
 
 ## Consequences
 
 - spec-guard 0.37.0 is a minor: a citation that now reads as a name, and a
-  dated record that is no longer a number, can turn a passing run red.
-- The `records` copy here carries the hash spec-core 0f996b0 gave it, the
-  one the other three tools carry when they release.
+  dated record that is no longer a number, can turn a passing run red. A
+  `{n}` family left with no file but dated or escaped ones exits 2.
+- A successor reached by a link is followed under `{n}` families alone
+  too, so a numbered-only run can name a successor 0.36.0 did not.
+- `--json` gains fields and two `rule` values, and `schemaVersion` stays
+  2: nothing is removed, renamed or given another meaning.
+- The `records` copy here carries the hash spec-core b15c462 gave it, the
+  one the other three tools carry when they release. It was copied first at
+  0f996b0, and again at b15c462, where spec-core changed `records/stem.ts`.
 - `tests/cites-names.test.ts` runs spec-core's conformance vector through
   this tool's glue, and fails on a disagreement the vector does not list.
 - `cites` still reads comments only; dev-method's check that slugs resolve
