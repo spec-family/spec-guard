@@ -294,7 +294,9 @@ Configuration
   --default-skips, ...), and --exclude= with nothing clears exclude.
   "cites": [{ "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }] names the
   documents code comments cite; without it, cites reads them off the titles of
-  numbered specs. "claims": { "files": ["spec/*.md"], "labels": { "Implemented":
+  numbered specs. A record named by its file or heading is cited by name:
+  { "id": "[[{slug}]]", "files": "docs/records/{slug}.md" }, or "headings":
+  "docs/rules/*.md" with "level" (2 when absent). "claims": { "files": ["spec/*.md"], "labels": { "Implemented":
   { "evidence": "test" } }, "testPrefixes": ["fn test_"] } names the claims spec-guard
   claims holds to their evidence. "comments": { ".dsl": "c-like", "LICENSE-MIT": "none" } names
   the comment syntax of a file the built-in table does not know, by extension or
@@ -334,14 +336,17 @@ was there, and a change to its target's code alone does not prove it again. A
 base from another release or grammar has every rule proved, and says why.
 
 cites reads comment text only - not strings, not Markdown - for ids such as
-ADR-0007, ADR-7 and ADR-007, which are one document. A ghost citation names no
-document, and exits 1; a stale one names a document superseded, deprecated,
-rejected, archived or deferred, and exits 1 under --strict. A family whose
-files match no document exits 2. A spec pattern that matches no file beside
-others that do is named on stderr. Without "cites" in the configuration the
-families are read off the specs, so one kept under that pattern was not read
-and no citation of it was looked for: exit 1 under --strict. Families "cites"
-names lose nothing.
+ADR-0007, ADR-7 and ADR-007, which are one document, and for record names
+such as [[use-postgres]]. A ghost citation names no document, and exits 1; so
+does an ambiguous one, a name two documents hold, and a malformed one, text in
+the citation's shape that is no record's name. A stale one names a document
+superseded, deprecated, rejected, archived or deferred, and exits 1 under
+--strict. A family whose files match no document exits 2, and so does a file
+under a {slug} pattern that names no record. A spec pattern that matches no
+file beside others that do is named on stderr. Without "cites" in the
+configuration the families are read off the specs, so one kept under that
+pattern was not read and no citation of it was looked for: exit 1 under
+--strict. Families "cites" names lose nothing.
 
 impact follows the import graph backwards: relative JavaScript, TypeScript and
 Python imports that name a file. Go, Rust, C# and absolute Python imports name

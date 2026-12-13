@@ -184,7 +184,8 @@ spec-guard impact <paths...>           # the files that depend on each path, and
 - [**`prove`**](docs/reference/prove.md) shows each rule a violation of
   itself, in memory, and fails a rule that still passes.
 - [**`cites`**](docs/reference/cites.md) holds each decision a code comment
-  cites to a document that exists and is in force.
+  cites, by number or by a record's name such as `[[use-postgres]]`, to a
+  document that exists and is in force.
 - [**`claims`**](docs/reference/claims.md) holds each claim a specification
   labels to the evidence its label asks for.
 - [**`impact`**](docs/reference/impact.md) lists the files that depend on a

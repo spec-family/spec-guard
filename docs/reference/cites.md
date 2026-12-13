@@ -36,6 +36,46 @@ in the file name:
 }
 ```
 
+A record named by its file or by a heading, as dev-method names decision
+records, is cited by its name, `[[use-postgres]]` or
+`[[2026-12-13-one-grammar]]`. Such a family has an id with `{slug}` for the
+name, and either `files`, whose file name is `{slug}` and one extension, or
+`headings`, the files whose headings of `level` (2 when absent) are records:
+
+```json
+{
+  "cites": [
+    { "id": "[[{slug}]]", "files": "docs/records/{slug}.md" },
+    { "id": "[[{slug}]]", "headings": "docs/rules/*.md", "level": 2 }
+  ]
+}
+```
+
+- **A name** is spec-core's: two words or more of `a-z` and `0-9` joined by
+  single hyphens, a letter first, or a real day, a hyphen and one word or
+  more. A name is compared exactly, and a dated record is cited by its whole
+  name.
+- **A file under a `{slug}` pattern names a record or is refused**, exit 2,
+  with the file and what it reads as. One that reads as a number,
+  `docs/rules/oauth2-login.md` as OAUTH-2, names itself where its front matter
+  says `id: oauth2-login` and the number is foreign to its directory; one whose
+  number is its directory's, `docs/adr/adr-0007.md`, is a numbered document,
+  to move out of the pattern. A heading is a record where its whole text is a
+  name, outside code; any other heading is none. Its status is its section's:
+  the lines after it up to the next heading of any level.
+- **One name is one document's** across every family that shares the id
+  template. A name two documents hold, in one family or two, is an
+  `ambiguous-citation` at every citation of it, an error: rename all but one.
+- **Text in the citation's shape that is no name**, `[[Use-Postgres]]`,
+  `[[x-y|label]]` or `[[ x-y ]]`, is a `malformed-citation`, an error, with
+  its reason and the name it most likely meant. Text that attempts no name is
+  prose: TOML's `[[package]]`, C++'s `[[deprecated("x")]]`, Lua's `--[[` and
+  a shell's `[[ -n "$x" ]]` are not read.
+- **No word before a name makes it another project's**: `[[x-y]]` is the
+  project's own, after `re-read`, `//` or `#` too. One in a URL is a page's.
+- **A template with no documents** in any family that shares it exits 2; an
+  empty family beside another that holds documents is noted, so a project
+  whose heading family is still empty runs.
 - **The number is a number**: `ADR-7`, `ADR-007` and `docs/adr/0007-x.md` are
   one document. An id has a word boundary on each side, so `XADR-1` and
   `ADR-12a` are not citations, and one id on one line is one finding however
@@ -63,22 +103,35 @@ in the file name:
   `spec-graph ADR-0017` or `its ADR-12` name a document in another repository,
   and are counted instead.
 - **Stale** is `superseded`, `deprecated`, `rejected`, `archived` or `deferred`; a draft or
-  proposal cited from the code implementing it is not. The successor is read
-  from the document's status line - `Superseded by ADR-0014` - and followed to
-  the one in force.
+  proposal cited from the code implementing it is not, nor is dev-method's
+  `pending`, nor a dated record, which has no status. The successor is read
+  from the document's status line - `Superseded by ADR-0014`, or a link to a
+  document of any family, `Superseded by [the record](../records/use-postgres.md)`
+  or `[the rule](../rules/a.md#keep-it)` - and followed to the one in force,
+  which the message says to cite: `cite [[use-postgres]] instead`.
+- **A `{n}` family reads no date as a number**: `2026-12-13-x.md` under
+  `docs/adr/{n}-*.md` is no document, and is no longer ADR-2026. Nor is a file
+  whose front matter names it by its stem, as above. Every other file is read
+  as before, `sprint-12.md` and `20200925-x.md` included.
+- **Comments only.** dev-method's own check that slugs resolve reads strings
+  and configuration values too; `cites` reads comments, as it reads ids.
 
 | Found | Exit |
 | --- | --- |
 | a ghost citation | 1 |
+| an ambiguous citation: a name two documents hold | 1 |
+| a malformed citation: text in a citation's shape that is no name | 1 |
 | a stale citation | 0, as a warning; 1 under `--strict` |
 | a file read in part | 0, and named; 1 under `--strict`, and every format then places it as an `unread-comments` finding, an error, with what to do |
 | a check that looked for nothing or read no source file | 0; 1 under `--strict`, and every format then places it as a `nothing-read` finding, an error, with what to do |
 | a spec pattern that matched no file beside others that did | 0, and named on stderr; 1 under `--strict` where the families are read off the specs: the line says so, and every format places an `unread-family` finding, an error, with what to do |
-| a family whose files match no document | 2 |
+| a family whose files match no document, or an id template no family that shares it holds a document of | 2 |
+| a file under a `{slug}` pattern that names no record | 2 |
 
 The report's last line is `every citation names a document in force` only
-when the check passed. One that failed ends on what failed it: the line for
-a ghost, for a check that read nothing or for a stale citation, and then,
+when the check passed. One that failed ends on what failed it: a line each
+for the ghosts, the ambiguous and the malformed citations, or else the line
+for a check that read nothing or for a stale citation, and then,
 under `--strict`, a line for the files read in part and a line for the
 patterns that left a family unread. `--json` says which of the three that
 are no citation it was, beside `"ok": false`: `nothingRead`,

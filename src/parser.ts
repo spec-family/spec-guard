@@ -38,6 +38,7 @@ import {
   type MarkdownScan,
   type TableCell,
 } from './vendor/spec-core/markdown/index.js';
+import { isSlug } from './vendor/spec-core/records/index.js';
 import { lineStarts as documentLineStarts } from './vendor/spec-core/text/lines.js';
 import type {
   Directive,
@@ -811,6 +812,50 @@ function statusOf(scan: MarkdownScan): StatusReading {
  */
 export function parseTitle(source: string): string | undefined {
   return titleIn(scanMarkdown(source));
+}
+
+/**
+ * The `id` a document's front matter declares, where it is one value, or
+ * null: what names a record whose stem reads as a number (ADR-0017, amended
+ * 2026-12-13). A list, or an `id` written anywhere but the front matter, is
+ * none.
+ */
+export function parseDeclaredId(source: string): string | null {
+  const entry = findEntry(readFrontMatter(source), 'id');
+  return entry?.value.kind === 'scalar' ? entry.value.scalar.text : null;
+}
+
+/** A heading that names a record: its name, its 1-based line, and its section's status. */
+export interface NamedHeading {
+  name: string;
+  line: number;
+  status?: SpecStatus;
+}
+
+/**
+ * Each ATX heading of `level` whose whole text is a record's name, outside
+ * code, with its section's status: the lines after the heading up to the next
+ * heading of any level, so a status is never read from a subsection, and the
+ * section is read without its heading, which would end the preamble a status
+ * is read in (ADR-0017, amended 2026-12-13).
+ */
+export function parseNamedHeadings(source: string, level: number): NamedHeading[] {
+  const scan = scanMarkdown(source);
+  const found: NamedHeading[] = [];
+  scan.headings.forEach((heading, at) => {
+    if (heading.form !== 'atx' || heading.level !== level || !isSlug(heading.text)) return;
+    const next = scan.headings[at + 1];
+    const body = source.slice(heading.end, next === undefined ? source.length : scan.index.lineStart(next.line));
+    // Behind a line of its own, a body that opens with `---` is a thematic
+    // break, as it is in the document, and no front matter.
+    found.push({ name: heading.text, line: heading.line, status: parseStatus(`\n${body}`) });
+  });
+  return found;
+}
+
+/** The destination of each link in a text, as written, and where the link starts. */
+export function parseLinkTargets(text: string): Array<{ start: number; target: string }> {
+  return scanMarkdown(text).links.map(({ start, target }) => ({ start, target }));
 }
 
 function titleIn(scan: MarkdownScan): string | undefined {

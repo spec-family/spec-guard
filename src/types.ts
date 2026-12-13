@@ -649,24 +649,35 @@ export interface ProveReport {
 /* -------------------------------------------------------------------- cites */
 
 /**
- * One family of citable documents, as `.spec-guard.json` names it: an id
- * template whose `{n}` is a run of digits, and a glob naming the documents
- * with `{n}` standing for the number. ADR-0017.
+ * One family of citable documents, as `.spec-guard.json` names it, in one of
+ * three shapes (ADR-0017, amended 2026-12-13): an id whose `{n}` is a run of
+ * digits, with `files` naming the documents with `{n}` for the number; an
+ * id whose `{slug}` is a record's name, with `files` naming them with
+ * `{slug}` for the name; or such an id with `headings`, the files whose
+ * headings of `level` are records.
  */
 export interface CiteFamily {
-  /** The id as comments write it, e.g. `ADR-{n}`. */
+  /** The id as comments write it, e.g. `ADR-{n}` or `[[{slug}]]`. */
   id: string;
-  /** The documents, e.g. `docs/adr/{n}-*.md`. */
-  files: string;
+  /** The documents, e.g. `docs/adr/{n}-*.md` or `docs/records/{slug}.md`. */
+  files?: string;
+  /** The files whose headings are the documents, e.g. `docs/rules/*.md`. */
+  headings?: string;
+  /** The level of those headings, 1 to 6; 2 when absent. */
+  level?: number;
 }
 
-/** What a citation found wrong: the document is not there, or not in force. */
-export type CiteRule = 'ghost-citation' | 'stale-citation';
+/**
+ * What a citation found wrong: the document is not there, or not in force;
+ * two documents hold the name it cites; or what it writes in the citation's
+ * shape is no record's name.
+ */
+export type CiteRule = 'ghost-citation' | 'stale-citation' | 'ambiguous-citation' | 'malformed-citation';
 
 /** One citation of a document that does not exist or is no longer in force. */
 export interface CiteFinding {
   rule: CiteRule;
-  /** A ghost is an error; a stale citation a warning, or an error under `--strict`. */
+  /** A ghost, an ambiguous and a malformed citation are errors; a stale one a warning, or an error under `--strict`. */
   severity: 'error' | 'warning';
   /** The file whose comment cites, root-relative, forward slashes. */
   file: string;
@@ -682,6 +693,10 @@ export interface CiteFinding {
   status?: string;
   /** The id to cite instead, when the document's status line names one in force. */
   successor?: string;
+  /** Every document that holds the name, for an ambiguous citation. */
+  documents?: string[];
+  /** Why what is written is no record's name, for a malformed citation. */
+  why?: string;
   message: string;
   /** What to do next. */
   hint: string;
@@ -704,7 +719,8 @@ export interface CiteGap {
 
 export interface CitesReport {
   /**
-   * No ghost, and under `--strict` no stale citation, no file left unread
+   * No ghost, no ambiguous and no malformed citation, and under `--strict`
+   * no stale citation, no file left unread
    * (`unreadComments`), no family that may have gone unread with a spec
    * pattern (`unreadFamily`), and a source file read (`nothingRead`).
    */
@@ -729,12 +745,16 @@ export interface CitesReport {
     citations: number;
     ghosts: number;
     stale: number;
+    /** Citations of a name two documents hold. */
+    ambiguous: number;
+    /** Citations whose name is no record's name. */
+    malformed: number;
     /** Ids another owner qualifies - `spec-core's ADR-0005` - which are that owner's documents, and not checked. */
     qualified: number;
     /** Files left unread because no comment syntax is known for their extension. */
     unclassified: number;
   };
-  /** Ghost and stale citations, by file, line and column. */
+  /** Each citation found wrong, by file, line and column. */
   findings: CiteFinding[];
   /** Files that should have been read and could not be read in full. */
   gaps: CiteGap[];

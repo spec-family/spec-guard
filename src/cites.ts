@@ -22,11 +22,22 @@ import { commentTable, lexRanges, shebangSyntax, syntaxFor, type CommentSyntax, 
 import { comparePaths, MAX_CONCURRENT_READS, withinSizeLimit } from './engine.js';
 import { createExcludeMatcher, createPathMatcher, globBase, isGlob, pathPatternError, toPosix, walkPaths } from './glob.js';
 import { nodeIo, type Io } from './io.js';
-import { INACTIVE_STATUSES, parseStatus, parseTitle } from './parser.js';
+import { INACTIVE_STATUSES, parseDeclaredId, parseLinkTargets, parseNamedHeadings, parseStatus, parseTitle } from './parser.js';
 import { createScope, isBinary, type SkipReason } from './scope.js';
 import { decodeDocument, readSpecs, unmatchedSpecs } from './specs.js';
 import { lineStarts, locate } from './text.js';
 import type { CiteFamily, CiteFamilyReport, CiteFinding, CiteGap, CitesReport, SpecStatus } from './types.js';
+import {
+  isForeignNumber,
+  isSlug,
+  makeNameTemplate,
+  readStem,
+  recordNameOfFile,
+  scanNameCitations,
+  whyNotARecordName,
+  type NameScan,
+  type NameTemplate,
+} from './vendor/spec-core/records/index.js';
 
 /* ---------------------------------------------------------------- templates */
 
@@ -177,6 +188,81 @@ export function documentNumber(template: string): (relativePath: string) => stri
   };
 }
 
+/** Where a record's name goes, in an id template and in a file name. */
+export const SLUG = '{slug}';
+
+/**
+ * Which of three shapes a family has (ADR-0017, amended 2026-12-13): an id
+ * with `{n}` and the files that number it; an id with `{slug}` and the files
+ * whose names are records; or an id with `{slug}` and the files whose
+ * headings of one level are.
+ */
+export type FamilyShape = 'numbered' | 'named-files' | 'named-headings';
+
+export function shapeOf(family: CiteFamily): FamilyShape {
+  if (numbers(family.id) > 0) return 'numbered';
+  return family.headings === undefined ? 'named-files' : 'named-headings';
+}
+
+/** How many times `{slug}` occurs in a template. */
+function slots(template: string): number {
+  return template.split(SLUG).length - 1;
+}
+
+/**
+ * Why a family cannot be used, or null: the configuration's check and the
+ * API's, so a caller of `findCitations` meets the refusals a configuration
+ * does. Each shape takes only its own keys, so a key written for one shape
+ * in another is no family that quietly finds nothing.
+ */
+export function citeFamilyError(family: CiteFamily): string | null {
+  const { id, files, headings, level } = family;
+  const numbered = numbers(id) > 0;
+  if (numbered && slots(id) > 0) return `"${id}" holds both ${NUMBER} and ${SLUG}, and an id holds a number or a name`;
+  if (!numbered && slots(id) === 0) {
+    return `"${id}" has no ${NUMBER} and no ${SLUG}: an id template says where the number or the name goes, as in ADR-${NUMBER} or [[${SLUG}]]`;
+  }
+  if (numbered) {
+    if (headings !== undefined || level !== undefined) return `"${id}" has ${NUMBER}, which is read from file names: "headings" and "level" go with a ${SLUG} id`;
+    if (files === undefined) return `"${id}" needs "files", the documents it numbers, such as docs/adr/${NUMBER}-*.md`;
+    return citeIdError(id) ?? citeFilesError(files);
+  }
+  const made = makeNameTemplate(id);
+  if ('error' in made) return `"${id}": ${made.error}`;
+  if (files !== undefined && headings !== undefined) return `"${id}" names its documents by "files" or by "headings", not by both`;
+  if (headings !== undefined) {
+    if (/[{}]/.test(headings)) return `"${headings}" holds a brace: a headings pattern names the files, and a heading's text is the name`;
+    if (level !== undefined && !(Number.isInteger(level) && level >= 1 && level <= 6)) return `"level" is a heading's level, 1 to 6, got ${String(level)}`;
+    const error = pathPatternError(headings);
+    return error === null ? null : `"${headings}": ${error}`;
+  }
+  if (level !== undefined) return `"level" goes with "headings", and "${id}" names its documents by "files"`;
+  if (files === undefined) return `"${id}" needs "files", such as docs/records/${SLUG}.md, or "headings", such as docs/rules/*.md`;
+  return namedFilesError(files);
+}
+
+/**
+ * Why a named files template cannot be used, or null: `{slug}` once, as the
+ * whole file name less one extension, which is literal. The name is the
+ * file's stem, as spec-core reads it, so no more of the file name can stand
+ * beside it.
+ */
+function namedFilesError(template: string): string | null {
+  const posix = toPosix(template);
+  const name = posix.slice(posix.lastIndexOf('/') + 1);
+  if (slots(posix) !== 1 || !name.startsWith(SLUG) || !/^\.[^./{}]+$/.test(name.slice(SLUG.length)) || isGlob(name.slice(SLUG.length))) {
+    return `"${template}" has to end in ${SLUG} and one literal extension, as in docs/records/${SLUG}.md, since a record's name is its file's whole stem`;
+  }
+  if (/[{}]/.test(posix.slice(0, -name.length))) return `"${template}" holds a brace before its file name`;
+  const error = pathPatternError(namedGlob(posix));
+  return error === null ? null : `"${template}": ${error}`;
+}
+
+/** A named files template with its name read as `*`. */
+function namedGlob(posix: string): string {
+  return posix.replace(SLUG, '*');
+}
+
 /* ------------------------------------------------------------------ scanner */
 
 /** One id found in text: which template, where, the number, and how it was written. */
@@ -288,8 +374,8 @@ export function qualified(text: string, start: number): boolean {
  * searched once for each template, rather than once per comment - which on a
  * file of many comments and no citations would search to its end each time.
  */
-export function inComments(citations: readonly Citation[], comments: ReadonlyArray<readonly [number, number]>): Citation[] {
-  const kept: Citation[] = [];
+export function inComments<T extends { start: number; end: number }>(citations: readonly T[], comments: ReadonlyArray<readonly [number, number]>): T[] {
+  const kept: T[] = [];
   let index = 0;
   for (const citation of citations) {
     while (index < comments.length && (comments[index] as readonly [number, number])[1] <= citation.start) index += 1;
@@ -297,6 +383,21 @@ export function inComments(citations: readonly Citation[], comments: ReadonlyArr
     if (comment !== undefined && comment[0] <= citation.start && citation.end <= comment[1]) kept.push(citation);
   }
   return kept;
+}
+
+/**
+ * The names and the attempted names a template finds in a text's comments,
+ * and how many lie in a URL, which are left out.
+ *
+ * A name in a citation's shape is the project's own: dev-method writes
+ * `[[slug]]` for its own records, so no word before it makes it another
+ * owner's, as `qualified` reads one before an id, and `re-read [[x-y]]`,
+ * `//[[x-y]]` and `#[[x-y]]` are citations. One in a URL is a page's.
+ */
+export function namesInComments(text: string, comments: ReadonlyArray<readonly [number, number]>, template: NameTemplate): { spans: NameScan[]; linked: number } {
+  const spans = inComments(scanNameCitations(text, template), comments);
+  const kept = spans.filter((span) => !inUrl(text, span.start));
+  return { spans: kept, linked: spans.length - kept.length };
 }
 
 /* ---------------------------------------------------------------- documents */
@@ -319,16 +420,24 @@ export function isStale(status: string | undefined): boolean {
 export interface CitedDocument {
   /** Root-relative path. */
   file: string;
-  /** The number as its file name spells it: `0007`. */
+  /** The number as its file name spells it, `0007`, or the record's name. */
   spelled: string;
+  /** The 1-based line of a named heading. */
+  line?: number;
   title?: string;
   status?: SpecStatus;
 }
 
-/** A family, ready to look up: its templates, and its documents by number. */
+/**
+ * A family, ready to look up: its templates, and its documents by number,
+ * or by name. A named family's template is `names` as well, the one its
+ * scan is made with.
+ */
 export interface ResolvedFamily extends CiteFamily {
   source: 'config' | 'derived';
+  shape: FamilyShape;
   template: IdTemplate;
+  names?: NameTemplate;
   documents: Map<string, CitedDocument[]>;
 }
 
@@ -356,24 +465,106 @@ async function readAll(io: Io, files: readonly string[]): Promise<Array<Buffer |
  * that cannot be read is still a document, with no status.
  */
 export async function findDocuments(family: CiteFamily, root: string, io: Io, defaultSkips: boolean): Promise<Map<string, CitedDocument[]>> {
-  const numberOf = documentNumber(family.files);
-  const { base } = globBase(parseFilesTemplate(family.files).glob);
+  const numberOf = documentNumber(family.files!);
   const found: Array<{ file: string; absolute: string; spelled: string }> = [];
-  for await (const entry of walkPaths(path.resolve(root, base), { io, scope: createScope(defaultSkips) })) {
-    const file = base === '' ? entry.relativePath : `${base}/${entry.relativePath}`;
-    const spelled = numberOf(file);
-    if (spelled !== null) found.push({ file, absolute: entry.absolutePath, spelled });
+  for (const entry of await walkGlob(parseFilesTemplate(family.files!).glob, root, io, defaultSkips)) {
+    const spelled = numberOf(entry.file);
+    // A stem with a date's shape names its record by the date: its digits are
+    // a year, and every record of one year was read as one document (D8).
+    if (spelled !== null && readStem(stemOf(entry.file)).kind !== 'dated') found.push({ ...entry, spelled });
   }
-  const sources = await readAll(io, found.map(({ absolute }) => absolute));
   const documents = new Map<string, CitedDocument[]>();
-  found.forEach(({ file, spelled }, index) => {
-    const source = sources[index] as Buffer | Error;
-    // A document that cannot be read is read as one with no title and no
-    // status, which the empty text is.
-    const text = source instanceof Error ? '' : decodeDocument(source).text;
+  for (const [index, text] of (await readTexts(io, found)).entries()) {
+    const { file, spelled } = found[index]!;
+    // A file that declares its whole-slug stem as its id, where the stem's
+    // number is foreign to its directory, has said it is a name, and is no
+    // document of a number (V2).
+    if (recordNameOfFile(file, null) === null && recordNameOfFile(file, parseDeclaredId(text)) !== null) continue;
     const key = numberKey(spelled);
     documents.set(key, [...(documents.get(key) ?? []), { file, spelled, title: parseTitle(text), status: parseStatus(text) }]);
-  });
+  }
+  return documents;
+}
+
+/** The files under a glob, walked from its literal base, skipping what a run skips. */
+async function walkGlob(glob: string, root: string, io: Io, defaultSkips: boolean): Promise<Array<{ file: string; absolute: string }>> {
+  const { base } = globBase(glob);
+  const matches = createPathMatcher(glob);
+  const found: Array<{ file: string; absolute: string }> = [];
+  for await (const entry of walkPaths(path.resolve(root, base), { io, scope: createScope(defaultSkips) })) {
+    const file = base === '' ? entry.relativePath : `${base}/${entry.relativePath}`;
+    if (matches(file)) found.push({ file, absolute: entry.absolutePath });
+  }
+  return found;
+}
+
+/**
+ * Each file's text. A document that cannot be read is still a document, read
+ * as one with no title, no status and no front matter, which the empty text is.
+ */
+async function readTexts(io: Io, files: ReadonlyArray<{ absolute: string }>): Promise<string[]> {
+  const sources = await readAll(io, files.map(({ absolute }) => absolute));
+  return sources.map((source) => (source instanceof Error ? '' : decodeDocument(source).text));
+}
+
+/** A file's own name less its last extension, as spec-core reads a stem. */
+function stemOf(file: string): string {
+  const name = file.slice(file.lastIndexOf('/') + 1);
+  const dot = name.lastIndexOf('.');
+  return dot === -1 ? name : name.slice(0, dot);
+}
+
+/**
+ * The records a named files template finds, by name.
+ *
+ * A file under it whose stem names no record is refused rather than left out:
+ * a citation of it would be a ghost with nothing to say why. One that reads
+ * as a number may name itself with its front matter's `id`, where its number
+ * is foreign to its directory.
+ */
+export async function findNamedFiles(family: CiteFamily, root: string, io: Io, defaultSkips: boolean): Promise<Map<string, CitedDocument[]>> {
+  const found = await walkGlob(namedGlob(toPosix(family.files!)), root, io, defaultSkips);
+  const documents = new Map<string, CitedDocument[]>();
+  for (const [index, text] of (await readTexts(io, found)).entries()) {
+    const { file } = found[index]!;
+    const name = recordNameOfFile(file, parseDeclaredId(text));
+    if (name === null) throw new CitesError(unnamedFile(file, family.files!));
+    documents.set(name.name, [...(documents.get(name.name) ?? []), { file, spelled: name.name, title: parseTitle(text), status: parseStatus(text) }]);
+  }
+  return documents;
+}
+
+/** Why a file under a named files template names no record, and what to do. */
+function unnamedFile(file: string, files: string): string {
+  const stem = stemOf(file);
+  const reading = readStem(stem);
+  if (reading.kind !== 'numbered') {
+    return `${file} is under ${files} and names no record: its name holds ${whyNotARecordName(stem)!}; rename it, or move it out of ${files}`;
+  }
+  const read = reading.prefix === null ? `the number ${reading.digits}` : `${reading.prefix.toUpperCase()}-${reading.digits}`;
+  return isSlug(stem) && isForeignNumber(reading.prefix, file)
+    ? `${file} reads as ${read}: write "id: ${stem}" in its front matter, or move it out of ${files}`
+    : `${file} reads as ${read}, a numbered document; move it out of ${files}`;
+}
+
+/** The level a named headings family reads when it names none: a section of a document. */
+export const DEFAULT_HEADING_LEVEL = 2;
+
+/**
+ * The records a named headings template finds, by name: each ATX heading of
+ * its level whose whole text is a slug, outside code, in each file under it.
+ * Its status is its section's (`parseNamedHeadings`).
+ */
+export async function findNamedHeadings(family: CiteFamily, root: string, io: Io, defaultSkips: boolean): Promise<Map<string, CitedDocument[]>> {
+  const found = await walkGlob(toPosix(family.headings!), root, io, defaultSkips);
+  const level = family.level ?? DEFAULT_HEADING_LEVEL;
+  const documents = new Map<string, CitedDocument[]>();
+  for (const [index, text] of (await readTexts(io, found)).entries()) {
+    const { file } = found[index]!;
+    for (const { name, line, status } of parseNamedHeadings(text, level)) {
+      documents.set(name, [...(documents.get(name) ?? []), { file, spelled: name, line, title: name, status }]);
+    }
+  }
   return documents;
 }
 
@@ -389,7 +580,10 @@ const MARKDOWN = new Set(['.md', '.markdown', '.mdx']);
  * series, and a series whose documents all title themselves with one id and
  * that same number - `# ADR-0007: ...` in `0007-x.md` - says how it is cited.
  * Anything short of that is not guessed at: a series whose titles disagree, or
- * do not begin with an id, gets a note saying to configure `cites`.
+ * do not begin with an id, gets a note saying to configure `cites`. A file is
+ * a member only where spec-core reads its stem as a number, so a dated record,
+ * `2026-12-13-x.md`, is none, and no longer keeps its directory from being
+ * read as a series (D9).
  */
 export function deriveFamilies(documents: ReadonlyArray<{ file: string; title?: string }>): { families: CiteFamily[]; notes: string[] } {
   const series = new Map<string, Array<{ name: string; digits: string; title?: string }>>();
@@ -397,7 +591,7 @@ export function deriveFamilies(documents: ReadonlyArray<{ file: string; title?: 
     const slash = file.lastIndexOf('/');
     const name = file.slice(slash + 1);
     const digits = /^[0-9]+/.exec(name)?.[0];
-    if (digits === undefined) continue;
+    if (digits === undefined || readStem(stemOf(file)).kind !== 'numbered') continue;
     const directory = file.slice(0, Math.max(slash, 0));
     series.set(directory, [...(series.get(directory) ?? []), { name, digits, title }]);
   }
@@ -467,25 +661,111 @@ function nearest(family: ResolvedFamily, number: string): string[] {
     .map((side) => idOf(family, ((family.documents.get(side.toString()) as CitedDocument[])[0] as CitedDocument).spelled));
 }
 
+/** The names a union holds at most two edits from a name, the nearest first: what a typo most likely meant. */
+function nearestNames(names: Iterable<string>, wanted: string): string[] {
+  return [...names]
+    .map((name) => ({ name, distance: editDistance(wanted, name) }))
+    .filter(({ distance }) => distance <= NEAR_EDITS)
+    .sort((a, b) => a.distance - b.distance || comparePaths(a.name, b.name))
+    .slice(0, NEAR_NAMES)
+    .map(({ name }) => name);
+}
+
+/** How far a name may be from one cited to be offered for it, and how many are offered. */
+const NEAR_EDITS = 2;
+const NEAR_NAMES = 3;
+
+/**
+ * The edits that turn one text into another, a swap of two neighbours
+ * counting as one (Damerau's restricted distance): the typos a name is
+ * written with.
+ */
+export function editDistance(a: string, b: string): number {
+  let before: number[] = [];
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let best = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, before[j - 2]! + 1);
+      current.push(best);
+    }
+    before = previous;
+    previous = current;
+  }
+  return previous[b.length]!;
+}
+
+/** A document, and the family it was found in. */
+interface Located {
+  family: number;
+  document: CitedDocument;
+}
+
+function identity({ family, document }: Located): string {
+  return `${family}\u0000${document.file}\u0000${document.spelled}\u0000${document.line ?? 0}`;
+}
+
+/** What a successor is looked for in: every family, its numbered ones apart, and every document by its file. */
+interface Lookup {
+  families: readonly ResolvedFamily[];
+  numbered: readonly number[];
+  byFile: ReadonlyMap<string, readonly Located[]>;
+}
+
+/**
+ * What a stale document's status line points to, in order: each id of a
+ * numbered family, the document it names or null where it names none; and
+ * each link whose destination is a document of any family, resolved from the
+ * stale document's directory, its `#anchor` against the headings of a
+ * named headings family. A link to anything else points nowhere, and is no
+ * pointer: a label links to pages and issues too.
+ */
+function pointers(label: string, from: string, lookup: Lookup): Array<Located | null> {
+  const found: Array<{ at: number; to: Located | null }> = scanCitations(
+    label,
+    lookup.numbered.map((index) => lookup.families[index]!.template),
+  ).map((citation) => {
+    const family = lookup.numbered[citation.family]!;
+    const [document] = lookup.families[family]!.documents.get(citation.number) ?? [];
+    return { at: citation.start, to: document === undefined ? null : { family, document } };
+  });
+  for (const link of parseLinkTargets(label)) {
+    const to = linked(link.target, from, lookup.byFile);
+    if (to !== undefined) found.push({ at: link.start, to });
+  }
+  return found.sort((a, b) => a.at - b.at).map(({ to }) => to);
+}
+
+/** The document a link's destination names, from the file it is written in, or undefined. */
+function linked(target: string, from: string, byFile: ReadonlyMap<string, readonly Located[]>): Located | undefined {
+  const hash = target.indexOf('#');
+  const where = hash === -1 ? target : target.slice(0, hash);
+  const anchor = hash === -1 ? null : target.slice(hash + 1);
+  if (/^[a-z][a-z0-9+.-]*:/i.test(where) || where.startsWith('/')) return undefined;
+  const file = where === '' ? from : path.posix.normalize(path.posix.join(path.posix.dirname(from), where));
+  const documents = byFile.get(file) ?? [];
+  return (
+    (anchor === null ? undefined : documents.find(({ document }) => document.line !== undefined && document.spelled === anchor)) ??
+    documents.find(({ document }) => document.line === undefined)
+  );
+}
+
 /** Where a stale document's status line points, followed until a document in force, or null. */
-function successorOf(document: CitedDocument, own: { family: number; number: string }, families: readonly ResolvedFamily[]): { id: string; chain: string[] } | null {
-  const templates = families.map(({ template }) => template);
-  const seen = new Set([`${own.family}\u0000${own.number}`]);
+function successorOf(start: Located, lookup: Lookup): { id: string; chain: string[] } | null {
+  const seen = new Set([identity(start)]);
   const chain: string[] = [];
-  let current = document;
+  let current = start.document;
   for (;;) {
     // Only a stale document is followed, and a stale document has a status.
-    const label = (current.status as SpecStatus).label;
-    const next = scanCitations(label, templates).find((citation) => !seen.has(`${citation.family}\u0000${citation.number}`));
-    if (next === undefined) return null;
-    seen.add(`${next.family}\u0000${next.number}`);
-    const family = families[next.family] as ResolvedFamily;
-    const [target] = family.documents.get(next.number) ?? [];
-    if (target === undefined) return null;
-    const id = idOf(family, target.spelled);
+    const next = pointers(current.status!.label, current.file, lookup).find((to) => to === null || !seen.has(identity(to)));
+    if (next === undefined || next === null) return null;
+    seen.add(identity(next));
+    const id = idOf(lookup.families[next.family]!, next.document.spelled);
     chain.push(id);
-    if (!isStale(target.status?.value)) return { id, chain };
-    current = target;
+    if (!isStale(next.document.status?.value)) return { id, chain };
+    current = next.document;
   }
 }
 
@@ -532,20 +812,32 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
 
   const families: ResolvedFamily[] = [];
   for (const family of declared) {
-    // The configuration's ids are held to this as it loads; a caller's own
-    // `families` and the ids derived from the specs are held here, before
+    // The configuration's families are held to this as it loads; a caller's
+    // own `families` and the ids derived from the specs are held here, before
     // a template that says nothing of where the number goes is read as one:
     // an empty id held a scan of every comment.
-    const refused = citeIdError(family.id);
+    const refused = citeFamilyError(family);
     if (refused !== null) throw new CitesError(`cites: ${refused}`);
-    const documents = await findDocuments(family, root, io, defaultSkips);
-    if (documents.size === 0) {
-      throw new CitesError(
-        `no document matches ${family.files}, so every citation of ${family.id} would be reported as a ghost; check the files pattern against the documents' names`,
-      );
+    const shape = shapeOf(family);
+    if (shape === 'numbered') {
+      const documents = await findDocuments(family, root, io, defaultSkips);
+      // A numbered family is looked up on its own, so an empty one would make
+      // every citation of its id a ghost, whatever another family holds.
+      if (documents.size === 0) {
+        throw new CitesError(
+          `no document matches ${family.files!}, so every citation of ${family.id} would be reported as a ghost; check the files pattern against the documents' names`,
+        );
+      }
+      families.push({ ...family, source, shape, template: parseIdTemplate(family.id), documents });
+      continue;
     }
-    families.push({ ...family, source, template: parseIdTemplate(family.id), documents });
+    // The check above made it, so it is a template.
+    const made = makeNameTemplate(family.id);
+    const names = (made as { template: NameTemplate }).template;
+    const documents = await (shape === 'named-files' ? findNamedFiles : findNamedHeadings)(family, root, io, defaultSkips);
+    families.push({ ...family, source, shape, template: { prefix: names.prefix, suffix: names.suffix }, names, documents });
   }
+  const unions = nameUnions(families, notes);
   if (families.length === 0) {
     notes.push(
       options.families === undefined
@@ -553,10 +845,16 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
         : 'nothing to look for: "cites" is an empty list',
     );
   }
+  const numbered = families.flatMap((family, index) => (family.shape === 'numbered' ? [index] : []));
+  const byFile = new Map<string, Located[]>();
+  families.forEach((family, index) => {
+    for (const document of [...family.documents.values()].flat()) byFile.set(document.file, [...(byFile.get(document.file) ?? []), { family: index, document }]);
+  });
+  const lookup: Lookup = { families, numbered, byFile };
 
-  const cited = new Set(families.flatMap((family) => [...family.documents.values()].flat().map(({ file }) => file)));
+  const cited = new Set(byFile.keys());
   const excluded = createExcludeMatcher(exclude);
-  const templates = families.map(({ template }) => template);
+  const templates = numbered.map((index) => families[index]!.template);
   const scope = createScope(defaultSkips);
   const unclassified = new Map<string, number>();
   // `sniff`: a file with no extension the path says nothing of, read for its
@@ -647,20 +945,41 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
     if (lexed.unterminated) {
       gaps.push({ file, reason: 'lost-scan', detail: 'a string or comment was never closed, so what follows it may be misread' });
     }
-    let lines: number[] | undefined;
-    const once = new Set<string>();
+    // The ids and the names of a file, in order of position, so its findings
+    // are too.
+    const found: Array<{ start: number; key: string; judge: (where: Where) => CiteFinding | null }> = [];
     for (const citation of inComments(scanCitations(text, templates), lexed.comments)) {
       if (qualified(text, citation.start)) {
         others += 1;
         continue;
       }
+      const family = numbered[citation.family]!;
+      found.push({
+        start: citation.start,
+        key: `${family}\u0000${citation.number}`,
+        judge: (where) => judge({ ...citation, family }, lookup, where, strict),
+      });
+    }
+    unions.forEach((union, index) => {
+      const { spans, linked: inLinks } = namesInComments(text, lexed.comments, union.names);
+      others += inLinks;
+      for (const span of spans) {
+        found.push({
+          start: span.start,
+          key: `n${index}\u0000${span.written}`,
+          judge: (where) => (span.kind === 'citation' ? judgeName(span.record.name, span.written, union, lookup, where, strict) : malformed(span.written, span.why, union, where)),
+        });
+      }
+    });
+    let lines: number[] | undefined;
+    const once = new Set<string>();
+    for (const { start, key, judge: judged } of found.sort((a, b) => a.start - b.start)) {
       lines ??= lineStarts(text);
-      const { line, column } = locate(lines, citation.start);
-      const key = `${line}\u0000${citation.family}\u0000${citation.number}`;
-      if (once.has(key)) continue;
-      once.add(key);
+      const { line, column } = locate(lines, start);
+      if (once.has(`${line}\u0000${key}`)) continue;
+      once.add(`${line}\u0000${key}`);
       citations += 1;
-      const finding = judge(citation, families, { file, line, column }, strict);
+      const finding = judged({ file, line, column });
       if (finding !== null) findings.push(finding);
     }
   };
@@ -672,11 +991,15 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
     batch.forEach(({ file, sniff }, index) => scan(file, sources[index] as Buffer | Error, sniff));
   }
 
-  const ghosts = findings.filter((finding) => finding.rule === 'ghost-citation').length;
-  const stale = findings.length - ghosts;
-  const familyReports: CiteFamilyReport[] = families.map(({ id, files, source: from, documents }) => ({
+  const counted = (rule: CiteFinding['rule']): number => findings.filter((finding) => finding.rule === rule).length;
+  const ghosts = counted('ghost-citation');
+  const stale = counted('stale-citation');
+  const ambiguous = counted('ambiguous-citation');
+  const malformedNames = counted('malformed-citation');
+  const familyReports: CiteFamilyReport[] = families.map(({ id, files, headings, level, source: from, documents }) => ({
     id,
-    files,
+    ...(files === undefined ? {} : { files }),
+    ...(headings === undefined ? {} : { headings, level: level ?? DEFAULT_HEADING_LEVEL }),
     source: from,
     documents: [...documents.values()].reduce((total, list) => total + list.length, 0),
   }));
@@ -699,7 +1022,10 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
     // may have gone unread with its pattern, and a check that read nothing -
     // which one that looked for nothing did not - since the family contract
     // says a strict run refuses that rather than reports clean.
-    ok: ghosts === 0 && !(strict && stale > 0) && !partlyRead && lostFamily === undefined && nothingRead === undefined,
+    // A ghost, a name two documents hold and a name that is none each fail a
+    // check without --strict: each is a citation that sends a reader nowhere,
+    // or to one document of two.
+    ok: ghosts + ambiguous + malformedNames === 0 && !(strict && stale > 0) && !partlyRead && lostFamily === undefined && nothingRead === undefined,
     ...(nothingRead === undefined ? {} : { nothingRead }),
     ...(partlyRead ? { unreadComments: true } : {}),
     ...(lostFamily === undefined ? {} : { unreadFamily: lostFamily }),
@@ -712,6 +1038,8 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
       citations,
       ghosts,
       stale,
+      ambiguous,
+      malformed: malformedNames,
       qualified: others,
       unclassified: [...unclassified.values()].reduce((total, count) => total + count, 0),
     },
@@ -726,16 +1054,70 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
   };
 }
 
-/** What one citation found: nothing wrong, a ghost, or a stale document. */
-function judge(
-  citation: Citation,
-  families: readonly ResolvedFamily[],
-  where: { file: string; line: number; column: number },
-  strict: boolean,
-): CiteFinding | null {
-  const family = families[citation.family] as ResolvedFamily;
+/** Where a citation is written. */
+interface Where {
+  file: string;
+  line: number;
+  column: number;
+}
+
+/**
+ * The named families that share one id template, looked up as one: a name is
+ * one document's across all of them, so two documents that hold it in two
+ * families are as ambiguous as two in one.
+ */
+interface NameUnion {
+  id: string;
+  names: NameTemplate;
+  families: number[];
+  documents: Map<string, Located[]>;
+}
+
+/**
+ * The named families by template, each refused where every family that
+ * shares it holds no document, and noted where one is empty beside others
+ * that do: a project's heading family may be empty while its records are
+ * not, and its citations are still found.
+ */
+function nameUnions(families: readonly ResolvedFamily[], notes: string[]): NameUnion[] {
+  const unions = new Map<string, NameUnion>();
+  families.forEach((family, index) => {
+    if (family.names === undefined) return;
+    const union = unions.get(family.id) ?? { id: family.id, names: family.names, families: [], documents: new Map<string, Located[]>() };
+    union.families.push(index);
+    for (const [name, documents] of family.documents) {
+      union.documents.set(name, [...(union.documents.get(name) ?? []), ...documents.map((document) => ({ family: index, document }))]);
+    }
+    unions.set(family.id, union);
+  });
+  for (const union of unions.values()) {
+    const where = union.families.map((index) => documentsOf(families[index]!)).join(' or ');
+    if (union.documents.size === 0) {
+      throw new CitesError(`no document is named under ${where}, so every citation of ${union.id} would be reported as a ghost; check the pattern against the documents' names`);
+    }
+    for (const index of union.families) {
+      const family = families[index]!;
+      if (family.documents.size > 0) continue;
+      notes.push(`no document is named under ${documentsOf(family)}, so citations of ${union.id} are looked up in the other families that share it`);
+    }
+  }
+  return [...unions.values()];
+}
+
+/** What a family's documents are, as a reader is told: its files, or its headings and where. */
+function documentsOf(family: CiteFamily): string {
+  return family.headings === undefined ? family.files! : `the headings of level ${family.level ?? DEFAULT_HEADING_LEVEL} in ${family.headings}`;
+}
+
+/** A document as a reader finds it: a file, or a heading's line in one. */
+function placeOf(document: CitedDocument): string {
+  return document.line === undefined ? document.file : `${document.file}:${document.line}`;
+}
+
+/** What one numbered citation found: nothing wrong, a ghost, or a stale document. */
+function judge(citation: Citation, lookup: Lookup, where: Where, strict: boolean): CiteFinding | null {
+  const family = lookup.families[citation.family]!;
   const documents = family.documents.get(citation.number);
-  const at = `${where.file}:${where.line}`;
   if (documents === undefined) {
     const near = nearest(family, citation.number);
     return {
@@ -744,27 +1126,75 @@ function judge(
       ...where,
       cited: citation.written,
       family: family.id,
-      message: `${at} cites ${citation.written}, which no document defines`,
-      hint: `no document matching ${family.files} has the number ${citation.number}; the nearest ${near.length === 1 ? 'is' : 'are'} ${near.join(' and ')}`,
+      message: `${where.file}:${where.line} cites ${citation.written}, which no document defines`,
+      hint: `no document matching ${family.files!} has the number ${citation.number}; the nearest ${near.length === 1 ? 'is' : 'are'} ${near.join(' and ')}`,
     };
   }
   // Two documents with one number are one id, and it is in force while either is.
-  const document = documents.find((candidate) => !isStale(candidate.status?.value));
-  if (document !== undefined) return null;
-  const stale = documents[0] as CitedDocument;
-  const status = (stale.status as SpecStatus).value;
-  const successor = successorOf(stale, citation, families);
-  const said = `${stale.file} says "${(stale.status as SpecStatus).label}"`;
+  return judgeStale(
+    documents.map((document) => ({ family: citation.family, document })),
+    citation.written,
+    family.id,
+    lookup,
+    where,
+    strict,
+  );
+}
+
+/** What one name cited found: nothing wrong, a ghost, a name two documents hold, or a stale document. */
+function judgeName(name: string, written: string, union: NameUnion, lookup: Lookup, where: Where, strict: boolean): CiteFinding | null {
+  const at = `${where.file}:${where.line}`;
+  const documents = union.documents.get(name);
+  if (documents === undefined) {
+    const near = nearestNames(union.documents.keys(), name).map((other) => `${union.names.prefix}${other}${union.names.suffix}`);
+    const under = union.families.map((index) => documentsOf(lookup.families[index]!)).join(' or ');
+    return {
+      rule: 'ghost-citation',
+      severity: 'error',
+      ...where,
+      cited: written,
+      family: union.id,
+      message: `${at} cites ${written}, which no document is named`,
+      hint:
+        near.length === 0
+          ? `no document under ${under} is named ${name}, and none is within ${NEAR_EDITS} edits of it`
+          : `no document under ${under} is named ${name}; the nearest ${near.length === 1 ? 'is' : 'are'} ${near.join(', ')}`,
+    };
+  }
+  if (documents.length > 1) {
+    const places = documents.map(({ document }) => placeOf(document));
+    return {
+      rule: 'ambiguous-citation',
+      severity: 'error',
+      ...where,
+      cited: written,
+      family: union.id,
+      documents: places,
+      message: `${at} cites ${written}, which ${documents.length} documents are named: ${places.join(', ')}`,
+      hint: `a name is one record's; rename all but one of them, and the citations of each`,
+    };
+  }
+  return judgeStale(documents, written, union.id, lookup, where, strict);
+}
+
+/** A cited document in force, or the stale citation of it, with where its status line points. */
+function judgeStale(documents: readonly Located[], written: string, family: string, lookup: Lookup, where: Where, strict: boolean): CiteFinding | null {
+  if (documents.some(({ document }) => !isStale(document.status?.value))) return null;
+  const stale = documents[0]!;
+  // A stale document has a status.
+  const { value: status, label } = stale.document.status!;
+  const successor = successorOf(stale, lookup);
+  const said = `${placeOf(stale.document)} says "${label}"`;
   return {
     rule: 'stale-citation',
     severity: strict ? 'error' : 'warning',
     ...where,
-    cited: citation.written,
-    family: family.id,
-    document: stale.file,
+    cited: written,
+    family,
+    document: stale.document.file,
     status,
     ...(successor === null ? {} : { successor: successor.id }),
-    message: `${at} cites ${citation.written}, which is ${status}${successor === null ? '' : ` - cite ${successor.id} instead`}`,
+    message: `${where.file}:${where.line} cites ${written}, which is ${status}${successor === null ? '' : ` - cite ${successor.id} instead`}`,
     hint:
       successor === null
         ? `${said}, and names no successor in force; cite the decision in force instead, or take the citation out`
@@ -774,3 +1204,25 @@ function judge(
   };
 }
 
+/**
+ * Text in a citation's shape that is no record's name: what it holds that a
+ * name does not, and the name it most likely meant.
+ */
+function malformed(written: string, why: string, union: NameUnion, where: Where): CiteFinding {
+  const inner = written.slice(union.names.prefix.length, written.length - union.names.suffix.length);
+  const attempted = inner.split('|')[0]!.trim().toLowerCase();
+  const [near] = nearestNames(union.documents.keys(), attempted);
+  return {
+    rule: 'malformed-citation',
+    severity: 'error',
+    ...where,
+    cited: written,
+    family: union.id,
+    why,
+    message: `${where.file}:${where.line} writes ${written} where a citation goes, and it is no record's name: it holds ${why}`,
+    hint:
+      near === undefined
+        ? `a record's name is lower-case words of a-z and 0-9 joined by single hyphens, as in ${union.names.prefix}use-postgres${union.names.suffix}`
+        : `cite ${union.names.prefix}${near}${union.names.suffix}, if that is the record meant; a record's name is lower-case words of a-z and 0-9 joined by single hyphens`,
+  };
+}

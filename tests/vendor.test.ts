@@ -59,8 +59,9 @@ describe('the copy of spec-core', () => {
   it('holds the modules this tool reads, and the ones they read', () => {
     // pattern for every glob and path because pattern imports it, jsonrpc for
     // the MCP server's protocol, and markdown for every spec document, with
-    // text because markdown imports it: ADR-0015.
-    expect(Object.keys(record.modules)).toEqual(['color', 'jsonrpc', 'markdown', 'path', 'pattern', 'report', 'text']);
+    // text because markdown imports it: ADR-0015. records for the names of
+    // decision records cites reads (ADR-0017, amended 2026-12-13).
+    expect(Object.keys(record.modules)).toEqual(['color', 'jsonrpc', 'markdown', 'path', 'pattern', 'records', 'report', 'text']);
   });
 
   it.each(recorded)('$file is the file that was copied', ({ file, hash }) => {

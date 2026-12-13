@@ -12,7 +12,33 @@ is deprecated before it goes, is spec-core's
 
 ## Unreleased
 
+### Added
+
+- **`cites` reads records cited by name.** A family may now be
+  `{ "id": "[[{slug}]]", "files": "docs/records/{slug}.md" }`, the records
+  named by their files, or `{ "id": "[[{slug}]]", "headings":
+  "docs/rules/*.md", "level": 2 }`, the records named by their headings, as
+  dev-method names them. A name is read through spec-core's `records`
+  module, which this release copies at 0f996b0. A name two documents hold is
+  `ambiguous-citation`, and text in a citation's shape that is no name is
+  `malformed-citation`; both are errors. A heading's status is its
+  section's, and a stale document's status line is followed by its links
+  too: `cite [[use-postgres]] instead`. `--json` counts `ambiguous` and
+  `malformed` in `summary` (ADR-0017, amended 2026-12-13).
+
 ### Changed
+
+- **A `{n}` family reads no date as a number.** A file whose stem has a
+  date's shape, `2026-12-13-x.md` under `docs/adr/{n}-*.md`, is no
+  document, where it was ADR-2026; nor is a file whose front matter declares
+  its whole-slug stem as its `id` where its number is foreign to its
+  directory. Every other file is read as before. Families read off the specs
+  leave out a file spec-core does not read as a number, so a dated record no
+  longer keeps a directory of numbered specs from being read as a series,
+  and its citations can be reported where they were not. A family a caller
+  of `findCitations` passes is held to the configuration's rules, its
+  `files` included. Upgrading: a citation of a dated record by its year
+  is now a ghost; cite it by name under a `{slug}` family.
 
 - **The mutation gate's scripts follow spec-core 488c1b4: a stop on time
   alone is rerun before it counts.** After its first pass, each shard of a

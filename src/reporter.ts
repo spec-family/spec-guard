@@ -1521,7 +1521,8 @@ export function proveAnnotations(report: ProveReport): Annotation[] {
 /** How a family is introduced: its id, its documents, and where it came from. */
 function familyLine(family: CitesReport['families'][number]): string {
   const from = family.source === 'derived' ? ", read off the specs' titles" : '';
-  return `${family.id} (${countLabel(family.documents, 'document')} matching ${family.files}${from})`;
+  if (family.headings !== undefined) return `${family.id} (${countLabel(family.documents, 'heading')} of level ${family.level ?? 2} in ${family.headings})`;
+  return `${family.id} (${countLabel(family.documents, 'document')} matching ${family.files ?? ''}${from})`;
 }
 
 /**
@@ -1576,6 +1577,8 @@ export function formatCites(report: CitesReport, options: ReporterOptions): stri
   const parts = [
     `${countLabel(summary.citations, 'citation')} in ${countLabel(summary.files, 'file')}`,
     summary.ghosts > 0 ? paint(countLabel(summary.ghosts, 'ghost'), 'red', 'bold') : null,
+    summary.ambiguous > 0 ? paint(`${summary.ambiguous} ambiguous`, 'red', 'bold') : null,
+    summary.malformed > 0 ? paint(`${summary.malformed} malformed`, 'red', 'bold') : null,
     summary.stale > 0 ? paint(`${summary.stale} stale`, 'yellow') : null,
     paint(formatDuration(report.durationMs), 'dim'),
   ].filter((part): part is string => part !== null);
@@ -1583,9 +1586,16 @@ export function formatCites(report: CitesReport, options: ReporterOptions): stri
 
   const names = (count: number): string => `${countLabel(count, 'citation')} ${count === 1 ? 'names' : 'name'}`;
   const ending: string[] = [];
-  if (summary.ghosts > 0) {
-    ending.push(paint(`${glyphs.fail} ${names(summary.ghosts)} a document that does not exist`, 'red', 'bold'));
-  } else if (report.families.length === 0 || summary.files === 0) {
+  if (summary.ghosts > 0) ending.push(paint(`${glyphs.fail} ${names(summary.ghosts)} a document that does not exist`, 'red', 'bold'));
+  if (summary.ambiguous > 0) ending.push(paint(`${glyphs.fail} ${names(summary.ambiguous)} a record two documents are named`, 'red', 'bold'));
+  if (summary.malformed > 0) {
+    const are = summary.malformed === 1 ? 'is' : 'are';
+    ending.push(paint(`${glyphs.fail} ${countLabel(summary.malformed, 'citation')} ${are} no record's name`, 'red', 'bold'));
+  }
+  // A citation that failed the check is what it ended on, and the rest of
+  // these is not said beside it.
+  const citedWrong = ending.length > 0;
+  if (!citedWrong && (report.families.length === 0 || summary.files === 0)) {
     const said = report.families.length === 0 ? NOTHING_LOOKED_FOR : NOTHING_READ;
     // Under --strict the same sentence is why the check failed.
     ending.push(
@@ -1593,7 +1603,7 @@ export function formatCites(report: CitesReport, options: ReporterOptions): stri
         ? paint(`${glyphs.warn} ${said}`, 'yellow')
         : paint(`${glyphs.fail} ${said}, ${STRICT_REFUSES}`, 'red', 'bold'),
     );
-  } else if (summary.stale > 0) {
+  } else if (!citedWrong && summary.stale > 0) {
     ending.push(paint(`${report.ok ? glyphs.warn : glyphs.fail} ${names(summary.stale)} a document no longer in force`, 'yellow', 'bold'));
   }
   // What else a strict check failed for, each on a line of its own after
@@ -1653,6 +1663,8 @@ export function formatCitesJson(report: CitesReport, options: { version?: string
 const CITE_SARIF_RULES: ReadonlyArray<{ id: string; text: string }> = [
   { id: 'ghost-citation', text: 'A comment cites a document that does not exist.' },
   { id: 'stale-citation', text: 'A comment cites a document that is no longer in force.' },
+  { id: 'ambiguous-citation', text: 'A comment cites a record name that two documents hold.' },
+  { id: 'malformed-citation', text: "A comment writes a citation whose name is no record's name." },
   { id: 'nothing-read', text: 'A check under --strict that read no source file for citations.' },
   { id: 'unread-comments', text: 'A check under --strict that could not read every comment of a file.' },
   { id: 'unread-family', text: 'A check under --strict that read its families off the specs, where a spec pattern matched no file.' },
