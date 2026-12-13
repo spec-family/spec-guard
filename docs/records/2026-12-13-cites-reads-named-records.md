@@ -36,7 +36,9 @@ as recommended". `cites` reads through `records`:
   project, never read off the specs (Q1).
 - **A file under a `{slug}` pattern names a record or is refused.** One that
   reads as a number names itself where its front matter declares its stem as
-  its `id` and the number is foreign to its directory.
+  its `id` and the number is foreign: its prefix is none of a known
+  family's (ADR, RFC, KEP, PROPOSAL, DESIGN, PRD or SPEC), in any
+  directory. A known family's number never is, so `docs/records/adr-0007.md` is refused even with `id: adr-0007`.
 - **The escape takes a file out of a `{n}` family only where a `{slug}`
   files family's pattern covers it too.** The escape exists to make a file a
   record, so a project that names no records reads its numbers as 0.36.0
@@ -44,6 +46,9 @@ as recommended". `cites` reads through `records`:
   chose this after the review of the first implementation, which took the
   file out wherever the escape held: under a directory spec-core knows no
   family of, `docs/architecture/`, every ADR that declared an `id` was lost.
+  It applies where the stem, or the title of a slug stem, read without the
+  `id`, takes a foreign number, as spec-core's `slugReadAsNumber` answers
+  for every tool, and the `id` declares the stem.
 - **`ambiguous-citation`**, an error, for a name two documents hold in the
   families that share a template (Q7), and **`malformed-citation`**, an
   error, for text in the citation's shape that is no name. Both fail a check
@@ -64,9 +69,12 @@ as recommended". `cites` reads through `records`:
   too, so a numbered-only run can name a successor 0.36.0 did not.
 - `--json` gains fields and two `rule` values, and `schemaVersion` stays
   2: nothing is removed, renamed or given another meaning.
-- The `records` copy here carries the hash spec-core b15c462 gave it, the
+- The `records` copy here carries the hash spec-core e476c8b gave it, the
   one the other three tools carry when they release. It was copied first at
-  0f996b0, and again at b15c462, where spec-core changed `records/stem.ts`.
+  0f996b0, then at b15c462, where spec-core changed `records/stem.ts`, and
+  last at e476c8b (spec-core 0.3.0), where a known family's number stopped
+  being foreign in any directory and `slugReadAsNumber` became the one
+  reading of the escape.
 - `tests/cites-names.test.ts` runs spec-core's conformance vector through
   this tool's glue, and fails on a disagreement the vector does not list.
 - `cites` still reads comments only; dev-method's check that slugs resolve

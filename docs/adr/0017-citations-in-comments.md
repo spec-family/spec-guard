@@ -510,7 +510,9 @@ module, for every tool of the family, and `cites` reads through it
   the specs: a project names one.
 - **A file under a `{slug}` pattern names a record or is refused**, exit 2:
   spec-core's `recordNameOfFile`, with the front matter's `id` as the escape
-  for a whole slug whose number is foreign to its directory. A heading is a
+  for a whole slug whose number is foreign: a prefix of no known family
+  (ADR, RFC, KEP, PROPOSAL, DESIGN, PRD or SPEC), in any directory. A known family's number is never
+  foreign, so no `id` takes `adr-0007` or `rfc-2119-notes` back. A heading is a
   record where its whole text is a slug; its status is its section's.
 - **One name, one document**, across the families that share the id
   template. A document two families of the template both reach, by
@@ -535,7 +537,9 @@ module, for every tool of the family, and `cites` reads through it
   names ADR-0002, where the release before named none.
 - **A `{n}` family** reads no stem with a date's shape (D8, V3), and no
   file named through the escape where a `{slug}` files family's pattern
-  covers it too (V2). The escape exists to make a file a record: elsewhere a
+  covers it too (V2): where the stem, or the title of a slug stem, read
+  without the `id`, takes a foreign number, and the `id` declares the stem,
+  spec-core's `slugReadAsNumber`. The escape exists to make a file a record: elsewhere a
   front matter `id`, as Docusaurus writes one, changes nothing, and a
   project that names no records reads its numbers as before. Every other
   file it read, it reads. A `{n}` family left with no file but dated or

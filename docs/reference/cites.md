@@ -58,9 +58,10 @@ name, and either `files`, whose file name is `{slug}` and one extension, or
 - **A file under a `{slug}` pattern names a record or is refused**, exit 2,
   with the file and what it reads as. One that reads as a number,
   `docs/rules/oauth2-login.md` as OAUTH-2, names itself where its front matter
-  says `id: oauth2-login` and the number is foreign to its directory; one whose
-  number is its directory's, `docs/adr/adr-0007.md`, is a numbered document,
-  to move out of the pattern. A heading is a record where its whole text is a
+  says `id: oauth2-login` and the number is foreign: its prefix is none of a
+  known family's, ADR, RFC, KEP, PROPOSAL, DESIGN, PRD or SPEC, in any directory. One that takes a known
+  family's number, `docs/adr/adr-0007.md` or `docs/records/adr-0007.md`, is a
+  numbered document whatever its `id`, to move out of the pattern. A heading is a record where its whole text is a
   name, outside code; any other heading is none. Its status is its section's:
   the lines after it up to the next heading of any level.
 - **One name is one document's** across every family that shares the id
@@ -117,8 +118,9 @@ name, and either `files`, whose file name is `{slug}` and one extension, or
   `/` is read from a root, and names no document.
 - **A `{n}` family reads no date as a number**: `2026-12-13-x.md` under
   `docs/adr/{n}-*.md` is no document, and is no longer ADR-2026. Nor is a file
-  whose front matter names it by its stem, as above, where a `{slug}` files
-  family's pattern covers it too; elsewhere an `id`, as Docusaurus writes
+  whose front matter names it by its stem, where the stem or the title of a
+  slug stem, read without that `id`, takes a foreign number as above, and a
+  `{slug}` files family's pattern covers the file too; elsewhere an `id`, as Docusaurus writes
   one, changes nothing. Every other file is read as before, `sprint-12.md`
   and `20200925-x.md` included. A `{n}` family left with no file but dated
   ones and ones named by their `id` matches no document, and exits 2.

@@ -19,7 +19,7 @@ is deprecated before it goes, is spec-core's
   named by their files, or `{ "id": "[[{slug}]]", "headings":
   "docs/rules/*.md", "level": 2 }`, the records named by their headings, as
   dev-method names them. A name is read through spec-core's `records`
-  module, which this release copies at b15c462. A name two documents hold is
+  module, which this release copies at e476c8b. A name two documents hold is
   `ambiguous-citation`, and text in a citation's shape that is no name is
   `malformed-citation`; both are errors. A heading's status is its
   section's, and a stale document's status line is followed by its links
@@ -44,10 +44,13 @@ is deprecated before it goes, is spec-core's
 - **A `{n}` family reads no date as a number.** A file whose stem has a
   date's shape, `2026-12-13-x.md` under `docs/adr/{n}-*.md`, is no
   document, where it was ADR-2026; nor is a file whose front matter declares
-  its whole-slug stem as its `id` where its number is foreign to its
-  directory and a `{slug}` files family's pattern covers it too. Elsewhere
-  such an `id`, as Docusaurus writes one, changes nothing. Every other file
-  is read as before. Families read off the specs
+  its whole-slug stem as its `id` where the stem or its title, read without
+  that `id`, takes a foreign number, and a `{slug}` files family's pattern
+  covers it too. A number is foreign where its prefix is none of a known
+  family's, ADR, RFC, KEP, PROPOSAL, DESIGN, PRD or SPEC, in any
+  directory: `dec-0002-x` or `OAuth2 sessions` is, `adr-0001-x` never is.
+  Elsewhere such an `id`, as Docusaurus writes one, changes nothing. Every
+  other file is read as before. Families read off the specs
   leave out a file spec-core does not read as a number, so a dated record no
   longer keeps a directory of numbered specs from being read as a series,
   and its citations can be reported where they were not. A family a caller
