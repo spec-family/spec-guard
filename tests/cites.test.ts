@@ -218,6 +218,7 @@ describe('an id another owner qualifies', () => {
       'decisions.html?ADR-7',
       'https://example.com/adr/decision-ADR-7',
       '<https://example.com/(ADR-7)>',
+      'a://b,ADR-7',
     ]) {
       expect(at(text), text).toBe(true);
     }
@@ -433,7 +434,7 @@ describe('a scan', () => {
       'ADR-0039',
     ]);
     expect(report.findings.every((finding) => finding.rule === 'ghost-citation')).toBe(true);
-    expect(report.summary).toEqual({ files: 11, citations: 19, ghosts: 19, stale: 0, qualified: 0, unclassified: 0 });
+    expect(report.summary).toEqual({ files: 11, citations: 19, ghosts: 19, stale: 0, ambiguous: 0, malformed: 0, qualified: 0, unclassified: 0 });
   });
 
   it('reports a ghost with the nearest ids on either side, and a stale document with the one that replaced it', async () => {
@@ -735,7 +736,7 @@ describe('a scan', () => {
       },
     );
     expect(report.findings).toEqual([]);
-    expect(report.summary).toEqual({ files: 1, citations: 1, ghosts: 0, stale: 0, qualified: 0, unclassified: 2 });
+    expect(report.summary).toEqual({ files: 1, citations: 1, ghosts: 0, stale: 0, ambiguous: 0, malformed: 0, qualified: 0, unclassified: 2 });
     expect(report.unclassified).toEqual([
       { extension: '(none)', files: 1 },
       { extension: '.png', files: 1 },
@@ -900,7 +901,7 @@ describe('a scan', () => {
 
   it('refuses a family id that says nothing of where the number goes, naming it, before any file is read', async () => {
     await expect(cites({ 'docs/rfc/1-a.md': '', 'src/a.ts': '// RFC 1\n' }, { families: [{ id: 'RFC', files: 'docs/rfc/{n}-*.md' }] })).rejects.toThrow(
-      new CitesError('cites: "RFC" has no {n}: an id template says where the number goes, as in ADR-{n}'),
+      new CitesError('cites: "RFC" has no {n} and no {slug}: an id template says where the number or the name goes, as in ADR-{n} or [[{slug}]]'),
     );
     await expect(cites({}, { families: [{ id: '{n}', files: 'doc/adr/{n}-*.md' }] })).rejects.toThrow(
       new CitesError('cites: "{n}" has nothing before {n}, so every number in every comment would be a citation'),
@@ -942,7 +943,7 @@ describe('a Rust workspace citing its ADRs', () => {
       ['crates/net/src/wire.rs:8', 'ghost-citation', 'RFC-14', null],
       ['scripts/release.sh:2', 'ghost-citation', 'ADR-0012', null],
     ]);
-    expect(report.summary).toEqual({ files: 6, citations: 21, ghosts: 3, stale: 7, qualified: 2, unclassified: 1 });
+    expect(report.summary).toEqual({ files: 6, citations: 21, ghosts: 3, stale: 7, ambiguous: 0, malformed: 0, qualified: 2, unclassified: 1 });
     expect(report.gaps).toEqual([]);
     expect(report.notes).toEqual([]);
     expect(report.families.map(({ id, documents, source }) => [id, documents, source])).toEqual([
@@ -956,7 +957,7 @@ describe('a Rust workspace citing its ADRs', () => {
     expect([code, err]).toEqual([EXIT_FAILED, []]);
     const json = JSON.parse(out.join('\n')) as { schemaVersion: number; summary: CitesReport['summary']; config: unknown };
     expect(json.schemaVersion).toBe(2);
-    expect(json.summary).toEqual({ files: 6, citations: 21, ghosts: 3, stale: 7, qualified: 2, unclassified: 1 });
+    expect(json.summary).toEqual({ files: 6, citations: 21, ghosts: 3, stale: 7, ambiguous: 0, malformed: 0, qualified: 2, unclassified: 1 });
     expect(json.config).toEqual({ file: '.spec-guard.json', applied: ['specs', 'cites'], overridden: [] });
   });
 });
@@ -1039,7 +1040,7 @@ describe('the report', () => {
       ],
       unclassified: [],
       notes: ['a note'],
-      summary: { files: 3, citations: 0, ghosts: 0, stale: 0, qualified: 2, unclassified: 0 },
+      summary: { files: 3, citations: 0, ghosts: 0, stale: 0, ambiguous: 0, malformed: 0, qualified: 2, unclassified: 0 },
       config: { file: '.spec-guard.json', applied: ['cites'], overridden: [] },
       durationMs: 1,
     };
@@ -1143,7 +1144,15 @@ describe('the report', () => {
     const [runOf] = sarif.runs;
     expect(runOf?.tool.driver.name).toBe('spec-guard cites');
     expect(runOf?.tool.driver.version).toBe('9.9.9');
-    expect(runOf?.tool.driver.rules.map((rule) => rule.id)).toEqual(['ghost-citation', 'stale-citation', 'nothing-read', 'unread-comments', 'unread-family']);
+    expect(runOf?.tool.driver.rules.map((rule) => rule.id)).toEqual([
+      'ghost-citation',
+      'stale-citation',
+      'ambiguous-citation',
+      'malformed-citation',
+      'nothing-read',
+      'unread-comments',
+      'unread-family',
+    ]);
     expect(runOf?.results.map(({ ruleId, level, message }) => [ruleId, level, message.text])).toEqual([
       ['ghost-citation', 'error', 'src/a.ts:1 cites ADR-0007, which no document defines\nno document matching docs/adr/{n}*.md has the number 7; the nearest are ADR-0006 and ADR-0009'],
       ['stale-citation', 'warning', 'src/a.ts:1 cites ADR-0002, which is superseded - cite ADR-0003 instead\ndocs/adr/0002-old.md says "Superseded by ADR-0003."'],
@@ -1179,6 +1188,8 @@ describe('the report', () => {
       rules: [
         { id: 'ghost-citation', name: 'ghost-citation', shortDescription: { text: 'A comment cites a document that does not exist.' } },
         { id: 'stale-citation', name: 'stale-citation', shortDescription: { text: 'A comment cites a document that is no longer in force.' } },
+        { id: 'ambiguous-citation', name: 'ambiguous-citation', shortDescription: { text: 'A comment cites a record name that two documents hold.' } },
+        { id: 'malformed-citation', name: 'malformed-citation', shortDescription: { text: "A comment writes a citation whose name is no record's name." } },
         { id: 'nothing-read', name: 'nothing-read', shortDescription: { text: 'A check under --strict that read no source file for citations.' } },
         { id: 'unread-comments', name: 'unread-comments', shortDescription: { text: 'A check under --strict that could not read every comment of a file.' } },
         {
@@ -1538,7 +1549,7 @@ describe('spec-guard cites', () => {
       const bad = await run(['cites'], broken);
       expect([bad.code, bad.err]).toEqual([
         EXIT_ERROR,
-        ['spec-guard: .spec-guard.json: "cites" entry 1: "ADR" has no {n}: an id template says where the number goes, as in ADR-{n}.'],
+        ['spec-guard: .spec-guard.json: "cites" entry 1: "ADR" has no {n} and no {slug}: an id template says where the number or the name goes, as in ADR-{n} or [[{slug}]].'],
       ]);
     } finally {
       await removeTempRepo(configured);

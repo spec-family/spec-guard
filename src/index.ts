@@ -91,6 +91,7 @@ export { BaseError, baseMismatch, readBase } from './base.js';
 export type { BaseDirective, BaseReport } from './base.js';
 
 export {
+  citeFamilyError,
   citeFilesError,
   citeIdError,
   deriveFamilies,
@@ -104,10 +105,12 @@ export {
   parseIdTemplate,
   qualified,
   scanCitations,
+  shapeOf,
   CitesError,
   NUMBER,
+  SLUG,
 } from './cites.js';
-export type { Citation, CitedDocument, CitesOptions, FilesTemplate, IdTemplate, ResolvedFamily } from './cites.js';
+export type { Citation, CitedDocument, CitesOptions, FamilyShape, FilesTemplate, IdTemplate, ResolvedFamily } from './cites.js';
 export { ClaimsError, claimsConfigError, findClaimsReport } from './claims.js';
 export type { ClaimEntry, ClaimFinding, ClaimLabelRule, ClaimRule, ClaimsConfig, ClaimsOptions, ClaimsReport } from './claims.js';
 

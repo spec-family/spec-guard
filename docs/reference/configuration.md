@@ -37,7 +37,7 @@ with the byte order mark an editor on Windows writes, which is read past:
 | `maxSnippets` | `--max-snippets` | an integer, 0 or more |
 | `concurrency` | `--concurrency` | an integer, 1 or more |
 | `claims` | none; `spec-guard claims` reads it | `{ "files": [...], "labels": { "<label>": { "evidence"?: "test", "criterion"?: "<text>" } }, "testPrefixes"?: [...] }` ([claims](claims.md)) |
-| `cites` | none; `spec-guard cites` reads it | a non-empty array of `{ "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }`, and no other key |
+| `cites` | none; `spec-guard cites` reads it | a non-empty array of `{ "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }`, `{ "id": "[[{slug}]]", "files": "docs/records/{slug}.md" }` or `{ "id": "[[{slug}]]", "headings": "docs/rules/*.md", "level": 2 }`, each with only its own keys ([`cites`](cites.md)) |
 
 - **Only the root's files** are read: the `--root` directory, or the working
   directory. Nothing is inherited from a parent directory.

@@ -10,7 +10,7 @@
  */
 
 import { claimsConfigError, type ClaimsConfig } from './claims.js';
-import { citeFilesError, citeIdError } from './cites.js';
+import { citeFamilyError } from './cites.js';
 import { commentTable } from './comments.js';
 import type { EnginePreference } from './engine.js';
 import { excludeListError, patternListError, specPatternError } from './glob.js';
@@ -286,16 +286,22 @@ function grammarIssue(value: unknown): string | null {
 /** What names the root as a spec pattern: every Markdown file under it. */
 const ROOT_PATTERNS: ReadonlySet<string> = new Set(['.', './']);
 
-/** The keys a `cites` entry takes, and no others. */
-const CITE_KEYS: readonly string[] = ['id', 'files'];
+/** The keys a `cites` entry takes, and no others; which go together is the shape's to say. */
+const CITE_KEYS: readonly string[] = ['id', 'files', 'headings', 'level'];
+
+/** The keys a `cites` entry holds as text, where it holds them. */
+const CITE_TEXT_KEYS: readonly string[] = ['files', 'headings'];
 
 /**
  * What is wrong with a `cites` list, or null.
  *
- * Each entry names one family of documents: `{ "id": "ADR-{n}", "files":
- * "docs/adr/{n}-*.md" }`. A key an entry does not take is refused rather than
- * ignored, as an unknown option is: `"glob"` written for `"files"` would
- * otherwise be a family with no documents.
+ * Each entry names one family of documents, in one of three shapes:
+ * `{ "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }`, `{ "id": "[[{slug}]]",
+ * "files": "docs/records/{slug}.md" }` or `{ "id": "[[{slug}]]", "headings":
+ * "docs/rules/*.md", "level": 2 }`. A key an entry does not take is refused
+ * rather than ignored, as an unknown option is: `"glob"` written for
+ * `"files"` would otherwise be a family with no documents. So is a key its
+ * shape does not take (`citeFamilyError`).
  */
 function citesIssue(value: unknown): string | null {
   if (!Array.isArray(value) || value.length === 0) {
@@ -303,16 +309,16 @@ function citesIssue(value: unknown): string | null {
   }
   for (const [index, entry] of value.entries()) {
     const which = `entry ${index + 1}`;
-    if (!isObject(entry)) return `${which} must be an object with "id" and "files", got ${describe(entry)}`;
+    if (!isObject(entry)) return `${which} must be an object with "id" and "files" or "headings", got ${describe(entry)}`;
     const unknown = Object.keys(entry).find((key) => !CITE_KEYS.includes(key));
-    if (unknown !== undefined) return `${which} has an unknown key "${unknown}"; an entry takes id and files`;
-    for (const key of CITE_KEYS) {
-      if (typeof entry[key] !== 'string') return `${which} needs "${key}" as a string, got ${describe(entry[key])}`;
+    if (unknown !== undefined) return `${which} has an unknown key "${unknown}"; an entry takes id, files, headings and level`;
+    if (typeof entry['id'] !== 'string') return `${which} needs "id" as a string, got ${describe(entry['id'])}`;
+    for (const key of CITE_TEXT_KEYS) {
+      if (key in entry && typeof entry[key] !== 'string') return `${which} needs "${key}" as a string, got ${describe(entry[key])}`;
     }
-    // Both are strings: the loop above returned for one that is not.
-    const id = entry['id'];
-    const files = entry['files'];
-    const issue = citeIdError(id as string) ?? citeFilesError(files as string);
+    if ('level' in entry && typeof entry['level'] !== 'number') return `${which} needs "level" as a number, got ${describe(entry['level'])}`;
+    // Each key is of its type: the checks above returned for one that is not.
+    const issue = citeFamilyError(entry as unknown as CiteFamily);
     if (issue !== null) return `${which}: ${issue}`;
   }
   return null;

@@ -205,24 +205,54 @@ describe('parseConfig', () => {
     expect(refusal(manifest({ concurrency: { n: 2 } }))).toBe('package.json: "specGuard.concurrency" must be an integer, 1 or more, got an object.');
   });
 
-  it('reads cites as a list of id and files entries, each held to the template rules, and refuses anything else by entry', () => {
+  it('reads cites as a list of entries of three shapes, each held to its own rules, and refuses anything else by entry', () => {
     const families = [
       { id: 'ADR-{n}', files: 'docs/adr/{n}-*.md' },
       { id: 'RFC {n}', files: 'rfcs/rfc-{n}.md' },
+      { id: '[[{slug}]]', files: 'docs/records/{slug}.md' },
+      { id: '[[{slug}]]', headings: 'docs/rules/*.md', level: 3 },
+      // A heading's levels, the first and the last.
+      { id: '[[{slug}]]', headings: 'docs/h1/*.md', level: 1 },
+      { id: '[[{slug}]]', headings: 'docs/h6/*.md', level: 6 },
+      { id: '[[{slug}]]', headings: 'docs/todo.md' },
     ];
     expect(parseConfig(manifest({ cites: families }))).toEqual({ cites: families });
     const cases: Array<[unknown, string]> = [
       [[], 'must be a non-empty list of entries such as { "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }, got an array'],
       [{ id: 'ADR-{n}' }, 'must be a non-empty list of entries such as { "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }, got an object'],
       ['ADR-{n}', 'must be a non-empty list of entries such as { "id": "ADR-{n}", "files": "docs/adr/{n}-*.md" }, got "ADR-{n}"'],
-      [[families[0], 'ADR-{n}'], 'entry 2 must be an object with "id" and "files", got "ADR-{n}"'],
-      [[[1]], 'entry 1 must be an object with "id" and "files", got an array'],
-      [[null], 'entry 1 must be an object with "id" and "files", got null'],
-      [[{ id: 'ADR-{n}', files: 'd/{n}.md', glob: '*.md' }], 'entry 1 has an unknown key "glob"; an entry takes id and files'],
+      [[families[0], 'ADR-{n}'], 'entry 2 must be an object with "id" and "files" or "headings", got "ADR-{n}"'],
+      [[[1]], 'entry 1 must be an object with "id" and "files" or "headings", got an array'],
+      [[null], 'entry 1 must be an object with "id" and "files" or "headings", got null'],
+      [[{ id: 'ADR-{n}', files: 'd/{n}.md', glob: '*.md' }], 'entry 1 has an unknown key "glob"; an entry takes id, files, headings and level'],
       [[{ files: 'd/{n}.md' }], 'entry 1 needs "id" as a string, got undefined'],
+      [[{ id: 7, files: 'd/{n}.md' }], 'entry 1 needs "id" as a string, got 7'],
       [[{ id: 'ADR-{n}', files: 7 }], 'entry 1 needs "files" as a string, got 7'],
-      [[{ id: 'ADR', files: 'd/{n}.md' }], 'entry 1: "ADR" has no {n}: an id template says where the number goes, as in ADR-{n}'],
+      [[{ id: '[[{slug}]]', headings: ['a.md'] }], 'entry 1 needs "headings" as a string, got an array'],
+      [[{ id: '[[{slug}]]', headings: 'a.md', level: '2' }], 'entry 1 needs "level" as a number, got "2"'],
+      [[{ id: 'ADR', files: 'd/{n}.md' }], 'entry 1: "ADR" has no {n} and no {slug}: an id template says where the number or the name goes, as in ADR-{n} or [[{slug}]]'],
       [[{ id: 'ADR-{n}', files: 'd/*.md' }], 'entry 1: "d/*.md" has no {n}: a files template says where the number is, as in docs/adr/{n}-*.md'],
+      [[{ id: 'ADR-{n}' }], 'entry 1: "ADR-{n}" needs "files", the documents it numbers, such as docs/adr/{n}-*.md'],
+      [[{ id: 'ADR-{n}', files: 'd/{n}.md', headings: 'd/*.md' }], 'entry 1: "ADR-{n}" has {n}, which is read from file names: "headings" and "level" go with a {slug} id'],
+      [[{ id: 'ADR-{n}', files: 'd/{n}.md', level: 2 }], 'entry 1: "ADR-{n}" has {n}, which is read from file names: "headings" and "level" go with a {slug} id'],
+      [[{ id: '[[{slug}]] ADR-{n}', files: 'd/{n}.md' }], 'entry 1: "[[{slug}]] ADR-{n}" holds both {n} and {slug}, and an id holds a number or a name'],
+      [[{ id: '[[{slug}]]' }], 'entry 1: "[[{slug}]]" needs "files", such as docs/records/{slug}.md, or "headings", such as docs/rules/*.md'],
+      [[{ id: '[[{slug}]]', files: 'd/{slug}.md', headings: 'd/*.md' }], 'entry 1: "[[{slug}]]" names its documents by "files" or by "headings", not by both'],
+      [[{ id: '[[{slug}]]', files: 'd/{slug}.md', level: 2 }], 'entry 1: "level" goes with "headings", and "[[{slug}]]" names its documents by "files"'],
+      [[{ id: '{slug}', files: 'd/{slug}.md' }], 'entry 1: "{slug}": a template has text before {slug}'],
+      [[{ id: 'see {slug};', files: 'd/{slug}.md' }], 'entry 1: "see {slug};": a template holds no whitespace and no |'],
+      [[{ id: '[[{slug}]]', files: 'd/{slug}' }], 'entry 1: "d/{slug}" has to end in {slug} and one literal extension, as in docs/records/{slug}.md, since a record\'s name is its file\'s whole stem'],
+      [[{ id: '[[{slug}]]', files: 'd/adr-{slug}.md' }], 'entry 1: "d/adr-{slug}.md" has to end in {slug} and one literal extension, as in docs/records/{slug}.md, since a record\'s name is its file\'s whole stem'],
+      [[{ id: '[[{slug}]]', files: 'd/{slug}.draft.md' }], 'entry 1: "d/{slug}.draft.md" has to end in {slug} and one literal extension, as in docs/records/{slug}.md, since a record\'s name is its file\'s whole stem'],
+      [[{ id: '[[{slug}]]', files: 'd/{slug}.m?' }], 'entry 1: "d/{slug}.m?" has to end in {slug} and one literal extension, as in docs/records/{slug}.md, since a record\'s name is its file\'s whole stem'],
+      [[{ id: '[[{slug}]]', files: '{slug}/{slug}.md' }], 'entry 1: "{slug}/{slug}.md" has to end in {slug} and one literal extension, as in docs/records/{slug}.md, since a record\'s name is its file\'s whole stem'],
+      [[{ id: '[[{slug}]]', files: '{a}/{slug}.md' }], 'entry 1: "{a}/{slug}.md" holds a brace before its file name'],
+      [[{ id: '[[{slug}]]', headings: 'd/{slug}.md' }], 'entry 1: "d/{slug}.md" holds a brace: a headings pattern names the files, and a heading\'s text is the name'],
+      [[{ id: '[[{slug}]]', headings: 'd/*.md', level: 7 }], 'entry 1: "level" is a heading\'s level, 1 to 6, got 7'],
+      [[{ id: '[[{slug}]]', headings: 'd/*.md', level: 0 }], 'entry 1: "level" is a heading\'s level, 1 to 6, got 0'],
+      [[{ id: '[[{slug}]]', headings: 'd/*.md', level: 1.5 }], 'entry 1: "level" is a heading\'s level, 1 to 6, got 1.5'],
+      [[{ id: '[[{slug}]]', headings: 'd/a**.md' }], 'entry 1: "d/a**.md": invalid glob pattern "d/a**.md": "**" means any number of directories only as a whole segment: write "d/a*/**/*.md" for any depth, or "d/a*.md" for one level'],
+      [[{ id: '[[{slug}]]', files: 'd/a**/{slug}.md' }], 'entry 1: "d/a**/{slug}.md": invalid glob pattern "d/a**/*.md": "**" means any number of directories only as a whole segment: write "d/a*/**/*.md" for any depth, or "d/a*/*.md" for one level'],
     ];
     for (const [cites, issue] of cases) {
       expect(refusal(manifest({ cites })), JSON.stringify(cites)).toBe(`package.json: "specGuard.cites" ${issue}.`);
