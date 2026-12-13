@@ -1558,6 +1558,36 @@ ran high where they were least measured: `runner.ts` and `text.ts` took 7m35s
 against 15.2 minutes, and `cli.ts` alone 8m18s against 15.1, so the next
 split starts from this run's logs rather than 398fe94's.
 
+### 0.37.0: the first with the confirm pass, and a survivor killed first
+
+CI's full run of f778686 (run 49135350592), every mutant against
+`mutation-baseline.json` and the first with the confirm pass of
+2026-12-12, came out at **99.37% over 18,771 mutants with 116 survivors
+and 1 without coverage**, in shards of 10m05s to 20m50s. 185 of them were
+Timeouts of Stryker's hit counter, counted as caught, and 1 a Timeout of
+its clock, which is never caught; the 65 that a disable or a precise
+equivalence comment ignores are counted apart. Against 0.36.0's run of
+0699812 (run 47779318282), 99.34% over 18,144, the release has 627
+mutants more, those of round 31's pull requests:
+
+- the first pass stopped three mutants on the clock; rerun alone with
+  every limit four times wider, two had another result, one killed and one
+  caught by the hit counter. The one left, a string made `""` at
+  `src/comments.ts:266:12`, timed out on the clock again, and the
+  baseline holds it;
+- the run of a7b1d4b (run 49128361332) found one survivor new against the
+  baseline, `/^[0-9]+/` made `/[0-9]+/` where `cites` reads the
+  number a derived series' name opens with (`src/cites.ts`); #165 kills
+  it with a name whose number is not at its front, before this release;
+- seven mutants the baseline held are gone: five Timeouts of the clock in
+  `src/comments.ts` and the one in `src/dialect.ts`, which this run
+  detected, and one of two empty strings in `src/cites.ts` made
+  `"Stryker was here!"`. The baseline goes from 114 entries holding
+  125 mutants to 108 holding 118, remove-only, as the run's
+  `baseline.next.json` has it;
+- the 116 survivors, the one without coverage and the Timeout of the
+  clock are the 118 the baseline holds.
+
 ### 0.36.0: the first on the family's gate, and the clock's loops ended
 
 CI's full run of 0699812 (run 47779318282), every mutant against

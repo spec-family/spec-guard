@@ -10,7 +10,16 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
-## Unreleased
+## 0.37.0
+
+Round 31 reads records by name: a `cites` family can name its records by
+their files or their headings, through spec-core's `records` module, and a
+citation two documents answer or that names nothing is an error of its
+own. A `{n}` family reads no date as a number, so a citation of a dated
+record by its year is now a ghost; a stale document's status line is
+followed through its links; a comment of ids with no whitespace between
+them is read in linear time; and the mutation gate reruns a stop on time
+alone before it counts.
 
 ### Added
 
