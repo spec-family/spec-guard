@@ -4,7 +4,7 @@
  * The numbered reading is spec-graph 0.29.0's, moved here unchanged and held
  * to a frozen copy of it (tests/reference/graph-0.29.0-stem.ts), with one
  * rule put in front of it: a stem that opens with a date's shape is never a
- * number. spec-graph read `2026-11-11-vendor-the-checks` as ADR-2026, and
+ * number. spec-graph read `2026-11-11-vendor-the-checks` as the number 2026, and
  * every dated record of a repository as the same one
  * (docs/records/2026-12-13-one-grammar-for-record-names.md).
  */
