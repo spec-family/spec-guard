@@ -104,7 +104,7 @@ describe('a key of a configuration', () => {
       expect(error, key).toBeInstanceOf(ConfigError);
       expect((error as Error).message, key).toMatch(new RegExp(`^\\.spec-guard\\.json: unknown option "${key}"\\. Options are specs, `));
       const cited = refusal(() => parseStandaloneConfig(`{ "cites": [{ "id": "ADR-{n}", "files": "docs/adr/{n}-*.md", "${key}": 1 }] }`));
-      expect((cited as Error).message, key).toBe(`.spec-guard.json: "cites" entry 1 has an unknown key "${key}"; an entry takes id and files.`);
+      expect((cited as Error).message, key).toBe(`.spec-guard.json: "cites" entry 1 has an unknown key "${key}"; an entry takes id, files, headings and level.`);
     }
   });
 });
