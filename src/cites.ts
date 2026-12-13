@@ -504,6 +504,7 @@ async function walkGlob(glob: string, root: string, io: Io, defaultSkips: boolea
  */
 async function readTexts(io: Io, files: ReadonlyArray<{ absolute: string }>): Promise<string[]> {
   const sources = await readAll(io, files.map(({ absolute }) => absolute));
+  // mutation-equivalent next-line StringLiteral `''` -> `"Stryker was here!"`: a text with no heading, no status and no front matter reads as the empty one does
   return sources.map((source) => (source instanceof Error ? '' : decodeDocument(source).text));
 }
 
@@ -681,14 +682,16 @@ const NEAR_NAMES = 3;
  * written with.
  */
 export function editDistance(a: string, b: string): number {
-  let before: number[] = [];
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  // The row before `previous`, read for a swap only, which the first row and
+  // column cannot hold: `a[-1]` and `b[-1]` are no character.
+  let before = previous;
   for (let i = 1; i <= a.length; i += 1) {
     const current = [i];
     for (let j = 1; j <= b.length; j += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       let best = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, before[j - 2]! + 1);
+      if (a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, before[j - 2]! + 1);
       current.push(best);
     }
     before = previous;
@@ -701,10 +704,6 @@ export function editDistance(a: string, b: string): number {
 interface Located {
   family: number;
   document: CitedDocument;
-}
-
-function identity({ family, document }: Located): string {
-  return `${family}\u0000${document.file}\u0000${document.spelled}\u0000${document.line ?? 0}`;
 }
 
 /** What a successor is looked for in: every family, its numbered ones apart, and every document by its file. */
@@ -740,28 +739,27 @@ function pointers(label: string, from: string, lookup: Lookup): Array<Located | 
 
 /** The document a link's destination names, from the file it is written in, or undefined. */
 function linked(target: string, from: string, byFile: ReadonlyMap<string, readonly Located[]>): Located | undefined {
-  const hash = target.indexOf('#');
-  const where = hash === -1 ? target : target.slice(0, hash);
-  const anchor = hash === -1 ? null : target.slice(hash + 1);
-  if (/^[a-z][a-z0-9+.-]*:/i.test(where) || where.startsWith('/')) return undefined;
+  const parts = target.split('#', 2);
+  const where = parts[0]!;
+  const anchor = parts[1];
+  // From the root of a repository or of a site: neither is where the
+  // document is. A URL resolves to no file of the tree, so it names nothing.
+  if (where.startsWith('/')) return undefined;
   const file = where === '' ? from : path.posix.normalize(path.posix.join(path.posix.dirname(from), where));
   const documents = byFile.get(file) ?? [];
-  return (
-    (anchor === null ? undefined : documents.find(({ document }) => document.line !== undefined && document.spelled === anchor)) ??
-    documents.find(({ document }) => document.line === undefined)
-  );
+  return documents.find(({ document }) => document.spelled === anchor) ?? documents.find(({ document }) => document.line === undefined);
 }
 
 /** Where a stale document's status line points, followed until a document in force, or null. */
 function successorOf(start: Located, lookup: Lookup): { id: string; chain: string[] } | null {
-  const seen = new Set([identity(start)]);
+  const seen = new Set([start.document]);
   const chain: string[] = [];
   let current = start.document;
   for (;;) {
     // Only a stale document is followed, and a stale document has a status.
-    const next = pointers(current.status!.label, current.file, lookup).find((to) => to === null || !seen.has(identity(to)));
+    const next = pointers(current.status!.label, current.file, lookup).find((to) => to === null || !seen.has(to.document));
     if (next === undefined || next === null) return null;
-    seen.add(identity(next));
+    seen.add(next.document);
     const id = idOf(lookup.families[next.family]!, next.document.spelled);
     chain.push(id);
     if (!isStale(next.document.status?.value)) return { id, chain };
@@ -1025,7 +1023,7 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
     // A ghost, a name two documents hold and a name that is none each fail a
     // check without --strict: each is a citation that sends a reader nowhere,
     // or to one document of two.
-    ok: ghosts + ambiguous + malformedNames === 0 && !(strict && stale > 0) && !partlyRead && lostFamily === undefined && nothingRead === undefined,
+    ok: ghosts === 0 && ambiguous === 0 && malformedNames === 0 && !(strict && stale > 0) && !partlyRead && lostFamily === undefined && nothingRead === undefined,
     ...(nothingRead === undefined ? {} : { nothingRead }),
     ...(partlyRead ? { unreadComments: true } : {}),
     ...(lostFamily === undefined ? {} : { unreadFamily: lostFamily }),

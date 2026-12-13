@@ -845,6 +845,7 @@ export function parseNamedHeadings(source: string, level: number): NamedHeading[
   scan.headings.forEach((heading, at) => {
     if (heading.form !== 'atx' || heading.level !== level || !isSlug(heading.text)) return;
     const next = scan.headings[at + 1];
+    // mutation-equivalent next-line ConditionalExpression `next === undefined` -> `true`: a status is read before the first heading of the text, the next one; read to the end, a section gives the same status, more slowly
     const body = source.slice(heading.end, next === undefined ? source.length : scan.index.lineStart(next.line));
     // Behind a line of its own, a body that opens with `---` is a thematic
     // break, as it is in the document, and no front matter.

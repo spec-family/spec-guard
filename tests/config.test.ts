@@ -211,6 +211,9 @@ describe('parseConfig', () => {
       { id: 'RFC {n}', files: 'rfcs/rfc-{n}.md' },
       { id: '[[{slug}]]', files: 'docs/records/{slug}.md' },
       { id: '[[{slug}]]', headings: 'docs/rules/*.md', level: 3 },
+      // A heading's levels, the first and the last.
+      { id: '[[{slug}]]', headings: 'docs/h1/*.md', level: 1 },
+      { id: '[[{slug}]]', headings: 'docs/h6/*.md', level: 6 },
       { id: '[[{slug}]]', headings: 'docs/todo.md' },
     ];
     expect(parseConfig(manifest({ cites: families }))).toEqual({ cites: families });
@@ -223,6 +226,7 @@ describe('parseConfig', () => {
       [[null], 'entry 1 must be an object with "id" and "files" or "headings", got null'],
       [[{ id: 'ADR-{n}', files: 'd/{n}.md', glob: '*.md' }], 'entry 1 has an unknown key "glob"; an entry takes id, files, headings and level'],
       [[{ files: 'd/{n}.md' }], 'entry 1 needs "id" as a string, got undefined'],
+      [[{ id: 7, files: 'd/{n}.md' }], 'entry 1 needs "id" as a string, got 7'],
       [[{ id: 'ADR-{n}', files: 7 }], 'entry 1 needs "files" as a string, got 7'],
       [[{ id: '[[{slug}]]', headings: ['a.md'] }], 'entry 1 needs "headings" as a string, got an array'],
       [[{ id: '[[{slug}]]', headings: 'a.md', level: '2' }], 'entry 1 needs "level" as a number, got "2"'],

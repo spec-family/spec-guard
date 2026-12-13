@@ -1521,8 +1521,8 @@ export function proveAnnotations(report: ProveReport): Annotation[] {
 /** How a family is introduced: its id, its documents, and where it came from. */
 function familyLine(family: CitesReport['families'][number]): string {
   const from = family.source === 'derived' ? ", read off the specs' titles" : '';
-  if (family.headings !== undefined) return `${family.id} (${countLabel(family.documents, 'heading')} of level ${family.level ?? 2} in ${family.headings})`;
-  return `${family.id} (${countLabel(family.documents, 'document')} matching ${family.files ?? ''}${from})`;
+  if (family.headings !== undefined) return `${family.id} (${countLabel(family.documents, 'heading')} of level ${family.level!} in ${family.headings})`;
+  return `${family.id} (${countLabel(family.documents, 'document')} matching ${family.files!}${from})`;
 }
 
 /**

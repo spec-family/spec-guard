@@ -19,6 +19,7 @@ import {
   findNamedFiles,
   findNamedHeadings,
   namesInComments,
+  shapeOf,
   type CitesOptions,
 } from '../src/cites.js';
 import { commentTable, lexRanges, syntaxFor } from '../src/comments.js';
@@ -48,6 +49,9 @@ describe('a named files family', () => {
     const report = await cites({
       'docs/records/use-postgres.md': '# Use Postgres\n',
       'docs/records/2026-12-13-one-grammar.md': '# One grammar\n',
+      // Neither is under the pattern: one is a level down, the other no Markdown.
+      'docs/records/drafts/use-postgres.md': '# Draft\n',
+      'docs/records/readme.txt': 'Records.\n',
       'src/a.ts': '// see [[use-postgres]]\n// [[2026-12-13-one-grammar]]\n// [[use-postgre]]\n// [[one-grammar]]\n',
     });
     expect(found(report)).toEqual(['src/a.ts:3 ghost-citation [[use-postgre]]', 'src/a.ts:4 ghost-citation [[one-grammar]]']);
@@ -60,12 +64,29 @@ describe('a named files family', () => {
     expect(report.families).toEqual([{ id: '[[{slug}]]', files: 'docs/records/{slug}.md', source: 'config', documents: 2 }]);
   });
 
+  it('offers at most three names, the fewest edits away first and then by name, from every family of the template', async () => {
+    const report = await cites(
+      {
+        'docs/records/ab-zz.md': '',
+        'docs/records/xx-cd.md': '',
+        'docs/records/zb-cd.md': '',
+        'docs/rules/a.md': '## ab-cc\n',
+        'src/a.ts': '// [[ab-cd]]\n',
+      },
+      [RECORDS, RULES],
+    );
+    expect(report.findings.map(({ hint }) => hint)).toEqual([
+      'no document under docs/records/{slug}.md or the headings of level 2 in docs/rules/*.md is named ab-cd; the nearest are [[ab-cc]], [[zb-cd]], [[ab-zz]]',
+    ]);
+  });
+
   it('reads a name with no word before it taken for another owner, and none in a URL, a string or a Markdown file', async () => {
     const report = await cites({
       'docs/records/x-y.md': '',
       'docs/notes.md': 'see [[nowhere-x]]\n',
-      'src/a.ts': "// re-read [[nope-a]]\n//[[nope-b]]\n// #[[nope-c]]\n// spec-core's [[nope-d]]\n// https://example.com/w/[[nope-e]]\nconst s = '[[nope-f]]';\n",
+      'src/a.ts': "// re-read [[nope-a]]\n//[[nope-b]]\n// #[[nope-c]]\n// spec-core's [[nope-d]]\n// https://example.com/w/[[nope-e]]\nconst s = '[[nope-f]]';\n// [[0042]]\n",
     });
+    // Digits alone are no name, and a named family numbers nothing, so [[0042]] is no citation.
     expect(found(report)).toEqual([
       'src/a.ts:1 ghost-citation [[nope-a]]',
       'src/a.ts:2 ghost-citation [[nope-b]]',
@@ -78,15 +99,17 @@ describe('a named files family', () => {
   it('reports text in the shape of a citation that is no name, with its reason and the name it most likely meant', async () => {
     const report = await cites({
       'docs/records/use-postgres.md': '',
-      'src/a.ts': '// [[Use-Postgres]]\n// [[use-postgres|the database]]\n// [[x--y]]\n',
+      'src/a.ts': '// [[Use-Postgres]]\n// [[use-postgres|the database]]\n// [[x--y]]\n// [[Use-Postgress]]\n// [[Use-Postgrexx | the database]]\n',
       'src/b.py': '# [[package]] and [[tool.poetry]] are TOML\n',
     });
     expect(found(report)).toEqual([
       'src/a.ts:1 malformed-citation [[Use-Postgres]]',
       'src/a.ts:2 malformed-citation [[use-postgres|the database]]',
       'src/a.ts:3 malformed-citation [[x--y]]',
+      'src/a.ts:4 malformed-citation [[Use-Postgress]]',
+      'src/a.ts:5 malformed-citation [[Use-Postgrexx | the database]]',
     ]);
-    expect(report.findings.map(({ severity, why, message, hint }) => [severity, why, message, hint])).toEqual([
+    expect(report.findings.slice(0, 3).map(({ severity, why, message, hint }) => [severity, why, message, hint])).toEqual([
       [
         'error',
         'upper case',
@@ -106,7 +129,12 @@ describe('a named files family', () => {
         "a record's name is lower-case words of a-z and 0-9 joined by single hyphens, as in [[use-postgres]]",
       ],
     ]);
-    expect(report.summary).toMatchObject({ citations: 3, malformed: 3, ghosts: 0 });
+    // The name meant is read between the brackets and before a label, less the spaces around it.
+    expect(report.findings.slice(3).map(({ hint }) => hint?.split(';')[0])).toEqual([
+      'cite [[use-postgres]], if that is the record meant',
+      'cite [[use-postgres]], if that is the record meant',
+    ]);
+    expect(report.summary).toMatchObject({ citations: 5, malformed: 5, ghosts: 0 });
     expect(report.ok).toBe(false);
   });
 
@@ -265,20 +293,26 @@ describe('a status, and where it points', () => {
         'docs/records/use-postgres.md': ACCEPTED,
         'docs/records/old-way.md': '**Status:** Superseded by [a page](https://example.com/x), then [the rule](../rules/a.md#keep-it)\n',
         'docs/records/older-way.md': '**Status:** Superseded by [the rules](../rules/a.md#no-such-rule) and [the record](use-postgres.md#context)\n',
-        'docs/rules/a.md': `## keep-it\n\n${ACCEPTED}\n## gone-rule\n\n**Status:** Superseded by [ADR-0002](../adr/0002-old.md)\n`,
-        'src/a.ts': '// ADR-0002 [[old-way]] [[gone-rule]] [[older-way]]\n',
+        // The first pointer in the line is the successor, a link or an id.
+        'docs/records/mixed-way.md': '**Status:** Superseded by [the record](use-postgres.md), not ADR-0003\n',
+        'docs/adr/0003-new.md': ACCEPTED,
+        'docs/rules/a.md': `## gone-rule\n\n**Status:** Superseded by [ADR-0002](../adr/0002-old.md)\n\n## keep-it\n\n${ACCEPTED}\n## moved-rule\n\n**Status:** Superseded by [it](#keep-it)\n`,
+        'src/a.ts': '// [[old-way]] ADR-0002 [[gone-rule]] [[older-way]] [[mixed-way]] [[moved-rule]]\n',
       },
       [ADRS, RECORDS, RULES],
     );
     expect(report.findings.map(({ cited, successor, message }) => [cited, successor, message])).toEqual([
-      ['ADR-0002', '[[use-postgres]]', 'src/a.ts:1 cites ADR-0002, which is superseded - cite [[use-postgres]] instead'],
       ['[[old-way]]', '[[keep-it]]', 'src/a.ts:1 cites [[old-way]], which is superseded - cite [[keep-it]] instead'],
+      ['ADR-0002', '[[use-postgres]]', 'src/a.ts:1 cites ADR-0002, which is superseded - cite [[use-postgres]] instead'],
       ['[[gone-rule]]', '[[use-postgres]]', 'src/a.ts:1 cites [[gone-rule]], which is superseded - cite [[use-postgres]] instead'],
       // An anchor no heading of the file has, and one in a file that is a document, read as the file: a rule file is no document.
       ['[[older-way]]', '[[use-postgres]]', 'src/a.ts:1 cites [[older-way]], which is superseded - cite [[use-postgres]] instead'],
+      ['[[mixed-way]]', '[[use-postgres]]', 'src/a.ts:1 cites [[mixed-way]], which is superseded - cite [[use-postgres]] instead'],
+      // A link to an anchor alone is to the file it is written in.
+      ['[[moved-rule]]', '[[keep-it]]', 'src/a.ts:1 cites [[moved-rule]], which is superseded - cite [[keep-it]] instead'],
     ]);
     expect(report.findings[2]?.hint).toBe(
-      'docs/rules/a.md:5 says "Superseded by [ADR-0002](../adr/0002-old.md)"; it was followed through ADR-0002, which is not in force either, to [[use-postgres]]',
+      'docs/rules/a.md:1 says "Superseded by [ADR-0002](../adr/0002-old.md)"; it was followed through ADR-0002, which is not in force either, to [[use-postgres]]',
     );
   });
 
@@ -286,12 +320,14 @@ describe('a status, and where it points', () => {
     const report = await cites({
       'docs/records/a-a.md': '**Status:** Superseded by [b](b-b.md)\n',
       'docs/records/b-b.md': '**Status:** Superseded by [a](./a-a.md)\n',
-      'docs/records/c-c.md': '**Status:** Superseded by [nothing](no-such.md) and [elsewhere](/docs/records/a-a.md)\n',
+      'docs/records/c-c.md': '**Status:** Superseded by [nothing](no-such.md) and [elsewhere](/d-d.md)\n',
+      // In force, but beside c-c, not at the root a link that starts with / is read from.
+      'docs/records/d-d.md': '',
       'src/a.ts': '// [[a-a]] [[c-c]]\n',
     });
     expect(report.findings.map(({ successor, hint }) => [successor, hint])).toEqual([
       [undefined, 'docs/records/a-a.md says "Superseded by [b](b-b.md)", and names no successor in force; cite the decision in force instead, or take the citation out'],
-      [undefined, 'docs/records/c-c.md says "Superseded by [nothing](no-such.md) and [elsewhere](/docs/records/a-a.md)", and names no successor in force; cite the decision in force instead, or take the citation out'],
+      [undefined, 'docs/records/c-c.md says "Superseded by [nothing](no-such.md) and [elsewhere](/d-d.md)", and names no successor in force; cite the decision in force instead, or take the citation out'],
     ]);
   });
 });
@@ -302,6 +338,7 @@ describe('a {n} family beside names', () => {
       {
         'docs/adr/0001-kept.md': ACCEPTED,
         'docs/adr/2026-12-13-dated.md': ACCEPTED,
+        'docs/adr/draft-x.md': ACCEPTED,
         'docs/records/20200925-use-markdown.md': ACCEPTED,
         'docs/sprints/sprint-12.md': ACCEPTED,
         'src/a.ts': '// ADR-0001 ADR-2026 REC-20200925 SPRINT-12\n',
@@ -328,8 +365,21 @@ describe('a {n} family beside names', () => {
         { file: 'docs/adr/0001-a.md', title: 'ADR-0001: A' },
         { file: 'docs/adr/2026-12-13-b.md', title: 'B' },
         { file: 'docs/adr/0002x.md', title: 'Not one' },
+        // A number core reads, but not the leading digits a {n}* pattern reads.
+        { file: 'docs/adr/adr-0003-c.md', title: 'ADR-0003: C' },
       ]),
     ).toEqual({ families: [{ id: 'ADR-{n}', files: 'docs/adr/{n}*.md' }], notes: [] });
+    // A stem is the name less its last extension, and a name with none is whole.
+    expect(
+      deriveFamilies([
+        { file: 'docs/adr/1', title: 'ADR-1: A' },
+        { file: 'docs/adr/2.md', title: 'ADR-2: B' },
+      ]),
+    ).toEqual({ families: [{ id: 'ADR-{n}', files: 'docs/adr/{n}*' }], notes: [] });
+  });
+
+  it('tells the three shapes apart by their keys', () => {
+    expect([ADRS, RECORDS, RULES].map(shapeOf)).toEqual(['numbered', 'named-files', 'named-headings']);
   });
 
   it('refuses a caller\'s families as the configuration does', async () => {
@@ -345,7 +395,7 @@ describe('a {n} family beside names', () => {
 describe('the report', () => {
   it('counts and names each rule, for a person and for a script', async () => {
     const report = await cites(
-      { 'docs/rules/a.md': '## x-y\n\n## x-y\n\n## z-z\n', 'src/a.ts': '// [[x-y]] [[X-Y]] [[q-q]]\n' },
+      { 'docs/rules/a.md': '## x-y\n\n## x-y\n\n## z-z\n', 'src/a.ts': '// [[x-y]] [[X-Y]] [[q-q]] [[Z-Z]]\n' },
       [RULES],
     );
     const human = formatCites({ ...report, durationMs: 1 }, { color: false, verbose: false });
@@ -358,15 +408,27 @@ describe('the report', () => {
       "    hint: cite [[x-y]], if that is the record meant; a record's name is lower-case words of a-z and 0-9 joined by single hyphens",
       '✖ src/a.ts:1 cites [[q-q]], which no document is named  ghost-citation',
       '    hint: no document under the headings of level 2 in docs/rules/*.md is named q-q; the nearest are [[x-y]], [[z-z]]',
+      "✖ src/a.ts:1 writes [[Z-Z]] where a citation goes, and it is no record's name: it holds upper case  malformed-citation",
+      "    hint: cite [[z-z]], if that is the record meant; a record's name is lower-case words of a-z and 0-9 joined by single hyphens",
       '',
-      '3 citations in 1 file · 1 ghost · 1 ambiguous · 1 malformed · 1ms',
+      '4 citations in 1 file · 1 ghost · 1 ambiguous · 2 malformed · 1ms',
       '✖ 1 citation names a document that does not exist',
       '✖ 1 citation names a record two documents are named',
-      "✖ 1 citation is no record's name",
+      "✖ 2 citations are no record's name",
     ]);
+    // Each count and each ending of a failed check in its colour.
+    const E = '\u001b';
+    const [R, B, D, RED] = ['0m', '1m', '2m', '31m'].map((code) => `${E}[${code}`);
+    expect(formatCites({ ...report, durationMs: 1 }, { color: true, verbose: false }).split('\n').slice(-4)).toEqual([
+      [`4 citations in 1 file`, `${RED}${B}1 ghost${R}`, `${RED}${B}1 ambiguous${R}`, `${RED}${B}2 malformed${R}`, `${D}1ms${R}`].join(`${D} · ${R}`),
+      `${RED}${B}✖ 1 citation names a document that does not exist${R}`,
+      `${RED}${B}✖ 1 citation names a record two documents are named${R}`,
+      `${RED}${B}✖ 2 citations are no record's name${R}`,
+    ]);
+    expect(report.families).toStrictEqual([{ id: '[[{slug}]]', headings: 'docs/rules/*.md', level: 2, source: 'config', documents: 3 }]);
     const json = JSON.parse(formatCitesJson(report)) as { ok: boolean; summary: Record<string, number>; families: unknown[] };
     expect(json.ok).toBe(false);
-    expect(json.summary).toMatchObject({ citations: 3, ghosts: 1, ambiguous: 1, malformed: 1, stale: 0 });
+    expect(json.summary).toMatchObject({ citations: 4, ghosts: 1, ambiguous: 1, malformed: 2, stale: 0 });
     expect(json.families).toEqual([{ id: '[[{slug}]]', headings: 'docs/rules/*.md', level: 2, source: 'config', documents: 3 }]);
   });
 });

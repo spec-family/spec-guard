@@ -108,7 +108,10 @@ name, and either `files`, whose file name is `{slug}` and one extension, or
   from the document's status line - `Superseded by ADR-0014`, or a link to a
   document of any family, `Superseded by [the record](../records/use-postgres.md)`
   or `[the rule](../rules/a.md#keep-it)` - and followed to the one in force,
-  which the message says to cite: `cite [[use-postgres]] instead`.
+  which the message says to cite: `cite [[use-postgres]] instead`. The first
+  of them in the line is the successor. A link is read from the document's
+  own directory, and `#keep-it` alone from its own file; one that starts with
+  `/` is read from a root, and names no document.
 - **A `{n}` family reads no date as a number**: `2026-12-13-x.md` under
   `docs/adr/{n}-*.md` is no document, and is no longer ADR-2026. Nor is a file
   whose front matter names it by its stem, as above. Every other file is read
