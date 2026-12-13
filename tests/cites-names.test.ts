@@ -475,6 +475,8 @@ describe('a {n} family beside names', () => {
         { file: 'docs/adr/0002x.md', title: 'Not one' },
         // A number core reads, but not the leading digits a {n}* pattern reads.
         { file: 'docs/adr/adr-0003-c.md', title: 'ADR-0003: C' },
+        // Its number is not at the front, so it is no member, and its title, which holds no id, cannot spoil the series.
+        { file: 'docs/adr/adr-0004-d.md', title: 'D' },
       ]),
     ).toEqual({ families: [{ id: 'ADR-{n}', files: 'docs/adr/{n}*.md' }], notes: [] });
     // A stem is the name less its last extension, and a name with none is whole.
