@@ -28,6 +28,7 @@ import type { CiteFamily, CitesReport } from '../src/types.js';
 import { isSlug, makeNameTemplate, type NameTemplate } from '../src/vendor/spec-core/records/index.js';
 import { RECORD_VECTOR, type VectorException, type VectorStem } from '../src/vendor/spec-core/records/vector.js';
 import { memoryIo } from './helpers.js';
+import { fastestInTurnAsync, instrumented } from './timing.js';
 
 const ROOT = path.resolve('/virtual/names');
 const RECORDS: CiteFamily = { id: '[[{slug}]]', files: 'docs/records/{slug}.md' };
@@ -95,6 +96,48 @@ describe('a named files family', () => {
     ]);
     expect(report.summary).toMatchObject({ citations: 4, qualified: 1 });
   });
+
+  it('reads a citation in a comment after a span opened in a string on its line, which runs past the comment', async () => {
+    const at = (file: string, text: string): ReturnType<typeof namesInComments> => namesInComments(text, lexRanges(text, syntaxFor(file, commentTable({}))!).comments, WIKI);
+    const ts = 'const s = "[[a-b|"; // [[c-d]]\n';
+    expect(at('a.ts', ts)).toEqual({ spans: [{ kind: 'citation', start: 23, end: 30, written: '[[c-d]]', record: { kind: 'slug', name: 'c-d' } }], linked: 0 });
+    expect(at('a.py', 'x = "[[a-b|z"  # see [[c-d]]\n').spans.map(({ written }) => written)).toEqual(['[[c-d]]']);
+    // A span the comment closes before its suffix is none, read alone or in the text.
+    expect(at('a.ts', 'f(/* [[a-b */ ]]);\n').spans).toEqual([]);
+    const report = await cites({ 'docs/records/x-y.md': '', 'src/a.ts': ts });
+    expect(found(report)).toEqual(['src/a.ts:1 ghost-citation [[c-d]]']);
+  });
+
+  it('reads a URL from the text before a name, and not from its own delimiter', () => {
+    // A `://` the prefix itself would close is no URL before the name.
+    const slashed = (makeNameTemplate('/{slug}/') as { template: NameTemplate }).template;
+    expect(namesInComments('://a-b/', [[0, 7]], slashed)).toEqual({ spans: [{ kind: 'citation', start: 2, end: 7, written: '/a-b/', record: { kind: 'slug', name: 'a-b' } }], linked: 0 });
+    expect(namesInComments('a://[[a-b]] [[c-d]]', [[0, 19]], WIKI).linked).toBe(1);
+  });
+
+  it('reads a comment of names with no whitespace in it once, as it reads the ids beside them', async () => {
+    // A name in a URL is told by a `://` before it, back to the last
+    // whitespace. Walked back from each name, a comment of 1 MiB with none
+    // was read once per name, and ran past two minutes; read forward, once.
+    const io = (bytes: number): CitesOptions['io'] =>
+      memoryIo(ROOT, { 'docs/adr/0001-x.md': '', 'docs/records/a-b.md': '', 'src/a.ts': `//${'[[a-b]],ADR-1,'.repeat(bytes / 14)}http://[[x-y]],ADR-2\n` });
+    const read = (bytes: number) => () => cites({}, [ADRS, RECORDS], { io: io(bytes) });
+    const answer = { files: 1, citations: 2, ghosts: 0, qualified: 2 };
+    expect((await read(1 << 16)()).summary).toMatchObject(answer);
+    // Read in full for each mutant, a mebibyte costs a sweep more than it tells it.
+    if (instrumented()) return;
+    expect((await read(1 << 20)()).summary).toMatchObject(answer);
+    // Sixteen reads of a sixteenth against one of the whole: twice linear is
+    // allowed, and 200 ms for noise, as for the tree above it in cites.test.ts.
+    const [sixteenParts, oneWhole] = (await fastestInTurnAsync(
+      2,
+      async () => {
+        for (let part = 0; part < 16; part += 1) await read(1 << 16)();
+      },
+      read(1 << 20),
+    )) as [number, number];
+    expect(oneWhole).toBeLessThan(2 * sixteenParts + 200);
+  }, 120_000);
 
   it('reports text in the shape of a citation that is no name, with its reason and the name it most likely meant', async () => {
     const report = await cites({
@@ -253,6 +296,17 @@ describe('a named headings family', () => {
     expect(apart.summary.citations).toBe(2);
   });
 
+  it('holds one document two families of a template both reach as one, and two documents as two', async () => {
+    const everywhere: CiteFamily = { id: '[[{slug}]]', files: 'docs/**/{slug}.md' };
+    const overlap = await cites({ 'docs/records/x-y.md': '', 'docs/other/z-z.md': '', 'src/a.ts': '// [[x-y]] [[z-z]]\n' }, [RECORDS, everywhere]);
+    expect(overlap.findings).toEqual([]);
+    expect(overlap.ok).toBe(true);
+    const two = await cites({ 'docs/records/x-y.md': '', 'docs/other/x-y.md': '', 'src/a.ts': '// [[x-y]]\n' }, [RECORDS, everywhere, RECORDS]);
+    expect(two.findings.map(({ rule, documents }) => [rule, documents])).toEqual([['ambiguous-citation', ['docs/records/x-y.md', 'docs/other/x-y.md']]]);
+    const headings = await cites({ 'docs/rules/a.md': '## a-a\n', 'src/a.ts': '// [[a-a]]\n' }, [RULES, { ...RULES, headings: 'docs/**/*.md' }, RULES]);
+    expect(headings.findings).toEqual([]);
+  });
+
   it('runs where one family of a template is empty beside another that is not, and refuses one where all are', async () => {
     const report = await cites({ 'docs/records/x-y.md': '', 'docs/rules/a.md': '# Rules\n', 'src/a.ts': '// [[x-y]]\n' }, [RECORDS, RULES]);
     expect(report.ok).toBe(true);
@@ -351,14 +405,54 @@ describe('a {n} family beside names', () => {
     expect(report.families.map(({ documents }) => documents)).toEqual([1, 1, 1]);
   });
 
-  it('reads no number from a file whose front matter names it by its stem, where its number is foreign', async () => {
+  it('reads no number from a file whose front matter names it by its stem, where its number is foreign and a named files family reads it', async () => {
     const family = { id: 'OAUTH-{n}', files: 'docs/records/oauth{n}-*.md' };
     const io = (text: string): ReturnType<typeof memoryIo> => memoryIo(ROOT, { 'docs/records/oauth2-login.md': text });
-    expect([...(await findDocuments(family, ROOT, io('# x\n'), true)).keys()]).toEqual(['2']);
-    expect([...(await findDocuments(family, ROOT, io('---\nid: oauth2-login\n---\n'), true)).keys()]).toEqual([]);
+    const declared = io('---\nid: oauth2-login\n---\n');
+    const keys = async (read: ReturnType<typeof memoryIo>, slugFiles: readonly string[]): Promise<string[]> => [...(await findDocuments(family, ROOT, read, true, slugFiles)).keys()];
+    expect(await keys(io('# x\n'), [RECORDS.files!])).toEqual(['2']);
+    expect(await keys(declared, ['docs/other/{slug}.md', RECORDS.files!])).toEqual([]);
+    // With no named files family over it, the id is no escape: Docusaurus writes one too.
+    expect(await keys(declared, [])).toEqual(['2']);
+    expect(await keys(declared, ['docs/other/{slug}.md'])).toEqual(['2']);
+    // A stem that names a record whatever its front matter says needs no escape, and keeps its number.
+    const sprint = memoryIo(ROOT, { 'docs/sprints/sprint-12.md': '---\nid: sprint-12\n---\n' });
+    expect([...(await findDocuments({ id: 'SPRINT-{n}', files: 'docs/sprints/sprint-{n}.md' }, ROOT, sprint, true, ['docs/sprints/{slug}.md'])).keys()]).toEqual(['12']);
     // A number of its own directory's family is no escape.
     const adr = memoryIo(ROOT, { 'docs/adr/adr-0001-x.md': '---\nid: adr-0001-x\n---\n' });
-    expect([...(await findDocuments({ id: 'ADR-{n}', files: 'docs/adr/adr-{n}-*.md' }, ROOT, adr, true)).keys()]).toEqual(['1']);
+    expect([...(await findDocuments({ id: 'ADR-{n}', files: 'docs/adr/adr-{n}-*.md' }, ROOT, adr, true, ['docs/adr/{slug}.md'])).keys()]).toEqual(['1']);
+  });
+
+  it("keeps a Docusaurus id's file in its {n} family where no named files family reads it, as 0.36.0 did", async () => {
+    const report = await cites(
+      {
+        'docs/architecture/adr-0001-use-postgres.md': `---\nid: adr-0001-use-postgres\n---\n${ACCEPTED}`,
+        'docs/architecture/adr-0002-use-redis.md': `---\nid: adr-0002-use-redis\n---\n${ACCEPTED}`,
+        'docs/rfc/rfc-0001-x.md': '---\nid: rfc-0001-x\n---\n',
+        'src/a.ts': '// ADR-0001 ADR-0002 RFC-0001\n',
+      },
+      [
+        { id: 'ADR-{n}', files: 'docs/architecture/adr-{n}-*.md' },
+        { id: 'RFC-{n}', files: 'docs/rfc/rfc-{n}-*.md' },
+      ],
+    );
+    expect(report.ok).toBe(true);
+    expect(report.findings).toEqual([]);
+    expect(report.families.map(({ documents }) => documents)).toEqual([2, 1]);
+  });
+
+  it('takes the file out of its {n} family only where a named files family reads it as a record', async () => {
+    const report = await cites(
+      {
+        'docs/architecture/adr-0001-use-postgres.md': '---\nid: adr-0001-use-postgres\n---\n',
+        'docs/old/adr-0002-use-redis.md': '---\nid: adr-0002-use-redis\n---\n',
+        'docs/rules/a.md': '## x-y\n',
+        'src/a.ts': '// ADR-0001 ADR-0002 [[adr-0001-use-postgres]]\n',
+      },
+      [{ id: 'ADR-{n}', files: 'docs/**/adr-{n}-*.md' }, { id: '[[{slug}]]', files: 'docs/architecture/{slug}.md' }, RULES],
+    );
+    expect(found(report)).toEqual(['src/a.ts:1 ghost-citation ADR-0001']);
+    expect(report.families.map(({ documents }) => documents)).toEqual([1, 1, 1]);
   });
 
   it('derives a series where a dated record stands among numbered specs', () => {
@@ -488,6 +582,52 @@ describe('edit distance', () => {
     // The restricted distance edits no substring twice: a swap and an insertion between are three.
     expect(editDistance('ca', 'abc')).toBe(3);
   });
+
+  it('counts up to a bound, and past it says one more than the bound', () => {
+    expect(editDistance('ab-cd', 'xx-cd', 2)).toBe(2);
+    expect(editDistance('ab-cd', 'ba-dc', 2)).toBe(2);
+    expect(editDistance('ab-cd', 'xx-xd', 2)).toBe(3);
+    expect(editDistance('use-postgres', 'one-grammar', 2)).toBe(3);
+    expect(editDistance('abcdef', 'uvwxyz', 0)).toBe(1);
+    expect(editDistance('abcdef', 'abcdef', 0)).toBe(0);
+  });
+
+  it('offers a name two characters longer or shorter, and none further', async () => {
+    const report = await cites({ 'docs/records/use-postgresql.md': '', 'docs/records/use-pg.md': '', 'src/a.ts': '// [[use-postgres]]\n// [[use-p]]\n// [[use-postgresqlxyz]]\n' });
+    expect(report.findings.map(({ hint }) => hint)).toEqual([
+      'no document under docs/records/{slug}.md is named use-postgres; the nearest is [[use-postgresql]]',
+      'no document under docs/records/{slug}.md is named use-p; the nearest is [[use-pg]]',
+      'no document under docs/records/{slug}.md is named use-postgresqlxyz, and none is within 2 edits of it',
+    ]);
+  });
+
+  it('offers near names at a cost that does not grow with the documents times the length of what was cited', async () => {
+    // One attempt at a name as long as its line, and one ghost cited on
+    // 2,000 lines. Each measured against every document, 1,000 documents
+    // took seconds where one took milliseconds; a name of another length is
+    // not measured, the measure stops past two edits, and a name is asked once.
+    // Letters, as a stem that ends in digits reads as a number.
+    const letters = (index: number): string => (index < 26 ? '' : letters(Math.floor(index / 26) - 1)) + String.fromCharCode(97 + (index % 26));
+    const files = (documents: number): Record<string, string> => ({
+      ...Object.fromEntries(Array.from({ length: documents }, (_, index) => [`docs/records/doc-${letters(index)}.md`, ''])),
+      'docs/records/use-postgres.md': '',
+      'src/a.ts': `// [[${'a-'.repeat(1 << 16)}a]]\n${'// [[use-postgre]]\n'.repeat(2_000)}`,
+    });
+    const read = (documents: number) => () => cites(files(documents));
+    const check = async (documents: number): Promise<void> => {
+      const report = await read(documents)();
+      expect(report.summary).toMatchObject({ ghosts: 2_000, malformed: 1 });
+      expect(new Set(report.findings.map(({ hint }) => hint)).size).toBe(2);
+      expect(report.findings.at(-1)!.hint).toBe('no document under docs/records/{slug}.md is named use-postgre; the nearest is [[use-postgres]]');
+    };
+    await check(1);
+    if (instrumented()) return;
+    await check(1_000);
+    // One against a thousand documents: twice as long is allowed, and 200 ms
+    // for noise and for reading the thousand files.
+    const [one, thousand] = (await fastestInTurnAsync(2, read(1), read(1_000))) as [number, number];
+    expect(thousand).toBeLessThan(2 * one + 200);
+  }, 120_000);
 });
 
 /**

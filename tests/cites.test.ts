@@ -218,6 +218,7 @@ describe('an id another owner qualifies', () => {
       'decisions.html?ADR-7',
       'https://example.com/adr/decision-ADR-7',
       '<https://example.com/(ADR-7)>',
+      'a://b,ADR-7',
     ]) {
       expect(at(text), text).toBe(true);
     }

@@ -318,11 +318,25 @@ const NAME = /^[\p{L}\p{N}_\-/'’]$/u;
 /** What comes just before an id that is part of a path, an anchor or a query. */
 const LINKED: ReadonlySet<string> = new Set(['/', '#', '=', '?']);
 
-/** Whether an id is written after a `://` with no whitespace between: in a URL, whatever comes just before it. */
-function inUrl(text: string, start: number): boolean {
-  let begin = start;
-  while (begin > 0 && !/\s/.test(text[begin - 1]!)) begin -= 1;
-  return text.slice(begin, start).includes('://');
+/**
+ * Whether a place in a text is after a `://` with no whitespace between: in
+ * a URL, whatever comes just before it. Asked of places in order, each no
+ * earlier than the last, as a scan finds them, and read forward only, so the
+ * questions of a whole file read it once: walked back to the whitespace from
+ * each place, a comment of ids with none between them was read once per id.
+ */
+function urlReader(text: string): (start: number) => boolean {
+  // A `://` ends at the third character at the earliest, and whitespace
+  // before it only says what is already so, that no URL has begun.
+  let at = 2;
+  let linked = false;
+  return (start) => {
+    for (; at < start; at += 1) {
+      if (/\s/.test(text[at]!)) linked = false;
+      else if (text.startsWith('://', at - 2)) linked = true;
+    }
+    return linked;
+  };
 }
 
 /**
@@ -345,10 +359,11 @@ function inUrl(text: string, start: number): boolean {
  * `?`, which is a path, an anchor or a query, or in a run of text holding
  * `://`. `https://github.com/org/repo/blob/main/docs/adr/ADR-0042.md` names a
  * document wherever that repository keeps it, and `docs/ADR-0099.html` a page
- * built from one - neither is a document this template finds.
+ * built from one - neither is a document this template finds. A scan passes
+ * one `urlReader` of the text as `inUrl` for all of its ids, in order.
  */
-export function qualified(text: string, start: number): boolean {
-  if (LINKED.has(text[start - 1]!) || inUrl(text, start)) return true;
+export function qualified(text: string, start: number, inUrl: (start: number) => boolean = urlReader(text)): boolean {
+  if (LINKED.has(text[start - 1]!) || inUrl(start)) return true;
   // Neither loop needs to stop at the start of the text: before it the
   // spaces read undefined, which is no space, and the name reads `charAt`'s
   // empty string, which is no character of a name, whatever a mutant makes
@@ -393,11 +408,25 @@ export function inComments<T extends { start: number; end: number }>(citations: 
  * `[[slug]]` for its own records, so no word before it makes it another
  * owner's, as `qualified` reads one before an id, and `re-read [[x-y]]`,
  * `//[[x-y]]` and `#[[x-y]]` are citations. One in a URL is a page's.
+ *
+ * Each comment is scanned alone, from its opener to its end. A scan of the
+ * whole text goes on from the end of each span it finds, so a span opened in
+ * a string, `"[[a-b|"`, ran to the first `]]` after it on the line and
+ * hid a citation in the comment that followed. The comments together are no
+ * longer than the text, so this reads it once too.
  */
 export function namesInComments(text: string, comments: ReadonlyArray<readonly [number, number]>, template: NameTemplate): { spans: NameScan[]; linked: number } {
-  const spans = inComments(scanNameCitations(text, template), comments);
-  const kept = spans.filter((span) => !inUrl(text, span.start));
-  return { spans: kept, linked: spans.length - kept.length };
+  const inUrl = urlReader(text);
+  const spans: NameScan[] = [];
+  let linked = 0;
+  for (const [from, to] of comments) {
+    for (const span of scanNameCitations(text.slice(from, to), template)) {
+      const placed = { ...span, start: from + span.start, end: from + span.end };
+      if (inUrl(placed.start)) linked += 1;
+      else spans.push(placed);
+    }
+  }
+  return { spans, linked };
 }
 
 /* ---------------------------------------------------------------- documents */
@@ -462,10 +491,12 @@ async function readAll(io: Io, files: readonly string[]): Promise<Array<Buffer |
  * Walked from the template's literal base, skipping what a run skips. The
  * project's `exclude` is not applied: it says what no rule reads, and a
  * document it leaves out of the rules still exists to be cited. A document
- * that cannot be read is still a document, with no status.
+ * that cannot be read is still a document, with no status. `slugFiles` are
+ * the files templates of the project's named files families, none when absent.
  */
-export async function findDocuments(family: CiteFamily, root: string, io: Io, defaultSkips: boolean): Promise<Map<string, CitedDocument[]>> {
+export async function findDocuments(family: CiteFamily, root: string, io: Io, defaultSkips: boolean, slugFiles?: readonly string[]): Promise<Map<string, CitedDocument[]>> {
   const numberOf = documentNumber(family.files!);
+  const named = slugFiles?.map((files) => createPathMatcher(namedGlob(toPosix(files)))) ?? [];
   const found: Array<{ file: string; absolute: string; spelled: string }> = [];
   for (const entry of await walkGlob(parseFilesTemplate(family.files!).glob, root, io, defaultSkips)) {
     const spelled = numberOf(entry.file);
@@ -478,8 +509,10 @@ export async function findDocuments(family: CiteFamily, root: string, io: Io, de
     const { file, spelled } = found[index]!;
     // A file that declares its whole-slug stem as its id, where the stem's
     // number is foreign to its directory, has said it is a name, and is no
-    // document of a number (V2).
-    if (recordNameOfFile(file, null) === null && recordNameOfFile(file, parseDeclaredId(text)) !== null) continue;
+    // document of a number (V2), where a named files family reads it as one.
+    // Elsewhere the id is no escape: Docusaurus writes `id:` too, and a
+    // project that names no records reads its numbers as 0.36.0 did.
+    if (named.some((matches) => matches(file)) && recordNameOfFile(file, null) === null && recordNameOfFile(file, parseDeclaredId(text)) !== null) continue;
     const key = numberKey(spelled);
     documents.set(key, [...(documents.get(key) ?? []), { file, spelled, title: parseTitle(text), status: parseStatus(text) }]);
   }
@@ -662,14 +695,30 @@ function nearest(family: ResolvedFamily, number: string): string[] {
     .map((side) => idOf(family, ((family.documents.get(side.toString()) as CitedDocument[])[0] as CitedDocument).spelled));
 }
 
-/** The names a union holds at most two edits from a name, the nearest first: what a typo most likely meant. */
-function nearestNames(names: Iterable<string>, wanted: string): string[] {
-  return [...names]
-    .map((name) => ({ name, distance: editDistance(wanted, name) }))
+/**
+ * The names a union holds at most two edits from a name, the nearest first:
+ * what a typo most likely meant. Asked once a name in a run, as a name is
+ * often cited on many lines, and measured only against names whose length
+ * is within two of its own, as no other is two edits away: a measure of
+ * every pair was each finding times each document times the square of the
+ * name, and an attempt at a name can be as long as its line.
+ */
+function nearestNames(union: NameUnion, wanted: string): string[] {
+  const known = union.near.get(wanted);
+  // mutation-equivalent next-line ConditionalExpression `known !== undefined` -> `false`: a cache, which answers as the measure it saves would
+  if (known !== undefined) return known;
+  // mutation-equivalent next-line MethodExpression `[...union.documents.keys()].filter((name) => Math.abs(name.length - wanted.length) <= NEAR_EDITS)` -> `[...union.documents.keys()]`: a name whose length is further than that is further in edits too, which its distance says; only the time differs
+  // mutation-equivalent next-line ConditionalExpression `Math.abs(name.length - wanted.length) <= NEAR_EDITS` -> `true`: a name whose length is further than that is further in edits too, which its distance says; only the time differs
+  const measured = [...union.documents.keys()].filter((name) => Math.abs(name.length - wanted.length) <= NEAR_EDITS);
+  const near = measured
+    .map((name) => ({ name, distance: editDistance(wanted, name, NEAR_EDITS) }))
     .filter(({ distance }) => distance <= NEAR_EDITS)
     .sort((a, b) => a.distance - b.distance || comparePaths(a.name, b.name))
     .slice(0, NEAR_NAMES)
     .map(({ name }) => name);
+  // mutation-equivalent next-line CallExpression `union.near.set(wanted, near);` -> `;`: a cache, which answers as the measure it saves would
+  union.near.set(wanted, near);
+  return near;
 }
 
 /** How far a name may be from one cited to be offered for it, and how many are offered. */
@@ -679,9 +728,11 @@ const NEAR_NAMES = 3;
 /**
  * The edits that turn one text into another, a swap of two neighbours
  * counting as one (Damerau's restricted distance): the typos a name is
- * written with.
+ * written with. Past `bound`, one more than it: no row's least cell is
+ * less than the one before's, so a row whose every cell exceeds the bound
+ * ends the count.
  */
-export function editDistance(a: string, b: string): number {
+export function editDistance(a: string, b: string, bound = Number.POSITIVE_INFINITY): number {
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
   // The row before `previous`, read for a swap only, which the first row and
   // column cannot hold: `a[-1]` and `b[-1]` are no character.
@@ -694,6 +745,7 @@ export function editDistance(a: string, b: string): number {
       if (a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, before[j - 2]! + 1);
       current.push(best);
     }
+    if (current.every((cell) => cell > bound)) return bound + 1;
     before = previous;
     previous = current;
   }
@@ -808,17 +860,21 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
   // the check nothing and --strict has nothing to refuse.
   const unreadFamily = derived !== null && unmatched.unmatchedSpecs !== undefined;
 
-  const families: ResolvedFamily[] = [];
+  // The configuration's families are held to this as it loads; a caller's
+  // own `families` and the ids derived from the specs are held here, before
+  // a template that says nothing of where the number goes is read as one:
+  // an empty id held a scan of every comment. All of them, before any is
+  // read, as a numbered family reads the named files families' templates.
   for (const family of declared) {
-    // The configuration's families are held to this as it loads; a caller's
-    // own `families` and the ids derived from the specs are held here, before
-    // a template that says nothing of where the number goes is read as one:
-    // an empty id held a scan of every comment.
     const refused = citeFamilyError(family);
     if (refused !== null) throw new CitesError(`cites: ${refused}`);
+  }
+  const slugFiles = declared.filter((family) => shapeOf(family) === 'named-files').map((family) => family.files!);
+  const families: ResolvedFamily[] = [];
+  for (const family of declared) {
     const shape = shapeOf(family);
     if (shape === 'numbered') {
-      const documents = await findDocuments(family, root, io, defaultSkips);
+      const documents = await findDocuments(family, root, io, defaultSkips, slugFiles);
       // A numbered family is looked up on its own, so an empty one would make
       // every citation of its id a ghost, whatever another family holds.
       if (documents.size === 0) {
@@ -946,8 +1002,9 @@ export async function findCitations(options: CitesOptions): Promise<CitesReport>
     // The ids and the names of a file, in order of position, so its findings
     // are too.
     const found: Array<{ start: number; key: string; judge: (where: Where) => CiteFinding | null }> = [];
+    const inUrl = urlReader(text);
     for (const citation of inComments(scanCitations(text, templates), lexed.comments)) {
-      if (qualified(text, citation.start)) {
+      if (qualified(text, citation.start, inUrl)) {
         others += 1;
         continue;
       }
@@ -1069,6 +1126,8 @@ interface NameUnion {
   names: NameTemplate;
   families: number[];
   documents: Map<string, Located[]>;
+  /** The names offered for each name asked of `nearestNames` in this run. */
+  near: Map<string, string[]>;
 }
 
 /**
@@ -1081,10 +1140,15 @@ function nameUnions(families: readonly ResolvedFamily[], notes: string[]): NameU
   const unions = new Map<string, NameUnion>();
   families.forEach((family, index) => {
     if (family.names === undefined) return;
-    const union = unions.get(family.id) ?? { id: family.id, names: family.names, families: [], documents: new Map<string, Located[]>() };
+    const union = unions.get(family.id) ?? { id: family.id, names: family.names, families: [], documents: new Map<string, Located[]>(), near: new Map<string, string[]>() };
     union.families.push(index);
     for (const [name, documents] of family.documents) {
-      union.documents.set(name, [...(union.documents.get(name) ?? []), ...documents.map((document) => ({ family: index, document }))]);
+      const known = union.documents.get(name) ?? [];
+      // A document two families of the template both reach, by globs that
+      // overlap or one family written twice, is one document: as two, its
+      // name was ambiguous with itself, and no rename could fix that.
+      const added = documents.filter((document) => !known.some((other) => placeOf(other.document) === placeOf(document)));
+      union.documents.set(name, [...known, ...added.map((document) => ({ family: index, document }))]);
     }
     unions.set(family.id, union);
   });
@@ -1144,7 +1208,7 @@ function judgeName(name: string, written: string, union: NameUnion, lookup: Look
   const at = `${where.file}:${where.line}`;
   const documents = union.documents.get(name);
   if (documents === undefined) {
-    const near = nearestNames(union.documents.keys(), name).map((other) => `${union.names.prefix}${other}${union.names.suffix}`);
+    const near = nearestNames(union, name).map((other) => `${union.names.prefix}${other}${union.names.suffix}`);
     const under = union.families.map((index) => documentsOf(lookup.families[index]!)).join(' or ');
     return {
       rule: 'ghost-citation',
@@ -1209,7 +1273,7 @@ function judgeStale(documents: readonly Located[], written: string, family: stri
 function malformed(written: string, why: string, union: NameUnion, where: Where): CiteFinding {
   const inner = written.slice(union.names.prefix.length, written.length - union.names.suffix.length);
   const attempted = inner.split('|')[0]!.trim().toLowerCase();
-  const [near] = nearestNames(union.documents.keys(), attempted);
+  const [near] = nearestNames(union, attempted);
   return {
     rule: 'malformed-citation',
     severity: 'error',
