@@ -15,10 +15,11 @@ is deprecated before it goes, is spec-core's
 Round 32 loses no rule to a comment left open. Two things can turn a
 passing run red, under either grammar: a comment with no `-->` of its own,
 or closed only by a later comment's, fails the run where a rule is lost to
-it, and a rule that an escaped example had taken in runs again, and may
-fail. One shape goes the other way: a rule with a code span between its
-escaped `<!--` and its `@` no longer runs, and no finding says so. A quoted
-value may be of any length, and `cites` offers the names near a ghost faster.
+it, or where it cannot be told from one that lost a rule; and a rule that an
+escaped example had taken in runs again, and may fail. One shape goes the
+other way: a rule with a code span between its escaped `<!--` and its `@` no
+longer runs, and no finding says so. A quoted value may be of any length,
+and `cites` offers the names near a ghost faster.
 
 ### Fixed
 

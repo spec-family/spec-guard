@@ -635,41 +635,9 @@
   },
   {
    "file": "src/parser.ts",
-   "mutator": "ArithmeticOperator",
-   "original": "match.index - scan.bom",
-   "replacement": "match.index + scan.bom",
-   "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/parser.ts",
    "mutator": "EqualityOperator",
    "original": "candidate.line < end",
    "replacement": "candidate.line <= end",
-   "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/parser.ts",
-   "mutator": "EqualityOperator",
-   "original": "candidate.start <= offset",
-   "replacement": "candidate.start < offset",
-   "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/parser.ts",
-   "mutator": "EqualityOperator",
-   "original": "offset < candidate.end",
-   "replacement": "offset <= candidate.end",
-   "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/parser.ts",
-   "mutator": "EqualityOperator",
-   "original": "offset < scan.bodyStart",
-   "replacement": "offset <= scan.bodyStart",
    "kind": "unexplained",
    "count": 1
   },
