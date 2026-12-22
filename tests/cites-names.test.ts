@@ -18,17 +18,20 @@ import {
   findDocuments,
   findNamedFiles,
   findNamedHeadings,
+  nameTrie,
   namesInComments,
+  namesWithin,
   shapeOf,
   type CitesOptions,
 } from '../src/cites.js';
 import { commentTable, lexRanges, syntaxFor } from '../src/comments.js';
+import { comparePaths } from '../src/engine.js';
 import { formatCites, formatCitesJson } from '../src/reporter.js';
 import type { CiteFamily, CitesReport } from '../src/types.js';
 import { isSlug, makeNameTemplate, type NameTemplate } from '../src/vendor/spec-core/records/index.js';
 import { RECORD_VECTOR, type VectorException, type VectorStem } from '../src/vendor/spec-core/records/vector.js';
 import { memoryIo } from './helpers.js';
-import { fastestInTurnAsync, instrumented } from './timing.js';
+import { fastestInTurnAsync, fastestRatioInTurnAsync, instrumented } from './timing.js';
 
 const ROOT = path.resolve('/virtual/names');
 const RECORDS: CiteFamily = { id: '[[{slug}]]', files: 'docs/records/{slug}.md' };
@@ -641,6 +644,80 @@ describe('edit distance', () => {
     // for noise and for reading the thousand files.
     const [one, thousand] = (await fastestInTurnAsync(2, read(1), read(1_000))) as [number, number];
     expect(thousand).toBeLessThan(2 * one + 200);
+  }, 120_000);
+
+  it('offers exactly the names a measure of each name finds, however the names share their prefixes', () => {
+    // Each name within the bound and none beyond it, with its distance as
+    // editDistance counts it name by name: names that are prefixes of others
+    // or share one, swap a pair, are empty, and are of one length or up to
+    // three apart, over an alphabet small enough that they often meet.
+    let state = 11;
+    const rand = (): number => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    };
+    const below = (n: number): number => Math.floor(rand() * n);
+    const word = (length: number): string => Array.from({ length }, () => 'ab-c'[below(4)]).join('');
+    const vary = (name: string): string => {
+      let varied = name;
+      for (let edits = below(4); edits > 0; edits -= 1) {
+        const at = below(varied.length + 1);
+        const kind = below(4);
+        if (kind === 0 && at + 1 < varied.length) varied = varied.slice(0, at) + varied[at + 1] + varied[at] + varied.slice(at + 2);
+        else if (kind === 1) varied = varied.slice(0, at) + word(1) + varied.slice(at);
+        else if (kind === 2) varied = varied.slice(0, at) + varied.slice(at + 1);
+        else varied = varied.slice(0, at) + word(1) + varied.slice(at + 1);
+      }
+      return varied;
+    };
+    const byName = (a: { name: string }, b: { name: string }): number => comparePaths(a.name, b.name);
+    for (let round = 0; round < 600; round += 1) {
+      const base = word(below(7));
+      const names = new Set<string>();
+      for (let count = below(9); count >= 0; count -= 1) {
+        const shape = below(3);
+        names.add(shape === 0 ? base.slice(0, below(base.length + 1)) : shape === 1 ? vary(base) : word(below(base.length + 4)));
+      }
+      const list = [...names];
+      const wanted = rand() < 0.8 ? vary(list[below(list.length)]!) : word(below(8));
+      const bound = round % 4;
+      const measured = list
+        .map((name) => ({ name, distance: editDistance(wanted, name) }))
+        .filter(({ distance }) => distance <= bound)
+        .sort(byName);
+      expect(namesWithin(nameTrie(list), wanted, bound).sort(byName), `${JSON.stringify(wanted)} in ${JSON.stringify(list)} within ${bound}`).toEqual(measured);
+    }
+  });
+
+  it("offers near names to distinct ghosts of the documents' own length at a cost linear in the two", async () => {
+    // Every ghost is as long as every document, so the length leaves none
+    // out: measured against each document, n ghosts cost n times n measures,
+    // and 1,000 took 12 seconds; searched for in a trie of the names, a ghost
+    // reaches only the prefixes within two edits of its own. Documents spell
+    // their numbers in 0 to 4 and the ghosts in 5 to 9, so no ghost is near a
+    // document, but the last, one swap from the first document and two edits
+    // from three more.
+    const digits = (index: number, from: number): string => [...index.toString(5).padStart(6, '0')].map((digit) => Number(digit) + from).join('');
+    const io = (n: number): CitesOptions['io'] =>
+      memoryIo(ROOT, {
+        ...Object.fromEntries(Array.from({ length: n }, (_, index) => [`docs/records/rule-number-${digits(index, 0)}-of-the-set.md`, ''])),
+        'src/a.ts': `${Array.from({ length: n }, (_, index) => `// [[rule-number-${digits(index, 5)}-of-the-sex]]\n`).join('')}// [[rule-number-000000-of-the-ste]]\n`,
+      });
+    const read = (tree: CitesOptions['io']) => () => cites({}, [RECORDS], { io: tree });
+    const [small, large] = [io(50), io(400)];
+    const report = await read(small)();
+    expect(report.summary).toMatchObject({ ghosts: 51 });
+    expect(report.findings[0]!.hint).toBe('no document under docs/records/{slug}.md is named rule-number-555555-of-the-sex, and none is within 2 edits of it');
+    expect(report.findings.at(-1)!.hint).toBe('no document under docs/records/{slug}.md is named rule-number-000000-of-the-ste; the nearest are [[rule-number-000000-of-the-set]], [[rule-number-000001-of-the-set]], [[rule-number-000002-of-the-set]]');
+    if (instrumented()) return;
+    // Eight times the ghosts and the documents: eight times as long is
+    // linear, and twice that is allowed; measured against each document,
+    // sixty-four. A run takes milliseconds, so each is timed in stretches of
+    // three, the fastest of 21 deciding (tests/timing.ts), and a reading over
+    // the bound is taken once more.
+    const ratio = (): Promise<number> => fastestRatioInTurnAsync(21, 3, read(small), read(large));
+    const first = await ratio();
+    expect(first < 16 ? first : Math.min(first, await ratio())).toBeLessThan(16);
   }, 120_000);
 });
 

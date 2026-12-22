@@ -10,6 +10,24 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
+## Unreleased
+
+### Fixed
+
+- **`cites` finds the names near a ghost in time that does not grow with
+  the documents times their length.** Each ghost of a names family was
+  measured against every document within two characters of its length, so
+  ghosts as long as the documents' names were each measured against all of
+  them: a comment of 1 MiB of distinct ghosts against 1,000 headings ran
+  for minutes. The names are searched as a tree of their prefixes now, and
+  a ghost reaches only the prefixes within two edits of its own. The names
+  offered, and their order, are as before.
+- **`qualified`, asked with no reader of its own, reads back from the id
+  only to the whitespace before it.** It made a reader of the whole text
+  for each call, so a caller asking of each id of a spaced comment of
+  128 KiB took 25 seconds. Its answers are as before, and a scan still
+  reads each file forward once.
+
 ## 0.37.0
 
 Round 31 reads records by name: a `cites` family can name its records by

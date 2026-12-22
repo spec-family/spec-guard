@@ -30,13 +30,14 @@ import {
   parseIdTemplate,
   qualified,
   scanCitations,
+  urlReader,
   type CitesOptions,
 } from '../src/cites.js';
 import { EXIT_ERROR, EXIT_FAILED, EXIT_OK, main, parseArgs, UsageError, version, type CliIO } from '../src/cli.js';
 import { citesAnnotations, formatCites, formatCitesJson, formatCitesSarif, formatGithub, formatGitlab } from '../src/reporter.js';
 import type { CitesReport } from '../src/types.js';
 import { FIXTURES_DIR, makeTempRepo, memoryIo, removeTempRepo } from './helpers.js';
-import { fastestInTurnAsync, fastestRatioInTurnAsync, instrumented } from './timing.js';
+import { fastestInTurnAsync, fastestRatioInTurn, fastestRatioInTurnAsync, instrumented } from './timing.js';
 
 const ROOT = path.resolve('/virtual/cites');
 const ADR = parseIdTemplate('ADR-{n}');
@@ -232,6 +233,47 @@ describe('an id another owner qualifies', () => {
     const spaced = '<https://example.com/(R 7)>';
     expect(qualified(spaced, spaced.indexOf('R 7'))).toBe(true);
     expect(qualified('see (R 7)', 5)).toBe(false);
+  });
+
+  it('answers a caller that passes no reader as a reader of the whole text answers a scan', () => {
+    // Asked of every place in order, from the first, as a scan asks its
+    // reader: texts of URLs, of each kind of whitespace, of a `://` at either
+    // end and of pieces of one.
+    let state = 17;
+    const rand = (): number => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state / 2147483648;
+    };
+    const PIECES = ['a', '://', ':', '/', ':/', '//', ' ', '\t', '\n', '\r', '\u00a0', '\u2028', '\ufeff', 'ADR-7', 'see ', 'https://e.com/', "x's"];
+    const texts = ['', ':', '://', '://a', 'a://', ' ://', ':// ', 'ab://c ADR-1', ...Array.from({ length: 400 }, () => Array.from({ length: 1 + Math.floor(rand() * 8) }, () => PIECES[Math.floor(rand() * PIECES.length)]!).join(''))];
+    for (const text of texts) {
+      const reader = urlReader(text);
+      for (let start = 0; start <= text.length; start += 1) {
+        expect(qualified(text, start), `${JSON.stringify(text)} at ${start}`).toBe(qualified(text, start, reader));
+      }
+    }
+  });
+
+  it('reads back from each id only to the whitespace before it, where a caller passes no reader', () => {
+    // A caller that asks of each id of a comment, with no reader of its own,
+    // was given a new reader for each, which read the text from its start:
+    // the ids of a spaced comment of 128 KiB took 25 seconds. Walked back,
+    // four times the ids take four times as long, and twice that is allowed;
+    // read from the start, sixteen times. Each run takes a millisecond or
+    // less, so it is timed in stretches of three, the fastest of 21 deciding
+    // (tests/timing.ts), and a reading over the bound is taken once more.
+    const comment = (ids: number): string => '// see ADR-7, '.repeat(ids);
+    const ask = (text: string) => (): number => {
+      let others = 0;
+      for (let at = text.indexOf('ADR-'); at !== -1; at = text.indexOf('ADR-', at + 1)) if (qualified(text, at)) others += 1;
+      return others;
+    };
+    const [small, large] = [comment(800), comment(3_200)];
+    expect(ask(small)()).toBe(0);
+    if (instrumented()) return;
+    const ratio = (): number => fastestRatioInTurn(21, 3, ask(small), ask(large));
+    const first = ratio();
+    expect(first < 8 ? first : Math.min(first, ratio())).toBeLessThan(8);
   });
 });
 
