@@ -42,15 +42,25 @@ is deprecated before it goes, is spec-core's
 - **A comment left open over a rule fails the run, under either grammar.** A
   directive with no `-->` after it was passed over without a word, and one
   closed only by a later comment's `-->` took in the rules up to there, in a
-  run that passed. Each is an `invalid-directive` now, at the comment to
-  close, and so is a comment of any other kind, `<!-- @todo ...`, left open
-  over a rule. A few shapes that lost no rule turn red with them: a rule with
-  an empty `<!-- -->` in it, or with a value that quotes an opening beside a
-  stray character or on a later line than its quote, and a `<!-- @todo` that
-  names `<!-- @assert` in its prose. The strict grammar refused most of these
-  already, and its message is the new one (ADR-0021, amended 2026-12-22).
-  Upgrading: close the comment with `-->` before the line the hint names, or,
-  if it shows the syntax, put it in backticks or a code fence.
+  run that passed, or that failed for an attribute nobody wrote, such as
+  `Unknown attribute "assert-absence"`. Each is an `invalid-directive` now, at
+  the comment to close, and so is a comment of any other kind,
+  `<!-- @todo ...`, left open over a rule. Some comments that lost no rule turn
+  red with them, such as a rule with an empty `<!-- -->` in it, or with a value
+  that quotes an opening beside a stray character, and a `<!-- @todo` that
+  names `<!-- @assert` in its prose: ADR-0021's amendment of 2026-12-22 lists
+  them. The strict grammar refused most of these already, and its message
+  is the new one.
+  Upgrading: close the comment, or the quote left open in it, as the finding's
+  hint says: before the line or the column it names, or, where it names none,
+  at the end of the comment. If the comment shows the syntax, put it in
+  backticks or a code fence.
+- **A rule with a code span between its escaped `<!--` and its `@` no longer
+  runs, and nothing says so.** `` \<!-- `x` @assert-absence ... --> `` ran as a
+  rule, since blanking the code span left an opening that nobody wrote; it is
+  text now (ADR-0021, amended 2026-12-22).
+  Upgrading: look for one in your specs, and, if the rule is meant, take the
+  code span out: no finding or record points to it.
 - **An escaped example takes in nothing.** `\<!-- @assert-count` in prose,
   with no `-->` of its own, took in the next comment, whose rule was lost or
   whose text made an error; the comment is read now. So is what follows a

@@ -64,7 +64,8 @@ this page, never executes it.
   `<!-- @assert-absence symbol="a <!-- @assert-absence symbol=" target="src" -->`
   one rule runs, for the text between its quotes, and in
   `<!-- @todo x="b <!-- @assert-absence symbol=a target=src" -->` none does,
-  and nothing is said of it. One directive on a line has neither.
+  and nothing is said of it. Neither happens where each directive starts its
+  own line: a value hides no `<!--` but one after its quote on the same line.
 - **A backslash before the `<!--` escapes it**, as in Markdown:
   `\<!-- @assert-count` in prose is an example, and takes in nothing. An
   escaped directive that has its own `-->` is still read as one: backticks are

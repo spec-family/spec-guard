@@ -150,8 +150,10 @@ and paths, serves either grammar.
 The context above lists as a leniency that a directive with no `-->` after it
 "is no directive, and nothing says so". It hid more than that one rule. A
 comment runs to the first `-->` after it, whoever's that is, so one left open
-took in every comment up to there, and the rules among them never ran, in a run
-that passed. [ADR-0002](0002-directive-format.md) had settled what to do with
+took in every comment up to there, and the rules among them never ran. The run
+passed, or, where a rule was the one left open, it mostly failed for an
+attribute nobody wrote: `Unknown attribute "assert-absence"`, out of the text of
+the next rule. [ADR-0002](0002-directive-format.md) had settled what to do with
 one on 2026-09-30: a malformed directive fails the run, because a spec tool
 whose typos silently assert nothing is worse than no spec tool.
 
@@ -194,8 +196,10 @@ read as a comment that quotes an example, character for character.
 runs as one rule, and
 `<!-- @todo x="b <!-- @assert-absence symbol=a target=src" -->` as none, with
 no word of either. No grammar can tell them from what they look like, and
-refusing every quoted opening would refuse the rules that mean one. The
-reference says so, and two tests hold it.
+refusing every quoted opening would refuse the rules that mean one. Neither
+happens where each directive starts its own line, since a value hides only an
+opening after its quote on the same line. The reference says so, and two tests
+hold it.
 
 **An escaped opening is an example in prose.** `\<!-- @assert-count`, an odd
 number of backslashes before it and no comment around it, opens nothing in a
@@ -208,14 +212,15 @@ backslash is a character like another, so an example there is refused.
 
 Three smaller readings came with the walk. An opening is what the source
 holds, so `` \<!-- `x` @assert-count ``, which only blanking its code span
-made one, is none. One with any part in code is in code, where ADR-0002 went
+made one, is none: `` \<!-- `x` @assert-absence symbol="a" target="src" --> ``
+ran as a rule, and is text now, with no word of it. One with any part in code is in code, where ADR-0002 went
 by its `<!--`. And a comment that closes straight after its kind,
 `<!-- @todo-->`, ends there, and not at the next comment's end.
 
 This is an exception to "no run turns red without opting in", and to the
 lenient grammar being "the grammar as it was, unchanged": each comment refused
-is one that lost a rule in silence, or cannot be told from one that did. The
-second sort lost nothing, and is the price:
+that made no error before is one that lost a rule in silence, or cannot be told
+from one that did. The second sort lost nothing, and is the price:
 
 - a rule whose clean value quotes an opening beside a stray character, such as
   a comma between attributes, or the `>` of a block quote's second line, or on
@@ -230,8 +235,8 @@ second sort lost nothing, and is the price:
 Runs that turn green are those whose escaped example took in something that
 made an error, and under the strict grammar a `<!-- @spec-...` that quotes an
 opening in a clean value or closes straight after its kind. None of these
-shapes is in the 359 Markdown files of the spec-* repositories, whose
-directives read as they did.
+shapes is in the 278 Markdown files that the six spec-* repositories tracked on
+their `main` branches on 2026-12-22, whose directives read as they did.
 
 `schemaVersion` stays 2, which 0.36.0 moved it to for the `formatVersion` it
 dropped, not for this record's fields (ADR-0012, amended 2026-12-06): no field

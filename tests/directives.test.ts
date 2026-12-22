@@ -100,7 +100,6 @@ function disagreements(names: readonly string[], joins: readonly Join[], layout:
   hold(sameMap(want.masked, masked), 'the masked ones differ');
   hold(errors.size === read.errors.length, 'two findings are at one opening');
   hold(refusals.size === refused.length && refused.every((at) => !errors.has(at)), 'the strict grammar says again what is said');
-  hold(strictErrors(comments, LENIENT, new Set()).length === 0, 'the lenient grammar refuses');
 
   // Of the text and the answer alone, with no label asked.
   const errorLines = new Set(read.errors.map(({ location }) => location.line));
@@ -369,6 +368,22 @@ describe('where a comment is read from', () => {
     }
   });
 
+  it('ends one inside another there too', async () => {
+    await says(
+      '<!-- @todo x\n<!-- @assert-count-->',
+      ['1:1 this @todo comment is not closed before the @assert comment at line 2 opens, so that one is not read'],
+      ['2:1 assert-count not-run, inside the comment at line 1'],
+    );
+  });
+
+  it('takes no attribute from a code span in it, and is quoted with the span as written', () => {
+    const rule = '<!-- @assert-absence symbol="a" `nope="b"` target="src" -->';
+    const { directives, errors, comments } = parseDirectives(`\\${rule}`, FILE);
+    expect(errors).toEqual([]);
+    expect(directives).toMatchObject([{ attributes: { symbol: 'a', target: 'src' }, raw: rule }]);
+    expect(comments!.map(({ raw }) => raw)).toEqual([rule]);
+  });
+
   it('reads \\" in a value as a quote, over an opening too', () => {
     const { directives, errors } = parseDirectives(`${OPEN} reason="the text \\"${EXAMPLE}\\" is shown" -->`, FILE);
     expect(errors).toEqual([]);
@@ -448,6 +463,15 @@ describe('an escaped opening', () => {
       const { errors } = parseDirectives(`${example}${rule}`, FILE);
       expect(errors.map(({ location }) => location.column)).toEqual([example.length + 1]);
     }
+  });
+
+  it('is refused for what is in it, though the rule of another kind around it fails at an attribute it takes', () => {
+    const rule = `<!-- @assert-count symbol='a'" reason="b" target="src" <!-- -->`;
+    const example = '\\<!-- @assert-present file="\\';
+    const { errors, comments } = parseDirectives(example + rule, FILE);
+    // Both read the reason; the first fails after it, at the target.
+    expect(errors.map(({ location }) => location.column)).toEqual([example.length + 1]);
+    expect(comments!.map(({ kind, notRead }) => [kind, notRead])).toEqual([['assert-present', 'never closed'], ['assert-count', undefined]]);
   });
 });
 
