@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/spec-family/spec-core",
-  "commit": "e476c8b8371e42641eae1f48d62d504d9eb143b2",
+  "commit": "e512206cadd84129f29681eb08918e5237ad4fda",
   "modules": {
     "color": {
       "files": {
@@ -54,7 +54,7 @@
         "names.ts": "sha256-5a3743dd763679b46df85de2d60c24a1941e05cd71ab48f6899cadfac3ec06f0",
         "scan.ts": "sha256-8b4c920348c2bd43df4943dffb97614920058ee9d069acac17516da0532bf8dd",
         "stem.ts": "sha256-65a9a2efd7095c74ff96f75e7150c129a5864dbace83415337e4521c48372b56",
-        "vector.ts": "sha256-0d686686d83723743173ad6a06b3ddcd788f00ba7cf2b6f032f4639f3e07cb4b"
+        "vector.ts": "sha256-dbc8b7024ff18ecee3f23e9044ef1ddb3755515baf8f0fcdcbefccb223327fec"
       }
     },
     "report": {

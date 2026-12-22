@@ -182,7 +182,7 @@ jobs:
   # no mutant on a push, and every mutant weekly (mutation.yml).
   mutation:
     if: github.event_name == 'pull_request'
-    uses: spec-family/spec-core/.github/workflows/mutation.yml@488c1b43f6a0d8ddff5187dfc56ff42ff4fe21f8 # scripts/vendor/spec-core/VENDOR.json
+    uses: spec-family/spec-core/.github/workflows/mutation.yml@e512206cadd84129f29681eb08918e5237ad4fda # scripts/vendor/spec-core/VENDOR.json
     with:
       scope: diff
       base: origin/${{ github.base_ref }}
