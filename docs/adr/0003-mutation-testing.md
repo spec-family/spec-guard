@@ -1558,6 +1558,31 @@ ran high where they were least measured: `runner.ts` and `text.ts` took 7m35s
 against 15.2 minutes, and `cli.ts` alone 8m18s against 15.1, so the next
 split starts from this run's logs rather than 398fe94's.
 
+### 0.38.0: nothing new, and four entries of the parser's gone
+
+CI's full run of 5d3e292 (run 51009182056), every mutant against
+`mutation-baseline.json`, came out at **99.40% over 19,136 mutants with
+112 survivors and 1 without coverage**, in shards of 9m35s to 22m24s. 216
+of them were Timeouts of Stryker's hit counter, counted as caught, and 1 a
+Timeout of its clock, which is never caught; the 77 that a disable or a
+precise equivalence comment ignores are counted apart. Against 0.37.0's
+run of f778686 (run 49135350592), 99.37% over 18,771, the release has 365
+mutants more, those of round 32's pull requests, #168 and #169:
+
+- none is new against the baseline. `src/directives.ts`, which #169 adds
+  to read comments and what one left open takes in, has no survivor;
+- the first pass stopped two mutants on the clock, and rerun alone one was
+  caught by the hit counter. The one left is 0.37.0's, a string made `""`
+  at `src/comments.ts:266:12`, and the baseline holds it;
+- four survivors the baseline held in `src/parser.ts` are gone, all by
+  #169. Three stood in code it replaced: `match.index - scan.bom`,
+  `candidate.start <= offset` and `offset < candidate.end`. The fourth,
+  `offset < scan.bodyStart`, is explained by an equivalence comment beside
+  its line. The baseline goes from 108 entries holding 118 mutants to 104
+  holding 114, remove-only, as the run's `baseline.next.json` has it;
+- the 112 survivors, the one without coverage and the Timeout of the
+  clock are the 114 the baseline holds.
+
 ### 0.37.0: the first with the confirm pass, and a survivor killed first
 
 CI's full run of f778686 (run 49135350592), every mutant against

@@ -70,7 +70,12 @@ export type VectorBranch = { readonly branch: string; readonly candidates: reado
  *   declared as its `id` or not.
  * - `declared-id`: spec-graph's id for the file with no title and its stem
  *   declared as its `id`.
- * - `file-name-id`: the id spec-brief reads from the file name.
+ * - `file-name-id`: the id spec-brief reads from the file name, compared
+ *   with this module's grammar and not with its reading of the stem: whether
+ *   the id is a slug (`isSlug`) against whether the stem is one, and the id
+ *   against the stem where both are. A brief's id names no family and takes
+ *   no number from a title, so `readStem`'s numbered reading and
+ *   `recordNameOfFile` are not compared with it.
  * - `prose`: a class of input no row can hold, `table: 'class'` with a name
  *   for the class as its key. It never excuses a disagreement on a row.
  */

@@ -10,7 +10,16 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
-## Unreleased
+## 0.38.0
+
+Round 32 loses no rule to a comment left open. Two things can turn a
+passing run red, under either grammar: a comment with no `-->` of its own,
+or closed only by a later comment's, fails the run where a rule is lost to
+it, or where it cannot be told from one that lost a rule; and a rule that an
+escaped example had taken in runs again, and may fail. One shape goes the
+other way: a rule with a code span between its escaped `<!--` and its `@` no
+longer runs, and no finding says so. A quoted value may be of any length,
+and `cites` offers the names near a ghost faster.
 
 ### Fixed
 
@@ -59,15 +68,17 @@ is deprecated before it goes, is spec-core's
   runs, and nothing says so.** `` \<!-- `x` @assert-absence ... --> `` ran as a
   rule, since blanking the code span left an opening that nobody wrote; it is
   text now (ADR-0021, amended 2026-12-22).
-  Upgrading: look for one in your specs, and, if the rule is meant, take the
-  code span out: no finding or record points to it.
+  Upgrading: search your specs for a `\<!--` with a code span between it and
+  an `@assert`, since no finding or record points to one. If the rule is
+  meant, write it without the backslash and the code span, and it runs.
 - **An escaped example takes in nothing.** `\<!-- @assert-count` in prose,
   with no `-->` of its own, took in the next comment, whose rule was lost or
   whose text made an error; the comment is read now. So is what follows a
   comment that closes straight after its kind, `<!-- @todo-->`, and under the
   strict grammar a `<!-- @spec-...` may quote an opening in a value
   (ADR-0021, amended 2026-12-22).
-  Upgrading: a rule that runs again may fail; fix what it finds.
+  Upgrading: a rule that stands after such an example may run for the first
+  time, and fail. Fix the code, or the rule if its decision has changed.
 - **`directives` in the JSON report has the rules inside a refused comment**,
   `not-run`, with the reason `inside the comment at line N`. One never closed
   is `invalid` where it was `not-run`, and the reason `never closed` is left
@@ -76,8 +87,11 @@ is deprecated before it goes, is spec-core's
   `schemaVersion` stays 2. `query` and `impact` say "1 comment could not be
   read, so no rule in it governs anything:" where they said "1 directive", and
   `DirectiveError` has an optional `hint` for a caller of the library.
-  Upgrading: a script that looks for `never closed` in a `reason` looks for the
-  `outcome` `invalid` too.
+  Upgrading: a script that finds a directive left open by the `outcome`
+  `not-run` and the `reason` `never closed` finds only an escaped one so: any
+  other has the `outcome` `invalid`, and its finding's message for a `reason`.
+  One that reads the text of `query` or `impact` looks for
+  `could not be read`, which both wordings have.
 
 ## 0.37.0
 
