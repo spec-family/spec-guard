@@ -69,10 +69,15 @@ export interface Directive {
   raw: string;
 }
 
-/** A directive that could not be parsed (unknown kind, bad attributes, ...). */
+/**
+ * A directive that could not be read (unknown kind, bad attributes, ...), or a
+ * comment of any kind that closes too late or never, with a directive lost to it.
+ */
 export interface DirectiveError {
   location: SourceLocation;
   message: string;
+  /** What to do about it, where that is more than to fix the directive. */
+  hint?: string;
   raw: string;
 }
 
@@ -156,11 +161,11 @@ export interface DirectiveComment {
   kind: string;
   /** In written order, a repeated one each time it is written. */
   attributes: WrittenAttribute[];
-  /** What the strict grammar refuses in it, when it refuses something. Never set where `notRead` says it is in code. */
+  /** What the strict grammar refuses in it, when it refuses something. Never set where `notRead` says it is in code or inside another comment, which is what is refused. */
   strict?: string;
-  /** Why no grammar reads it: what hides it, or that it is never closed. */
+  /** Why no grammar reads it: what hides it, the line of the comment it is inside, or that it is never closed. */
   notRead?: string;
-  /** The comment as written, or its first line when it is never closed. */
+  /** The comment as written, or its first line when it is never closed or is inside another, where no `-->` is its own. */
   raw: string;
 }
 

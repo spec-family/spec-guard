@@ -22,6 +22,7 @@
  * what a status line means. ADR-0002.
  */
 
+import { readAttributes, readComments, writtenAttributes } from './directives.js';
 import { locate } from './text.js';
 import {
   findClaims,
@@ -42,16 +43,13 @@ import { isSlug } from './vendor/spec-core/records/index.js';
 import { lineStarts as documentLineStarts } from './vendor/spec-core/text/lines.js';
 import type {
   Directive,
-  DirectiveComment,
   DirectiveError,
   DirectiveKind,
   MaskedContext,
-  MaskedDirective,
   ParseResult,
   SourceLocation,
   SpecStatus,
   SpecWarning,
-  WrittenAttribute,
 } from './types.js';
 
 /** Every directive spec-guard understands. */
@@ -164,6 +162,9 @@ export const ALLOWED_ATTRIBUTES: Record<DirectiveKind, ReadonlySet<string>> = {
     'reason',
   ]),
 };
+
+/** The same, for a kind read from a document, which may be none of them. */
+const ATTRIBUTES_BY_KIND: ReadonlyMap<string, ReadonlySet<string>> = new Map(Object.entries(ALLOWED_ATTRIBUTES));
 
 /* --------------------------------------------------------------- the status */
 
@@ -919,12 +920,6 @@ function unclosedFrontMatter(scan: MarkdownScan): Array<{ line: number; message:
   ];
 }
 
-const DIRECTIVE_RE = /<!--\s*@([a-zA-Z][\w-]*)([\s\S]*?)-->/g;
-/** The opening of a directive, `<!-- @kind`, wherever it is written. */
-const DIRECTIVE_SHAPE_RE = /<!--\s*@([a-zA-Z][\w-]*)/g;
-const ATTRIBUTE_RE =
-  /([a-zA-Z][\w-]*)(?:\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"'=<>`]+)))?/g;
-
 export interface ParseContext {
   /** Absolute path of the spec file. */
   file: string;
@@ -954,31 +949,6 @@ function directivesView(source: string, scan: MarkdownScan): string {
  */
 export function maskCode(source: string): string {
   return directivesView(source, scanMarkdown(source));
-}
-
-/**
- * Undoes the escapes a quoted value needs: `\"`, `\'` and `\\`.
- *
- * Every other backslash is kept. Until 0.10.2 any backslash escaped the next
- * character, so `symbol="\bTODO\b" regex="true"` searched for `bTODOb` and
- * found nothing - a rule that passed because its pattern had been rewritten
- * under it - and `exclude="src\gen"` excluded `srcgen`.
- */
-function unescape(value: string): string {
-  return value.replace(/\\(["'\\])/g, '$1');
-}
-
-/** The attributes of a directive's body as written, in order, a repeated one each time. */
-export function writtenAttributes(input: string): WrittenAttribute[] {
-  const written: WrittenAttribute[] = [];
-  for (const match of input.matchAll(ATTRIBUTE_RE)) {
-    const name = match[1]!.toLowerCase();
-    if (match[2] !== undefined) written.push({ name, value: unescape(match[2]), quoting: 'double' });
-    else if (match[3] !== undefined) written.push({ name, value: unescape(match[3]), quoting: 'single' });
-    else if (match[4] !== undefined) written.push({ name, value: unescape(match[4]), quoting: 'unquoted' });
-    else written.push({ name, value: 'true', quoting: 'bare' });
-  }
-  return written;
 }
 
 const SPACE_RE = /\s+/y;
@@ -1061,13 +1031,7 @@ export function strictProblem(kind: string, body: string): string | undefined {
 /** Parses `name="value"` pairs; bare `name` is shorthand for `name="true"`. */
 export function parseAttributes(input: string): Record<string, string> {
   const attributes: Record<string, string> = {};
-  ATTRIBUTE_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = ATTRIBUTE_RE.exec(input)) !== null) {
-    const name = (match[1] as string).toLowerCase();
-    const raw = match[2] ?? match[3] ?? match[4];
-    attributes[name] = raw === undefined ? 'true' : unescape(raw);
-  }
+  for (const { name, value } of readAttributes(input)) attributes[name] = value;
   return attributes;
 }
 
@@ -1102,31 +1066,25 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
   // directive of a file whose lines end in a lone `\r` was reported on line 1
   // (round 29); a file of `\n` or `\r\n` is counted as it was.
   const starts = documentLineStarts(source);
-  const masked = directivesView(source, scan);
-  const comments: Array<DirectiveComment & { at: number }> = [];
-  let end = 0;
+  const place = (offset: number): SourceLocation => ({ file: context.file, relativeFile: context.relativeFile, ...locate(starts, offset) });
+  const { closed, unread: comments, unclosed, masked } = readComments(
+    { source, view: directivesView(source, scan), shown: source.slice(0, scan.bom) + scan.masks.structure, starts, place },
+    ATTRIBUTES_BY_KIND,
+    contextsOf(scan),
+  );
 
-  DIRECTIVE_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = DIRECTIVE_RE.exec(masked)) !== null) {
-    const kind = (match[1] as string).toLowerCase();
-    const body = match[2] as string;
-    const raw = source.slice(match.index, match.index + match[0].length);
-    end = DIRECTIVE_RE.lastIndex;
-    const position = locate(starts, match.index);
-    const location: SourceLocation = {
-      file: context.file,
-      relativeFile: context.relativeFile,
-      line: position.line,
-      column: position.column,
-    };
+  for (const { at, location, written, kind, body, raw, opensAnother, finding } of closed) {
     if (kind.startsWith('assert')) {
-      const problem = strictProblem(match[1]!, body);
+      const problem = strictProblem(written, body);
       // Stryker disable next-line ConditionalExpression: a comment whose strict is undefined is read as one with none (grammar.ts, `comment.strict ??`)
-      comments.push({ at: match.index, location, kind, attributes: writtenAttributes(body), raw, ...(problem === undefined ? {} : { strict: problem }) });
-    } else if (kind.startsWith('spec-') && body.includes('<!--')) {
+      comments.push({ at, location, kind, attributes: writtenAttributes(body), raw, ...(problem === undefined ? {} : { strict: problem }) });
+    } else if (kind.startsWith('spec-') && opensAnother) {
       // Another tool's comment: its attributes are its own, and only its shape is read here.
-      comments.push({ at: match.index, location, kind, attributes: [], raw, strict: 'it is never closed before the next comment opens: close it with -->' });
+      comments.push({ at, location, kind, attributes: [], raw, strict: 'it is never closed before the next comment opens: close it with -->' });
+    }
+    if (finding !== undefined) {
+      errors.push({ location, raw, ...finding });
+      continue;
     }
 
     if (!KINDS.has(kind)) {
@@ -1157,6 +1115,7 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
 
     directives.push({ kind: kind as DirectiveKind, attributes, location, raw });
   }
+  if (unclosed !== undefined) errors.push(unclosed);
 
   const { status, problem } = statusOf(scan);
   const at = (line: number): SourceLocation => ({ file: context.file, relativeFile: context.relativeFile, line, column: 1 });
@@ -1165,10 +1124,6 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
     ...(problem === undefined ? [] : [{ location: at(problem.line), kind: 'unreadable-status', message: problem.message, hint: UNREADABLE_STATUS_HINT } satisfies SpecWarning]),
     ...unclosedBlocks(scan).map(({ line, message }) => ({ location: at(line), kind: 'unclosed-block', message } satisfies SpecWarning)),
   ];
-  const unclosed = unclosedDirective(source, masked, end, starts, context);
-  if (unclosed !== undefined) comments.push(unclosed);
-  const hidden = maskedDirectives(source, masked, scan, starts, context);
-  for (const one of hidden) comments.push(hiddenComment(source, one));
   comments.sort((a, b) => a.at - b.at);
   return {
     directives,
@@ -1176,103 +1131,35 @@ function directivesOf(source: string, scan: MarkdownScan, context: ParseContext)
     ...(comments.length === 0 ? {} : { comments: comments.map(({ at: _at, ...comment }) => comment) }),
     ...(status === undefined ? {} : { status }),
     ...(warnings.length === 0 ? {} : { warnings }),
-    ...(hidden.length === 0 ? {} : { masked: hidden.map(({ at: _at, ...one }) => one) }),
+    ...(masked.length === 0 ? {} : { masked }),
   };
-}
-
-/**
- * Every directive-shaped comment the masked copy blanked: `<!--`, an `@`, and
- * a kind that begins with `assert`, as the parser's own test of what "clearly
- * meant to be a directive" is.
- *
- * Found in the source as written, where the parser reads the masked copy, and
- * kept when its `<!--` is blanked there. A kind is read in any case, as the
- * parser reads one.
- *
- * One search finds them all, and a document with no `<!-- @` in it costs no
- * more than that. A search for `@assert` used to come first, to spare the
- * documents without one; it could decide nothing this one does not, and it
- * saved nothing measurable (ADR-0002).
- */
-function maskedDirectives(source: string, view: string, scan: MarkdownScan, starts: readonly number[], context: ParseContext): Array<MaskedDirective & { at: number }> {
-  const found: Array<MaskedDirective & { at: number }> = [];
-  for (const match of source.matchAll(DIRECTIVE_SHAPE_RE)) {
-    if (view.startsWith('<!--', match.index) || !(match[1] as string).toLowerCase().startsWith('assert')) continue;
-    const { line, column } = locate(starts, match.index);
-    found.push({ at: match.index, location: { file: context.file, relativeFile: context.relativeFile, line, column }, inside: maskedBy(scan, match.index - scan.bom) });
-  }
-  return found;
-}
-
-/** Why no grammar reads a directive-shaped comment with no `-->` after it. */
-export const NEVER_CLOSED = 'never closed';
-
-const SHAPE_AT_RE = new RegExp(DIRECTIVE_SHAPE_RE.source);
-
-/** A directive-shaped comment in code, as written: documentation, which no grammar reads or refuses. */
-function hiddenComment(source: string, hidden: MaskedDirective & { at: number }): DirectiveComment & { at: number } {
-  const sticky = new RegExp(DIRECTIVE_RE.source, 'y');
-  sticky.lastIndex = hidden.at;
-  const match = sticky.exec(source);
-  return {
-    at: hidden.at,
-    location: hidden.location,
-    kind: SHAPE_AT_RE.exec(source.slice(hidden.at))![1]!.toLowerCase(),
-    attributes: match === null ? [] : writtenAttributes(match[2] as string),
-    raw: match === null ? firstLine(source, hidden.at) : match[0],
-    notRead: `inside ${hidden.inside}`,
-  };
-}
-
-/** The text from `at` to the end of its line, at `\n` or a lone `\r` as the scanner counts lines. */
-function firstLine(source: string, at: number): string {
-  const rest = source.slice(at);
-  const ends = [rest.indexOf('\n'), rest.indexOf('\r')].filter((end) => end !== -1);
-  // With no end, Math.min() is Infinity, and the slice is the whole of the rest.
-  return rest.slice(0, Math.min(...ends));
-}
-
-/**
- * A directive-shaped comment after the last one that closes, which therefore
- * never does: `<!-- @assert-...` or another tool's `<!-- @spec-...` with no
- * `-->` after it. One that a later comment's `-->` closes is read with it,
- * and the strict grammar refuses the `<!--` inside it. The first such opening
- * is the comment; any after it are in its text.
- */
-function unclosedDirective(source: string, view: string, from: number, starts: readonly number[], context: ParseContext): (DirectiveComment & { at: number }) | undefined {
-  const shape = new RegExp(DIRECTIVE_SHAPE_RE.source, 'g');
-  shape.lastIndex = from;
-  // `matchAll` starts where `lastIndex` is, and refuses a pattern without
-  // `g` with a TypeError, where `exec` would answer its first match for
-  // ever and this walk never end.
-  for (const match of view.matchAll(shape)) {
-    const kind = match[1]!.toLowerCase();
-    if (!kind.startsWith('assert') && !kind.startsWith('spec-')) continue;
-    const { line, column } = locate(starts, match.index);
-    return {
-      at: match.index,
-      location: { file: context.file, relativeFile: context.relativeFile, line, column },
-      kind,
-      attributes: [],
-      raw: firstLine(source, match.index),
-      strict: 'it is never closed: close it with -->',
-      notRead: NEVER_CLOSED,
-    };
-  }
-  return undefined;
 }
 
 const BLOCKS: Readonly<Record<Block['kind'], MaskedContext>> = { fenced: 'fenced code', indented: 'indented code', html: 'raw HTML' };
 
 /**
- * What blanked an offset of the scanned text: the front matter, a block, or
- * else a code span, the one construct left. The body starts at 0 in a document
- * with no front matter, so nothing is before it.
+ * What blanked an offset of the source: the front matter, a block, or else a
+ * code span, the one construct left. Asked in the order of the offsets, so
+ * that the blocks are gone through once for all of them.
+ *
+ * It is asked of the `@` of an opening, or of a `<!--` in a code span: one has
+ * its `<!--` before it, and the other its backtick. So nothing asked of stands
+ * where a block or the body starts, or where a block ends.
  */
-function maskedBy(scan: MarkdownScan, offset: number): MaskedContext {
-  if (offset < scan.bodyStart) return 'front matter';
-  const block = scan.blocks.find((candidate) => candidate.start <= offset && offset < candidate.end);
-  return block === undefined ? 'code span' : BLOCKS[block.kind];
+function contextsOf(scan: MarkdownScan): (at: number) => MaskedContext {
+  let next = 0;
+  return (at) => {
+    // mutation-equivalent next-line ArithmeticOperator `at - scan.bom` -> `at + scan.bom`: two characters on it is in the `<!--` or the kind still, where no block ends
+    const offset = at - scan.bom;
+    // The body starts at 0 in a document with no front matter, so nothing is before it.
+    // mutation-equivalent next-line EqualityOperator `offset < scan.bodyStart` -> `offset <= scan.bodyStart`: nothing asked of stands where the body starts
+    if (offset < scan.bodyStart) return 'front matter';
+    // mutation-equivalent next-line EqualityOperator `scan.blocks[next]!.end <= offset` -> `scan.blocks[next]!.end < offset`: nothing asked of stands where a block ends
+    while (next < scan.blocks.length && scan.blocks[next]!.end <= offset) next += 1;
+    const block = scan.blocks[next];
+    // mutation-equivalent next-line EqualityOperator `offset < block.start` -> `offset <= block.start`: nothing asked of stands where a block starts
+    return block === undefined || offset < block.start ? 'code span' : BLOCKS[block.kind];
+  };
 }
 
 export type { Claim, ListItem, MarkdownScan };

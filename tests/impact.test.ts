@@ -660,7 +660,7 @@ describe('the report', () => {
       '  a.ts:1 lost',
       '  b.ts:1 lost',
       '',
-      '2 directives could not be read, so their rules govern nothing:',
+      '2 comments could not be read, so no rule in them governs anything:',
       '  d.md:2 bad',
       '  d.md:3 worse',
       '',
@@ -688,7 +688,7 @@ describe('the report', () => {
     expect(formatImpact(twice)).toContain(
       '\n1 file whose imports could not all be read:\n  src/a.rs:1 a declaration that starts as a use or an extern crate is one rustc refuses, and no module is read from it\n  src/a.rs:2 a declaration',
     );
-    expect(text).toContain('\n1 directive could not be read, so its rule governs nothing:\n  docs/x.md:1 ');
+    expect(text).toContain('\n1 comment could not be read, so no rule in it governs anything:\n  docs/x.md:1 ');
     expect(text).toContain('\noptions from .spec-guard.json: exclude (build)\n');
     expect(text).toContain(' and 1 spec file read in ');
   });

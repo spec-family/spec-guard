@@ -44,6 +44,32 @@ this page, never executes it.
   report says how many there were and where, on one line (every one under
   `--verbose`, and in `maskedDirectives` in JSON), so text read as code by
   accident is not a rule gone quiet without a word.
+- **A directive that is never closed is an invalid directive**, exit 1, and so
+  is one that closes only after another comment has opened in it. A comment
+  runs to the first `-->` after it, whoever's that is, so one left open takes
+  in the comments after it, and the rules among them do not run. The error is
+  on the comment to close and says before which line, whatever its kind:
+  `<!-- @todo ...` left open over a rule is refused too, and with no rule in
+  it is another tool's own. To show the syntax, put it in backticks or a code
+  fence. [ADR-0021](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0021-a-strict-grammar-and-what-was-read.md)'s
+  amendment of 2026-12-22 has each shape.
+- **A value may quote an opening**, as `reason="replaces <!-- @assert-count"`:
+  it is text where the comment closes, holds nothing but attributes, each after
+  a space, and the `<!--` is on the line of the value's opening quote. In any
+  other comment the quote may be the one left open, so the `<!--` counts.
+- **Two quotes gone wrong on one line are read as written.** With a quote left
+  open in one comment and the quotes of the next closing it on the same line,
+  the characters are those of a value that quotes an opening, and nothing in
+  the document tells the two apart. In
+  `<!-- @assert-absence symbol="a <!-- @assert-absence symbol=" target="src" -->`
+  one rule runs, for the text between its quotes, and in
+  `<!-- @todo x="b <!-- @assert-absence symbol=a target=src" -->` none does,
+  and nothing is said of it. Neither happens where each directive starts its
+  own line: a value hides no `<!--` but one after its quote on the same line.
+- **A backslash before the `<!--` escapes it**, as in Markdown:
+  `\<!-- @assert-count` in prose is an example, and takes in nothing. An
+  escaped directive that has its own `-->` is still read as one: backticks are
+  what keeps an example from running.
 - **A block that never closes is a warning** on its opening line: a code fence
   or raw-text block, which makes the rest of its document code, and front
   matter that opens on the first line and never closes. None of that front
@@ -81,15 +107,15 @@ directive, exit 1, in the words of what it is:
 | `target="src", symbol="x"` | `,` stands where only `name="value"` may |
 | `target = "src"` | space around `=` |
 | `symbol="a\\b"`, `symbol="a\'b"`, `symbol="a\"` | a backslash before a backslash, a quote or the closing quote, which the lenient grammar reads as an escape |
-| `<!-- @assert-count ...` with no `-->` | never closed, as is another tool's `<!-- @spec-...` |
+| `<!-- @spec-...` with no `-->` before the next comment, or `\<!-- @assert-...` with none | never closed: another tool's directive, or an escaped one |
 | `regex="true"`, `ignore-case="true"` | each widens a match past its literal text: refused unless `allow` names it |
 
 ```json
 { "grammar": { "mode": "strict", "allow": ["regex"] } }
 ```
 
-A directive in code stays documentation, under either grammar. The lenient
-grammar stays the default and reads as it always has.
+A directive in code stays documentation, under either grammar, and one left
+open is refused under either. The lenient grammar stays the default.
 
 `--format json` writes, under either grammar, `grammar`, `{ "mode": "lenient" }`
 or `{ "mode": "strict", "allow": [...] }`, and `directives`: each
@@ -110,8 +136,9 @@ document order, run or not.
 - `outcome` is `passed` or `failed`, as its entry in `results`; `invalid`,
   with the `reason` its `invalid-directive` finding's message gives; or `not-run`, with a
   `reason`: `inside fenced code` and the rest of `maskedDirectives`,
-  `inactive document (status: superseded)`, `never closed`, `not selected`,
-  or `--fail-fast` stopping the run first.
+  `inside the comment at line 12`, which is refused, `never closed` for an
+  escaped one, `inactive document (status: superseded)`, `not selected`, or
+  `--fail-fast` stopping the run first.
 
 A reader tells a release that writes both by the keys being there; neither
 moves `schemaVersion`

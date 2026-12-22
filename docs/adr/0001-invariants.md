@@ -41,8 +41,8 @@ it says. See ADR-0005.
 **The parser and the reporter are pure.** Neither touches the filesystem, which
 is why both can be tested on plain strings.
 
-<!-- @assert-absence target="src/parser.ts,src/reporter.ts" symbol="node:fs" reason="parsing and reporting are pure functions" -->
-<!-- @assert-import-absence target="src/parser.ts,src/reporter.ts" module="node:fs" reason="the same rule, checked as a dependency rather than as text" -->
+<!-- @assert-absence target="src/parser.ts,src/directives.ts,src/reporter.ts" symbol="node:fs" reason="parsing and reporting are pure functions" -->
+<!-- @assert-import-absence target="src/parser.ts,src/directives.ts,src/reporter.ts" module="node:fs" reason="the same rule, checked as a dependency rather than as text" -->
 <!-- @assert-import-count target="src/parser.ts" module="src/vendor/spec-core/markdown" min="1" reason="what is code is decided by spec-core's scanner, and it must stay wired into the parser" -->
 
 That rule counted the name `maskCode` in `src` until 2026-09-26, when the

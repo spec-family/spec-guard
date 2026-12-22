@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import { applyConfig, grammarFor, parseArgs } from '../src/cli.js';
 import { grammarOf, parseConfig } from '../src/config.js';
-import { strictErrors } from '../src/grammar.js';
-import { parseAttributes, parseDocument, strictProblem, writtenAttributes } from '../src/parser.js';
+import { writtenAttributes } from '../src/directives.js';
+import { LENIENT, strictErrors } from '../src/grammar.js';
+import { parseAttributes, parseDocument, strictProblem } from '../src/parser.js';
 import { formatJson } from '../src/reporter.js';
 import { runSpecGuard, type RunOptions } from '../src/runner.js';
 import type { Grammar } from '../src/types.js';
@@ -107,13 +108,16 @@ describe('the comments a document is parsed into', () => {
       '<!-- @assert-absence target="src"',
       '',
     ].join('\n');
-    const comments = parseDocument(source, context).comments!;
+    const { comments: read, errors } = parseDocument(source, context);
+    const comments = read!;
     expect(comments.map(({ location, kind, notRead, strict }) => ({ line: location.line, kind, notRead, strict }))).toEqual([
       { line: 2, kind: 'assert-count', notRead: undefined, strict: 'the value of "symbol" is in single quotes, which only a value holding " takes: write symbol="..."' },
       { line: 3, kind: 'assert-absence', notRead: 'inside code span', strict: undefined },
       { line: 6, kind: 'assert-bogus', notRead: undefined, strict: undefined },
       { line: 7, kind: 'assert-absence', notRead: 'never closed', strict: 'it is never closed: close it with -->' },
     ]);
+    // Refused by the reader, in its own words, before any grammar is asked.
+    expect(errors.map((error) => error.location.line)).toEqual([6, 7]);
     expect(comments[1]!.attributes).toEqual([
       { name: 'target', value: 'src', quoting: 'double' },
       { name: 'symbol', value: 'y', quoting: 'double' },
@@ -142,18 +146,28 @@ describe('the comments a document is parsed into', () => {
     expect(comments).toEqual([
       expect.objectContaining({ kind: 'spec-link', attributes: [], notRead: 'never closed', strict: 'it is never closed: close it with -->' }),
     ]);
-    const swallowed = parseDocument('<!-- @spec-link to="x"\n<!-- @assert-present file="a" -->\n', context).comments!;
+    const swallowed = parseDocument('<!-- @spec-link to="x"\n<!-- note -->\n', context).comments!;
     expect(swallowed).toEqual([expect.objectContaining({ kind: 'spec-link', attributes: [], strict: 'it is never closed before the next comment opens: close it with -->' })]);
     // A comment of a kind no tool of the family writes is no directive of any, closed or not.
-    expect(parseDocument('<!-- @todo x\n<!-- @assert-present file="a" -->\n', context).comments).toBeUndefined();
+    expect(parseDocument('<!-- @todo x\n<!-- note -->\n', context).comments).toBeUndefined();
+    expect(parseDocument('<!-- @todo x\n', context).comments).toBeUndefined();
     expect(parseDocument('<!-- @spec-link to="x" -->\n', context).comments).toBeUndefined();
+  });
+
+  it('keeps a rule inside another comment, which is what is refused', () => {
+    for (const [kind, held] of [['spec-link', ['spec-link', 'assert-present']], ['todo', ['assert-present']]] as const) {
+      const { comments, errors } = parseDocument(`<!-- @${kind} to="x"\n<!-- @assert-present file="a" -->\n`, context);
+      expect(errors.map((error) => error.location.line)).toEqual([1]);
+      expect(comments!.map((comment) => comment.kind)).toEqual(held);
+      expect(comments!.at(-1)).toEqual({ location: expect.objectContaining({ line: 2, column: 1 }), kind: 'assert-present', attributes: [], raw: '<!-- @assert-present file="a" -->', notRead: 'inside the comment at line 1' });
+    }
   });
 
   it('reads a comment that no later --> closes from the first opening after the last one that closes', () => {
     const comments = parseDocument('<!-- @assert-present file="a" -->\n<!-- @todo\n<!-- @assert-present file="b"\n', context).comments!;
     expect(comments.map((comment) => [comment.location.line, comment.notRead])).toEqual([
       [1, undefined],
-      [3, 'never closed'],
+      [3, 'inside the comment at line 2'],
     ]);
   });
 });
@@ -188,22 +202,22 @@ describe('a run under the strict grammar', () => {
     expect((await run(spec)).ok).toBe(true);
   });
 
-  it('leaves a directive in code alone, and refuses one never closed', async () => {
+  it('leaves a directive in code alone, and refuses one never closed as the lenient grammar does', async () => {
     const shown = "Written as `<!-- @assert-count symbol='x' regex=\"true\" -->`.\n\n<!-- @assert-present file=\"src/a.ts\" -->\n";
     expect((await run(shown, { grammar: STRICT })).ok).toBe(true);
 
     const unclosed = '<!-- @assert-present file="src/a.ts" -->\n<!-- @assert-present file="src/a.ts"\n';
-    const lenient = await run(unclosed);
-    expect(lenient.ok).toBe(true);
-    expect(lenient.directives!.map((record) => [record.outcome, record.reason])).toEqual([
-      ['passed', undefined],
-      ['not-run', 'never closed'],
-    ]);
-    const strict = await run(unclosed, { grammar: STRICT });
-    expect(strict.ok).toBe(false);
-    expect(strict.errors.map((error) => [error.location.line, error.message, error.raw])).toEqual([
-      [2, 'Under the strict grammar, it is never closed: close it with -->.', '<!-- @assert-present file="src/a.ts"'],
-    ]);
+    for (const grammar of [LENIENT, STRICT]) {
+      const report = await run(unclosed, { grammar });
+      expect(report.ok).toBe(false);
+      expect(report.errors.map((error) => [error.location.line, error.message, error.raw])).toEqual([
+        [2, '"@assert-present" is never closed: no --> follows it, so it is not read', '<!-- @assert-present file="src/a.ts"'],
+      ]);
+      expect(report.directives!.map((record) => [record.outcome, record.reason])).toEqual([
+        ['passed', undefined],
+        ['invalid', report.errors[0]!.message],
+      ]);
+    }
   });
 
   it("refuses another tool's comment never closed, and lists it nowhere else", async () => {

@@ -528,7 +528,7 @@ export function formatImpact(report: ImpactReport): string {
     out.push('');
   }
   if (report.errors.length > 0) {
-    out.push(`${plural(report.errors.length, 'directive', 'directives')} could not be read, so ${report.errors.length === 1 ? 'its rule governs' : 'their rules govern'} nothing:`);
+    out.push(`${plural(report.errors.length, 'comment', 'comments')} could not be read, so no rule in ${report.errors.length === 1 ? 'it' : 'them'} governs anything:`);
     for (const error of report.errors) out.push(`  ${error.file}:${error.line} ${error.message}`);
     out.push('');
   }

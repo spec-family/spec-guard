@@ -1,5 +1,5 @@
 /**
- * Every regex mutant Stryker would generate for the parser, applied by hand.
+ * Every regex mutant Stryker would generate for the reader of a spec, applied by hand.
  *
  * A regex literal at module scope is a static mutant: Stryker cannot attribute
  * it to the tests that cover it, so it runs the whole suite against it, and a
@@ -15,13 +15,14 @@
  * is killed when a test fails on it: the suite has to pass on the copy first,
  * and a test that ran out of time is counted apart.
  *
- * The table below is the patterns as written, and every one the file holds.
+ * The tables below are the patterns as written, and every one their files hold.
  * When one changes, goes or arrives, the harness refuses to run until the
  * table is updated, rather than quietly mutating nothing. From 0.12.0 to
  * 0.19.1 it refused, and nothing ran it to say so: the status reader had moved
  * onto spec-core's scanner and six of the nine patterns then on the table had
  * gone with it. `--check` is that refusal on its own, in under a second, and
- * tests/replay-scripts.test.ts runs it.
+ * tests/replay-scripts.test.ts runs it. With `--source` it reads a copy, held
+ * to the table of the file it has the name of.
  *
  *   node scripts/mutation-regex.mjs [name]     replay every mutant, or those of the patterns so named
  *   node scripts/mutation-regex.mjs --check [--source <file>]
@@ -41,26 +42,37 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WORK = path.join(ROOT, 'reports', 'regex');
 const TREE = path.join(WORK, 'tree');
 
-const FILE = 'src/parser.ts';
-const SUITE = ['tests/spec-status.test.ts', 'tests/parser.test.ts', 'tests/parser-contracts.test.ts'];
+const SUITE = ['tests/spec-status.test.ts', 'tests/parser.test.ts', 'tests/parser-contracts.test.ts', 'tests/directives.test.ts'];
 
 // The patterns src/vendor/spec-core holds are not here: front matter, headings
 // and lines are read by spec-core's scanner now, which this repository copies
 // and never mutates (ADR-0015). Its own sweep holds them.
-const LITERALS = [
-  ['STATUS_LABEL_RE', String.raw`^[ \t]{0,3}(?:[-*+][ \t]+)?(?:(\*\*|__)status(?:\1[ \t]*:|[ \t]*:\1)|status[ \t]*:)(.*)`, 'i'],
-  ['toStatus word', String.raw`^[*_]*([a-zA-Z]+)`, ''],
-  ['unwrapped', String.raw`^(\*{1,2}|_{1,2})(.*)\1$`, ''],
-  ['TOML_BARE_KEY', String.raw`[A-Za-z0-9_-]`, ''],
-  ['tomlStatus hex', String.raw`^[0-9A-Fa-f]+$`, ''],
-  ['DIRECTIVE_RE', String.raw`<!--\s*@([a-zA-Z][\w-]*)([\s\S]*?)-->`, 'g'],
-  ['DIRECTIVE_SHAPE_RE', String.raw`<!--\s*@([a-zA-Z][\w-]*)`, 'g'],
-  ['ATTRIBUTE_RE', String.raw`([a-zA-Z][\w-]*)(?:\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"'=<>` + '`' + String.raw`]+)))?`, 'g'],
-  ['unescape', String.raw`\\(["'\\])`, 'g'],
-  ['SPACE_RE', String.raw`\s+`, 'y'],
-  ['NAME_RE', String.raw`[A-Za-z][\w-]*`, 'y'],
-  ['wordAt space', String.raw`\s`, ''],
-  ['strictProblem space before =', String.raw`^\s*=`, ''],
+const TABLES = [
+  {
+    file: 'src/parser.ts',
+    literals: [
+      ['STATUS_LABEL_RE', String.raw`^[ \t]{0,3}(?:[-*+][ \t]+)?(?:(\*\*|__)status(?:\1[ \t]*:|[ \t]*:\1)|status[ \t]*:)(.*)`, 'i'],
+      ['toStatus word', String.raw`^[*_]*([a-zA-Z]+)`, ''],
+      ['unwrapped', String.raw`^(\*{1,2}|_{1,2})(.*)\1$`, ''],
+      ['TOML_BARE_KEY', String.raw`[A-Za-z0-9_-]`, ''],
+      ['tomlStatus hex', String.raw`^[0-9A-Fa-f]+$`, ''],
+      ['SPACE_RE', String.raw`\s+`, 'y'],
+      ['NAME_RE', String.raw`[A-Za-z][\w-]*`, 'y'],
+      ['wordAt space', String.raw`\s`, ''],
+      ['strictProblem space before =', String.raw`^\s*=`, ''],
+    ],
+  },
+  {
+    file: 'src/directives.ts',
+    literals: [
+      ['EQUALS_RE', String.raw`\s*=\s*`, 'y'],
+      ['UNQUOTED_RE', String.raw`[^\s"'=<>` + '`' + String.raw`]+`, 'y'],
+      ['unescape', String.raw`\\(["'\\])`, 'g'],
+      ['readAttributes names', String.raw`[a-zA-Z][\w-]*`, 'g'],
+      ['OPENING_RE', String.raw`<!--\s*@([a-zA-Z][\w-]*)`, 'g'],
+      ['walk quote', String.raw`["']`, ''],
+    ],
+  },
 ];
 
 /** Every regex the source holds, as Stryker's parser reads it: a literal, or a string handed to `new RegExp`. */
@@ -104,11 +116,11 @@ function mutantsOf(pattern, flags) {
   return { valid, invalid };
 }
 
-/** Why the table cannot be replayed against `source`, one line for each reason; none when it can. */
-function problems(source, file) {
+/** Why a table cannot be replayed against `source`, one line for each reason; none when it can. */
+function problems(source, file, literals) {
   const held = patternsIn(source);
   const found = [];
-  for (const [name, pattern, flags] of LITERALS) {
+  for (const [name, pattern, flags] of literals) {
     const occurrences = held.filter(sameAs(pattern, flags));
     if (occurrences.length !== 1 || occurrences[0].start === undefined) {
       found.push(`${name}: /${pattern}/${flags} appears ${occurrences.filter((one) => one.start !== undefined).length} times as a literal in ${file}; update the table.`);
@@ -117,12 +129,9 @@ function problems(source, file) {
     }
   }
   for (const { pattern, flags, line } of held) {
-    if (!LITERALS.some(([, listed, listedFlags]) => listed === pattern && listedFlags === flags)) {
+    if (!literals.some(([, listed, listedFlags]) => listed === pattern && listedFlags === flags)) {
       found.push(`${file}:${line} holds /${pattern}/${flags}, which is not on the table: add it, so that its mutants are replayed.`);
     }
-  }
-  for (const suite of SUITE) {
-    if (!existsSync(path.join(ROOT, suite))) found.push(`${suite} is not there to run.`);
   }
   return found;
 }
@@ -155,28 +164,35 @@ function runSuite() {
 
 function main(argv) {
   const sourceIndex = argv.indexOf('--source');
-  const sourceAt = sourceIndex === -1 ? path.join(ROOT, FILE) : path.resolve(argv[sourceIndex + 1] ?? '');
+  const sourceAt = sourceIndex === -1 ? undefined : path.resolve(argv[sourceIndex + 1] ?? '');
   const check = argv.includes('--check');
   const only = argv.find((argument, index) => !argument.startsWith('--') && (sourceIndex === -1 || index !== sourceIndex + 1));
   // A replay mutates the copy of the tree's own file, so another source is one to check only.
-  if (sourceIndex !== -1 && !check) {
+  const read = sourceAt === undefined ? TABLES : TABLES.filter(({ file }) => path.basename(file) === path.basename(sourceAt));
+  if (sourceAt !== undefined && (!check || read.length === 0)) {
     console.error('usage: node scripts/mutation-regex.mjs [name] | --check [--source <file>]');
     return 2;
   }
 
-  const original = readFileSync(sourceAt, 'utf8');
-  const found = problems(original, check ? path.relative(ROOT, sourceAt).replace(/\\/g, '/') : FILE);
+  const found = SUITE.filter((suite) => !existsSync(path.join(ROOT, suite))).map((suite) => `${suite} is not there to run.`);
+  const table = [];
+  for (const { file, literals } of read) {
+    const at = sourceAt ?? path.join(ROOT, file);
+    const original = readFileSync(at, 'utf8');
+    found.push(...problems(original, path.relative(ROOT, at).replace(/\\/g, '/'), literals));
+    const held = patternsIn(original);
+    for (const [name, pattern, flags] of literals) table.push({ file, original, name, pattern, flags, at: held.find(sameAs(pattern, flags)), ...mutantsOf(pattern, flags) });
+  }
   if (found.length > 0) {
     for (const problem of found) console.error(problem);
     return 2;
   }
-  const held = patternsIn(original);
-  const table = LITERALS.map(([name, pattern, flags]) => ({ name, pattern, flags, at: held.find(sameAs(pattern, flags)), ...mutantsOf(pattern, flags) }));
-  const total = table.reduce((sum, entry) => sum + entry.valid.length, 0);
+  const files = read.map(({ file }) => file).join(' and ');
 
   if (check) {
-    for (const entry of table) console.log(`${FILE}:${String(entry.at.line).padEnd(4)} ${entry.name.padEnd(19)} ${String(entry.valid.length).padStart(2)} mutants`);
-    console.log(`\n${table.length} patterns, every one ${FILE} holds, and ${total} mutants of them; ${SUITE.length} suites to run them against`);
+    const total = table.reduce((sum, entry) => sum + entry.valid.length, 0);
+    for (const entry of table) console.log(`${`${entry.file}:${entry.at.line}`.padEnd(22)} ${entry.name.padEnd(28)} ${String(entry.valid.length).padStart(2)} mutants`);
+    console.log(`\n${table.length} patterns, every one ${files} ${read.length === 1 ? 'holds' : 'hold'}, and ${total} mutants of them; ${SUITE.length} suites to run them against`);
     return 0;
   }
 
@@ -187,10 +203,9 @@ function main(argv) {
   }
 
   copyTree();
-  const copy = path.join(TREE, FILE);
   const baseline = runSuite();
   if (!baseline.passed) {
-    console.error(`The suites fail on ${FILE} as it stands, so a failure on a mutant would say nothing:\n${baseline.output.slice(-2000)}`);
+    console.error(`The suites fail on ${files} as they stand, so a failure on a mutant would say nothing:\n${baseline.output.slice(-2000)}`);
     return 2;
   }
 
@@ -199,8 +214,9 @@ function main(argv) {
   const alive = [];
   const timedOut = [];
   const started = Date.now();
-  for (const { name, flags, at, valid, invalid: unrunnable } of chosen) {
+  for (const { file, original, name, flags, at, valid, invalid: unrunnable } of chosen) {
     invalid += unrunnable;
+    const copy = path.join(TREE, file);
     for (const mutant of valid) {
       writeFileSync(copy, `${original.slice(0, at.start)}/${mutant.pattern}/${flags}${original.slice(at.end)}`);
       const run = runSuite();
@@ -216,12 +232,12 @@ function main(argv) {
         console.log(`killed  ${name}: ${mutant.description}`);
       }
     }
+    writeFileSync(copy, original);
   }
-  writeFileSync(copy, original);
 
   const seconds = Math.round((Date.now() - started) / 1000);
   console.log(
-    `\n${killed} killed, ${alive.length} alive, ${timedOut.length} timed out, ${invalid} invalid (not run), of ${chosen.length} patterns in ${seconds}s; mutated in ${path.relative(ROOT, copy)}, ${FILE} untouched`,
+    `\n${killed} killed, ${alive.length} alive, ${timedOut.length} timed out, ${invalid} invalid (not run), of ${chosen.length} patterns in ${seconds}s; mutated in ${path.relative(ROOT, TREE)}, the tree itself untouched`,
   );
   return alive.length === 0 && timedOut.length === 0 ? 0 : 1;
 }
