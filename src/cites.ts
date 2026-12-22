@@ -720,8 +720,8 @@ function nearest(family: ResolvedFamily, number: string): string[] {
  * within two of the name's are searched: an attempt at a name can be as long
  * as its line, and no name of another length is two edits away. Measured
  * against each document of those lengths in turn, distinct ghosts each cost
- * the documents times the square of the name; `namesWithin` says which of
- * them the tries make cheaper, and which they do not.
+ * the documents times the square of the name; `namesWithin` says what the
+ * tries make of that.
  */
 function nearestNames(union: NameUnion, wanted: string): string[] {
   const known = union.near.get(wanted);
@@ -791,8 +791,9 @@ export function nameTries(names: Iterable<string>): Map<number, NameTrie> {
  * So the nodes visited are the prefixes of those names that are within the
  * bound of a prefix of `wanted`: few where `wanted` parts from the names
  * early. Where it stays within the bound of many names until near their end,
- * they are nearly all the units of those names, and names asked for cost the
- * documents times the length, each, as they did measured one by one.
+ * they are nearly all the units of those names, and each name asked for costs
+ * the documents times its length, at five cells a unit. Measured one by one,
+ * in whole rows, it cost them times the square of its length.
  */
 export function namesWithin(tries: ReadonlyMap<number, NameTrie>, wanted: string, bound: number): Array<{ name: string; distance: number }> {
   const width = 2 * bound + 1;
