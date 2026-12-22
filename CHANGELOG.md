@@ -14,14 +14,17 @@ is deprecated before it goes, is spec-core's
 
 ### Fixed
 
-- **`cites` finds the names near a ghost in time that does not grow with
-  the documents times their length.** Each ghost of a names family was
-  measured against every document within two characters of its length, so
-  ghosts as long as the documents' names were each measured against all of
-  them: a comment of 1 MiB of distinct ghosts against 1,000 headings ran
-  for minutes. The names are searched as a tree of their prefixes now, and
-  a ghost reaches only the prefixes within two edits of its own. The names
-  offered, and their order, are as before.
+- **`cites` offers the names near a ghost faster where the ghost parts
+  from the documents' names early.** Each ghost of a names family was
+  measured against every document within two characters of its length, so a
+  comment of 1 MiB of distinct ghosts as long as the documents' names,
+  against 1,000 headings, ran for minutes; where the ghosts leave the names
+  within a few characters it takes under a second. The names of each length
+  are searched as a tree of their prefixes now, and a ghost reaches only the
+  prefixes within two edits of its own. Still slow: ghosts within two edits
+  of many documents' names until near their end cost the ghosts times the
+  documents times the length, about a quarter of the time they took. The
+  names offered, and their order, are as before.
 - **`qualified`, asked with no reader of its own, reads back from the id
   only to the whitespace before it.** It made a reader of the whole text
   for each call, so a caller asking of each id of a spaced comment of

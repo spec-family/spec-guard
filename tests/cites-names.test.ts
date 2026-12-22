@@ -18,7 +18,7 @@ import {
   findDocuments,
   findNamedFiles,
   findNamedHeadings,
-  nameTrie,
+  nameTries,
   namesInComments,
   namesWithin,
   shapeOf,
@@ -685,15 +685,16 @@ describe('edit distance', () => {
         .map((name) => ({ name, distance: editDistance(wanted, name) }))
         .filter(({ distance }) => distance <= bound)
         .sort(byName);
-      expect(namesWithin(nameTrie(list), wanted, bound).sort(byName), `${JSON.stringify(wanted)} in ${JSON.stringify(list)} within ${bound}`).toEqual(measured);
+      expect(namesWithin(nameTries(list), wanted, bound).sort(byName), `${JSON.stringify(wanted)} in ${JSON.stringify(list)} within ${bound}`).toEqual(measured);
     }
   });
 
-  it("offers near names to distinct ghosts of the documents' own length at a cost linear in the two", async () => {
+  it("offers near names to distinct ghosts of the documents' own length that part from them early at a cost linear in the two", async () => {
     // Every ghost is as long as every document, so the length leaves none
     // out: measured against each document, n ghosts cost n times n measures,
     // and 1,000 took 12 seconds; searched for in a trie of the names, a ghost
-    // reaches only the prefixes within two edits of its own. Documents spell
+    // reaches only the prefixes within two edits of its own, few where it
+    // parts from the names early, as each does here. Documents spell
     // their numbers in 0 to 4 and the ghosts in 5 to 9, so no ghost is near a
     // document, but the last, one swap from the first document and two edits
     // from three more.
@@ -704,20 +705,51 @@ describe('edit distance', () => {
         'src/a.ts': `${Array.from({ length: n }, (_, index) => `// [[rule-number-${digits(index, 5)}-of-the-sex]]\n`).join('')}// [[rule-number-000000-of-the-ste]]\n`,
       });
     const read = (tree: CitesOptions['io']) => () => cites({}, [RECORDS], { io: tree });
-    const [small, large] = [io(50), io(400)];
+    const [small, large] = [io(12), io(96)];
     const report = await read(small)();
-    expect(report.summary).toMatchObject({ ghosts: 51 });
+    expect(report.summary).toMatchObject({ ghosts: 13 });
     expect(report.findings[0]!.hint).toBe('no document under docs/records/{slug}.md is named rule-number-555555-of-the-sex, and none is within 2 edits of it');
     expect(report.findings.at(-1)!.hint).toBe('no document under docs/records/{slug}.md is named rule-number-000000-of-the-ste; the nearest are [[rule-number-000000-of-the-set]], [[rule-number-000001-of-the-set]], [[rule-number-000002-of-the-set]]');
     if (instrumented()) return;
     // Eight times the ghosts and the documents: eight times as long is
-    // linear, and twice that is allowed; measured against each document,
-    // sixty-four. A run takes milliseconds, so each is timed in stretches of
-    // three, the fastest of 21 deciding (tests/timing.ts), and a reading over
-    // the bound is taken once more.
+    // linear, and twice that is allowed. It reads 6, and 38 where each ghost
+    // is measured against each document, so the bound is over 2.3 times from
+    // either, where noise was seen to add 1.9 times (tests/timing.ts). A run
+    // of either size takes a few milliseconds, so each is timed in stretches
+    // of three, the fastest of 21 deciding, and a reading over the bound is
+    // taken once more.
     const ratio = (): Promise<number> => fastestRatioInTurnAsync(21, 3, read(small), read(large));
     const first = await ratio();
     expect(first < 16 ? first : Math.min(first, await ratio())).toBeLessThan(16);
+  }, 120_000);
+
+  it.each([
+    ['longer than every document', ['']],
+    ['longer than half of the documents and shorter than the rest', ['', '-and-longer']],
+  ])('measures no document for a ghost %s by more than two, however long they agree', async (_, ends) => {
+    // Every ghost is two edits from every document until near its end, and
+    // no document is within two of its length. In a trie that held every
+    // length, each ghost walked each document's name to the end. The same
+    // ghosts with another tail part from the documents at once: what they
+    // cost is reading, so the ghosts that agree must cost no more.
+    const tail = 'shared-tail-of-every-name-'.repeat(3).slice(0, 77);
+    const other = tail.replaceAll(/[a-z]/g, 'q');
+    const io = (cited: string): CitesOptions['io'] =>
+      memoryIo(ROOT, {
+        ...Object.fromEntries(Array.from({ length: 40 }, (_unused, index) => String.fromCharCode(97 + (index % 20), 97 + Math.floor(index / 20))).flatMap((start) => ends.map((end) => [`docs/records/${start}-${tail}${end}.md`, '']))),
+        'src/a.ts': Array.from({ length: 100 }, (_unused, index) => `// [[zz-${cited}-${1_000 + index}]]\n`).join(''),
+      });
+    const read = (tree: CitesOptions['io']) => () => cites({}, [RECORDS], { io: tree });
+    const [apart, alike] = [io(other), io(tail)];
+    const report = await read(alike)();
+    expect(report.summary).toMatchObject({ ghosts: 100 });
+    expect(report.findings.every(({ hint }) => hint!.endsWith('and none is within 2 edits of it'))).toBe(true);
+    if (instrumented()) return;
+    // The two cost the same, and four times is allowed, over twice what noise
+    // was seen to add (tests/timing.ts); walked to the end, they read 9 to 12.
+    const ratio = (): Promise<number> => fastestRatioInTurnAsync(21, 3, read(apart), read(alike));
+    const first = await ratio();
+    expect(first < 4 ? first : Math.min(first, await ratio())).toBeLessThan(4);
   }, 120_000);
 });
 

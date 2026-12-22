@@ -375,7 +375,8 @@ function urlBefore(text: string, start: number): boolean {
  * document wherever that repository keeps it, and `docs/ADR-0099.html` a page
  * built from one - neither is a document this template finds. A scan passes
  * one `urlReader` of the text as `inUrl` for all of its ids, in order; a
- * caller that passes none is answered from the text before the id alone.
+ * caller that passes none is answered from the text before the id alone,
+ * back to the whitespace: of a text with none, all of it, for each id.
  */
 export function qualified(text: string, start: number, inUrl: (start: number) => boolean = (at) => urlBefore(text, at)): boolean {
   if (LINKED.has(text[start - 1]!) || inUrl(start)) return true;
@@ -714,19 +715,20 @@ function nearest(family: ResolvedFamily, number: string): string[] {
 /**
  * The names a union holds at most two edits from a name, the nearest first:
  * what a typo most likely meant. Asked once a name in a run, as a name is
- * often cited on many lines, and searched for in a trie of the union's names
- * built on the first name asked. Measured against each document in turn,
- * even only those whose length is within two of the name's, distinct ghosts
- * of one length as the documents' each cost the documents times the square
- * of the name: a comment of 1 MiB of them, against a thousand documents,
- * ran for minutes.
+ * often cited on many lines, and searched for in tries of the union's names,
+ * one for each length, built on the first name asked. Only the lengths
+ * within two of the name's are searched: an attempt at a name can be as long
+ * as its line, and no name of another length is two edits away. Measured
+ * against each document of those lengths in turn, distinct ghosts each cost
+ * the documents times the square of the name; `namesWithin` says which of
+ * them the tries make cheaper, and which they do not.
  */
 function nearestNames(union: NameUnion, wanted: string): string[] {
   const known = union.near.get(wanted);
   // mutation-equivalent next-line ConditionalExpression `known !== undefined` -> `false`: a cache, which answers as the measure it saves would
   if (known !== undefined) return known;
-  union.trie ??= nameTrie(union.documents.keys());
-  const near = namesWithin(union.trie, wanted, NEAR_EDITS)
+  union.tries ??= nameTries(union.documents.keys());
+  const near = namesWithin(union.tries, wanted, NEAR_EDITS)
     .sort((a, b) => a.distance - b.distance || comparePaths(a.name, b.name))
     .slice(0, NEAR_NAMES)
     .map(({ name }) => name);
@@ -735,7 +737,7 @@ function nearestNames(union: NameUnion, wanted: string): string[] {
   return near;
 }
 
-/** A trie of names: the names that share a prefix share the measure of it. */
+/** A trie of names of one length: the names that share a prefix share the measure of it. */
 export interface NameTrie {
   /** The node each next character leads to. */
   next: Map<string, NameTrie>;
@@ -743,10 +745,17 @@ export interface NameTrie {
   name: string | undefined;
 }
 
-/** The trie of some names, by UTF-16 unit, as `editDistance` reads a name. */
-export function nameTrie(names: Iterable<string>): NameTrie {
-  const root: NameTrie = { next: new Map(), name: undefined };
+/**
+ * The tries of some names, by length, in UTF-16 units, as `editDistance`
+ * reads a name. One trie for all, with the shortest and the longest name
+ * kept on each node, would still open a path that names both shorter and
+ * longer than the one asked for share, and measure it to its end for none.
+ */
+export function nameTries(names: Iterable<string>): Map<number, NameTrie> {
+  const tries = new Map<number, NameTrie>();
   for (const name of names) {
+    const root: NameTrie = tries.get(name.length) ?? { next: new Map(), name: undefined };
+    tries.set(name.length, root);
     let node = root;
     for (let at = 0; at < name.length; at += 1) {
       const character = name[at]!;
@@ -759,12 +768,14 @@ export function nameTrie(names: Iterable<string>): NameTrie {
     }
     node.name = name;
   }
-  return root;
+  return tries;
 }
 
 /**
- * Every name of a trie at most `bound` edits from `wanted`, with its distance
- * as `editDistance` counts it, in no order.
+ * Every name of some tries at most `bound` edits from `wanted`, with its
+ * distance as `editDistance` counts it, in no order. Only the tries of names
+ * at most `bound` longer or shorter than `wanted` are walked, as no other
+ * holds one.
  *
  * Each node's row is `editDistance`'s for the name its path spells, against
  * each prefix of `wanted`, and a child's row is made from its parent's and,
@@ -775,11 +786,15 @@ export function nameTrie(names: Iterable<string>): NameTrie {
  * and one past its end is measured as if `wanted` went on in characters no
  * name holds: never less than the end's own, so it keeps no path open the end
  * would not. As no row's least cell is less than its parent's, a row whose
- * every cell exceeds the bound ends its path. So the nodes visited are the
- * prefixes within the bound of a prefix of `wanted`, however many names
- * there are and however alike in length.
+ * every cell exceeds the bound ends its path.
+ *
+ * So the nodes visited are the prefixes of those names that are within the
+ * bound of a prefix of `wanted`: few where `wanted` parts from the names
+ * early. Where it stays within the bound of many names until near their end,
+ * they are nearly all the units of those names, and names asked for cost the
+ * documents times the length, each, as they did measured one by one.
  */
-export function namesWithin(trie: NameTrie, wanted: string, bound: number): Array<{ name: string; distance: number }> {
+export function namesWithin(tries: ReadonlyMap<number, NameTrie>, wanted: string, bound: number): Array<{ name: string; distance: number }> {
   const width = 2 * bound + 1;
   const over = bound + 1;
   const found: Array<{ name: string; distance: number }> = [];
@@ -787,11 +802,18 @@ export function namesWithin(trie: NameTrie, wanted: string, bound: number): Arra
   // The root's children have no grandparent, so a swap read there finds
   // every cell beyond the bound.
   const none = Array.from({ length: width }, () => over);
-  const stack: Array<{ node: NameTrie; depth: number; character: string | undefined; row: number[]; before: number[] }> = [{ node: trie, depth: 0, character: undefined, row: root, before: none }];
+  const stack: Array<{ node: NameTrie; depth: number; character: string | undefined; row: number[]; before: number[] }> = [];
+  for (let length = wanted.length - bound; length <= wanted.length + bound; length += 1) {
+    const trie = tries.get(length);
+    if (trie !== undefined) stack.push({ node: trie, depth: 0, character: undefined, row: root, before: none });
+  }
   for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
     const { node, depth, character, row, before } = frame;
-    const last = row[wanted.length - depth + bound] ?? over;
-    if (node.name !== undefined && last <= bound) found.push({ name: node.name, distance: last });
+    if (node.name !== undefined) {
+      // A name ends at its trie's length, so the end of `wanted` is in its row.
+      const distance = row[wanted.length - depth + bound]!;
+      if (distance <= bound) found.push({ name: node.name, distance });
+    }
     for (const [next, child] of node.next) {
       const cells: number[] = [];
       for (let k = 0; k < width; k += 1) {
@@ -816,8 +838,8 @@ const NEAR_NAMES = 3;
  * counting as one (Damerau's restricted distance): the typos a name is
  * written with. Past `bound`, one more than it: no row's least cell is
  * less than the one before's, so a row whose every cell exceeds the bound
- * ends the count. `namesWithin` counts as this does for all the names of a
- * trie at once; this is the same measure for one name, which it is held to.
+ * ends the count. `namesWithin` counts as this does for all the names of
+ * its tries at once; this is the same measure for one name, which it is held to.
  */
 export function editDistance(a: string, b: string, bound = Number.POSITIVE_INFINITY): number {
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -1215,8 +1237,8 @@ interface NameUnion {
   documents: Map<string, Located[]>;
   /** The names offered for each name asked of `nearestNames` in this run. */
   near: Map<string, string[]>;
-  /** The trie of the names, made on the first name asked of `nearestNames`. */
-  trie?: NameTrie;
+  /** The tries of the names, by length, made on the first name asked of `nearestNames`. */
+  tries?: Map<number, NameTrie>;
 }
 
 /**
