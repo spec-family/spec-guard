@@ -25,11 +25,49 @@ is deprecated before it goes, is spec-core's
   of many documents' names until near their end cost the ghosts times the
   documents times the length, about a quarter of the time they took. The
   names offered, and their order, are as before.
+- **A directive's quoted value may be of any length.** One of more than about
+  8 MB ended the run with `RangeError: Maximum call stack size exceeded`, a
+  regular expression having run out of stack in it; the end of a value is
+  searched for now. A document of many comments never closed is read in time
+  linear in its length too, where 130,000 of them, 2.5 MB, took more than 20
+  seconds.
 - **`qualified`, asked with no reader of its own, reads back from the id
   only to the whitespace before it.** It made a reader of the whole text
   for each call, so a caller asking of each id of a spaced comment of
   128 KiB took 25 seconds. Its answers are as before, and a scan still
   reads each file forward once.
+
+### Changed
+
+- **A comment left open over a rule fails the run, under either grammar.** A
+  directive with no `-->` after it was passed over without a word, and one
+  closed only by a later comment's `-->` took in the rules up to there, in a
+  run that passed. Each is an `invalid-directive` now, at the comment to
+  close, and so is a comment of any other kind, `<!-- @todo ...`, left open
+  over a rule. A few shapes that lost no rule turn red with them: a rule with
+  an empty `<!-- -->` in it, or with a value that quotes an opening beside a
+  stray character or on a later line than its quote, and a `<!-- @todo` that
+  names `<!-- @assert` in its prose. The strict grammar refused most of these
+  already, and its message is the new one (ADR-0021, amended 2026-12-22).
+  Upgrading: close the comment with `-->` before the line the hint names, or,
+  if it shows the syntax, put it in backticks or a code fence.
+- **An escaped example takes in nothing.** `\<!-- @assert-count` in prose,
+  with no `-->` of its own, took in the next comment, whose rule was lost or
+  whose text made an error; the comment is read now. So is what follows a
+  comment that closes straight after its kind, `<!-- @todo-->`, and under the
+  strict grammar a `<!-- @spec-...` may quote an opening in a value
+  (ADR-0021, amended 2026-12-22).
+  Upgrading: a rule that runs again may fail; fix what it finds.
+- **`directives` in the JSON report has the rules inside a refused comment**,
+  `not-run`, with the reason `inside the comment at line N`. One never closed
+  is `invalid` where it was `not-run`, and the reason `never closed` is left
+  to an escaped example. In code, `<!-- @assert-count-->` has the kind
+  `assert-count`, not `assert-count--`. No field is added or removed:
+  `schemaVersion` stays 2. `query` and `impact` say "1 comment could not be
+  read, so no rule in it governs anything:" where they said "1 directive", and
+  `DirectiveError` has an optional `hint` for a caller of the library.
+  Upgrading: a script that looks for `never closed` in a `reason` looks for the
+  `outcome` `invalid` too.
 
 ## 0.37.0
 
@@ -267,8 +305,8 @@ mutation testing runs on the family's gate.
   each directive-shaped comment of every spec read, its attributes as
   written, and what became of it, `passed`, `failed`, `invalid` or `not-run`
   with why, read from the report's other lists; and the grammar the
-  directives were read with. Fields added: `schemaVersion` stays 1
-  (ADR-0021).
+  directives were read with. Fields added, which move no `schemaVersion`:
+  it goes to 2 for the `formatVersion` this release drops (ADR-0021).
 
 ### Changed
 

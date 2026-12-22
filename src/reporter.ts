@@ -636,7 +636,7 @@ export function envelope(command: string, schemaVersion: number, options: { vers
 
 /** What to do about a failing assertion, in its annotation and in JSON. */
 const FAILED_HINT = 'fix the code, or the rule if the decision it records has changed';
-/** What to do about a directive that could not be read. */
+/** What to do about a directive that could not be read, where its error does not say. */
 const INVALID_HINT = 'fix the directive: nothing it states is checked until it can be read';
 
 /** A finding in the family's shape (spec-core's ADR-0005, amended 2026-11-12), at the place its directive is written. */
@@ -646,7 +646,7 @@ function finding(rule: string, severity: 'error' | 'note', message: string, hint
 
 /** A directive that could not be read, as a finding, with the directive as written beside it. */
 function errorFinding(error: DirectiveError) {
-  return { ...finding('invalid-directive', 'error', error.message, INVALID_HINT, error.location), raw: error.raw };
+  return { ...finding('invalid-directive', 'error', error.message, error.hint ?? INVALID_HINT, error.location), raw: error.raw };
 }
 
 /**
@@ -1443,7 +1443,7 @@ function errorAnnotations(errors: readonly DirectiveError[]): Annotation[] {
     file: error.location.relativeFile,
     line: error.location.line,
     message: error.message,
-    hint: INVALID_HINT,
+    hint: error.hint ?? INVALID_HINT,
   }));
 }
 

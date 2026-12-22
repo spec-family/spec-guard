@@ -189,8 +189,8 @@ and pre-release full runs read the rest.
 Two scripts do that replay for a whole class of mutant, each in a copy of the
 tree under `reports/`, so the tree itself is never patched.
 `node scripts/mutation-regex.mjs` writes every mutant Stryker's generator makes
-of the patterns in `src/parser.ts` into the copy and runs the parser's suites
-on each. `node scripts/mutation-equivalence.mjs <merged.json>` takes the
+of the patterns in `src/parser.ts` and `src/directives.ts` into the copy and
+runs the parser's suites on each. `node scripts/mutation-equivalence.mjs <merged.json>` takes the
 report of a full run, from the run's `mutation-report` artifact, applies each
 survivor at its span, builds it, and compares a fingerprint of everything the
 build says (`scripts/mutation-probe.mjs`) with the unmutated build's: a

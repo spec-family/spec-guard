@@ -8,10 +8,10 @@
  * grammar asks. The grammar is applied here, where a run knows it.
  */
 
-import { NEVER_CLOSED } from './parser.js';
+import { NEVER_CLOSED } from './directives.js';
 import type { AssertionResult, DirectiveComment, DirectiveError, DirectiveRecord, Grammar, InactiveSpec, SourceLocation } from './types.js';
 
-/** Today's grammar, and the default: unchanged by ADR-0021. */
+/** The default: a directive is read as every release since the first reads one, and one that closes too late or never is refused (ADR-0021, amended 2026-12-22). */
 export const LENIENT: Grammar = { mode: 'lenient', allow: [] };
 
 /** The two attributes that make a rule match more than its literal text, which a strict gate can require be declared. */
@@ -33,9 +33,9 @@ function widening(comment: DirectiveComment, allow: readonly string[]): string |
 /**
  * What the strict grammar refuses in a document's comments, as errors.
  *
- * A comment in code is documentation and refused nothing, strict or not. One
- * the lenient grammar already could not read (`refused`) is said once, in its
- * own words.
+ * A comment in code is documentation and refused nothing, strict or not, and
+ * one inside another comment is said with that one. One the reader could not
+ * read under either grammar (`refused`) is said once, in its own words.
  */
 export function strictErrors(comments: readonly DirectiveComment[], grammar: Grammar, refused: ReadonlySet<string>): DirectiveError[] {
   if (grammar.mode !== 'strict') return [];

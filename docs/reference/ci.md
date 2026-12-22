@@ -155,7 +155,7 @@ Every format places the same findings, and `prove` and `cites` write all three:
 | a failing assertion, on its first offending line or its directive | `error` | `critical` |
 | a rule that survived `prove`, on its directive | `error` | `critical` |
 | a ghost citation (`cites`), on its comment | `error` | `critical` |
-| a directive that could not be read | `error` | `major` |
+| a directive that could not be read, or a comment left open that takes one in, on that comment | `error` | `major` |
 | a run or a proof under `--strict` that verified nothing (`nothing-verified`), on the first spec's first line | `error` | `major` |
 | a `cites` check under `--strict` that read no source file (`nothing-read`), on the first spec's first line | `error` | `major` |
 | a spec pattern that left a `cites` check under `--strict` without a family (`unread-family`), on the first spec's first line | `error` | `major` |

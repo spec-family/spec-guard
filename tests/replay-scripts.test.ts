@@ -50,19 +50,20 @@ const read = (file: string): string => readFileSync(join(PROJECT_ROOT, file), 'u
 
 describe('scripts/mutation-regex.mjs --check', () => {
   const parser = read('src/parser.ts');
-  const against = async (source: string) => check('mutation-regex.mjs', '--check', '--source', join(await tree({ 'parser.ts': source }), 'parser.ts'));
+  const against = async (source: string, name = 'parser.ts') => check('mutation-regex.mjs', '--check', '--source', join(await tree({ [name]: source }), name));
 
-  it('finds each pattern on its table once in src/parser.ts, and no pattern there that the table lacks', () => {
+  it('finds each pattern on its tables once in the files that read a spec, and no pattern there that they lack', () => {
     const { code, err, out } = check('mutation-regex.mjs', '--check');
     expect({ code, err }).toEqual({ code: 0, err: '' });
-    expect(out).toMatch(/\d+ patterns, every one src\/parser\.ts holds, and \d+ mutants of them/);
+    expect(out).toMatch(/\d+ patterns, every one src\/parser\.ts and src\/directives\.ts hold, and \d+ mutants of them/);
   });
 
   it('refuses a source its patterns have gone from, which is how it stood from 0.12.0 to 0.19.1', async () => {
-    const { code, err } = await against('export const nothing = 1;\n');
-    expect(code).toBe(2);
-    expect(err).toContain('appears 0 times as a literal in');
-    expect(err).toContain('update the table');
+    for (const [name, pattern] of [['parser.ts', 'NAME_RE'], ['directives.ts', 'OPENING_RE']] as const) {
+      const { code, err } = await against('export const nothing = 1;\n', name);
+      expect(code).toBe(2);
+      expect(err).toMatch(new RegExp(`${pattern}: .* appears 0 times as a literal in .*${name}; update the table`));
+    }
   });
 
   it('refuses a source with a pattern the table does not have, whose mutants it would never replay', async () => {

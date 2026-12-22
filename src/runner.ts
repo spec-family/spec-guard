@@ -2011,11 +2011,13 @@ export function planRun(
   const written: DirectiveComment[] = [];
 
   for (const document of specs.documents) {
-    written.push(...(document.comments ?? []));
+    // One at a time, here and below: a document may hold more comments than a
+    // call takes arguments.
+    for (const comment of document.comments ?? []) written.push(comment);
     // A directive the strict grammar refuses is an error and no rule, in a
     // document in force or not, as one the lenient grammar cannot read is.
     const refused = strictErrors(document.comments ?? [], grammar, unread);
-    errors.push(...refused);
+    for (const error of refused) errors.push(error);
     const refusedAt = new Set(refused.map((error) => locationKey(error.location)));
     const read = document.directives.filter((directive) => !refusedAt.has(locationKey(directive.location)));
     // A list is no `true`: the documents it names were read in force.
