@@ -29,6 +29,99 @@
 
 import path from 'node:path';
 
+/**
+ * The characters that end a line as one compiler of a language reads it, or
+ * several that agree. A lone CR ends a line in most languages and none in Go,
+ * Rust or a shell, and JavaScript and C# have ends of their own. So no line
+ * end is written out below this table: whatever asks where a line ends is
+ * told which reading it asks for.
+ *
+ * CRLF needs no entry. The CR or the LF of it ends the line, and
+ * `endOfLine` reads the pair as one end.
+ */
+export interface LineEnds {
+  /** Each a single UTF-16 unit. */
+  readonly characters: string;
+  /** The same as a class, global so that it can start anywhere: how the end of a comment is found. */
+  readonly pattern: RegExp;
+  /**
+   * The same by character code, 1 for each: how a literal asks of every
+   * character it holds. `characters.includes` there made JavaScript 12%
+   * slower to read, and one array read costs what one comparison did.
+   */
+  readonly table: Uint8Array;
+}
+
+function lineEnds(characters: string): LineEnds {
+  const table = new Uint8Array(0x202a);
+  for (const character of characters) table[character.charCodeAt(0)] = 1;
+  return { characters, pattern: new RegExp(`[${characters}]`, 'g'), table };
+}
+
+/** Whether a line ends at the character at `at`. None does past the end of a source. */
+export function endsLine(source: string, at: number, { table }: LineEnds): boolean {
+  return table[source.charCodeAt(at)] === 1;
+}
+
+const NEL = '\u{85}';
+const SEPARATORS = '\u{2028}\u{2029}';
+
+/**
+ * Go, Rust, a shell, Lean, Ruby and more: a CR is one more character of the
+ * comment. So GHC reads Haskell, whose Report has more line ends.
+ */
+const LF = lineEnds('\n');
+/** Java, Kotlin, Swift, Python, PHP and more. */
+const LF_CR = lineEnds('\n\r');
+/** ECMAScript's LineTerminator. */
+export const ECMASCRIPT = lineEnds(`\n\r${SEPARATORS}`);
+/** What a quoted string of ECMAScript cannot hold: since ES2019 it may hold U+2028 and U+2029. */
+export const ECMASCRIPT_QUOTED = LF_CR;
+/** C#'s New_Line, and YAML 1.1's b-char, where 1.2 has LF and CR alone. */
+const LF_CR_NEL_LS_PS = lineEnds(`\n\r${NEL}${SEPARATORS}`);
+/** WGSL's line_break, and what solc ends a comment at. */
+const UNICODE = lineEnds(`\n\v\f\r${NEL}${SEPARATORS}`);
+
+/**
+ * The line ends a file may be read with: one for each way that the compilers
+ * of its language read one. Most languages have one reading. The compilers of
+ * C disagree about a lone CR, and so do those of SQL, YAML and more; a file
+ * does not say which of them reads it, and code for one of them is code
+ * (ADR-0006, amended 2026-12-23).
+ *
+ * Made by `readBy` alone, so that `disputed` is what `all` says it is.
+ */
+export interface Readings {
+  readonly all: readonly [LineEnds, ...LineEnds[]];
+  /** What ends a line in one reading and not in another, or null where none does: a file without one reads the same in each. */
+  readonly disputed: RegExp | null;
+}
+
+export function readBy(...all: readonly [LineEnds, ...LineEnds[]]): Readings {
+  const every = [...new Set(all.map(({ characters }) => characters).join(''))];
+  const some = every.filter((character) => !all.every(({ characters }) => characters.includes(character)));
+  // Every reading ends a line at the LF of a CRLF, so the CR of one is no
+  // question, and a file of them is read once.
+  return { all, disputed: some.length === 0 ? null : new RegExp(some.map((character) => (character === '\r' ? '\\r(?!\\n)' : character)).join('|')) };
+}
+
+/**
+ * Where the line that `from` is on ends: at its line end, which a comment
+ * does not hold, or at the end of the source. A CRLF ends it at its LF, as it
+ * always has here, so the ranges of a CRLF file are what they were.
+ */
+export function endOfLine(source: string, from: number, { pattern }: LineEnds): number {
+  pattern.lastIndex = from;
+  if (!pattern.test(source)) return source.length;
+  const at = pattern.lastIndex - 1;
+  return source.startsWith('\r\n', at) ? at + 1 : at;
+}
+
+/** Past the backslash at `at` and what it escapes, a CRLF being one line end. */
+export function afterEscape(source: string, at: number): number {
+  return source.startsWith('\r\n', at + 1) ? at + 3 : at + 2;
+}
+
 interface StringRule {
   open: string;
   close: string;
@@ -50,9 +143,10 @@ interface StringRule {
   /**
    * The literal cannot hold a line break, so reaching one means it was never
    * closed. A Rust character literal holds a single character, and rustc stops
-   * reading one at the end of its line.
+   * reading one at the end of its line. So a rule that says so says which
+   * characters those are.
    */
-  singleLine?: boolean;
+  lineEnds?: LineEnds;
   /**
    * A doubled closing delimiter is an escaped one rather than the end: YAML
    * writes a quote inside a single-quoted scalar as `''`, and `'it''s'` is one
@@ -64,6 +158,12 @@ interface StringRule {
 
 export interface CommentSyntax {
   name: string;
+  /**
+   * What ends a line, and a line comment with it, for each compiler of the
+   * language that reads it otherwise. A comment is what every one of them
+   * reads as a comment.
+   */
+  readings: Readings;
   /** Prefixes that comment out the rest of the line. */
   line: readonly string[];
   /** Delimiter pairs for block comments. */
@@ -182,6 +282,9 @@ export const REGEX_AFTER_PUNCT: ReadonlySet<string> = new Set([
   '>',
 ]);
 
+/** For a language whose compilers disagree about a lone CR, and for one whose are not known. */
+const EITHER = readBy(LF, LF_CR);
+
 const QUOTES: readonly StringRule[] = [
   { open: '"', close: '"', escape: true },
   { open: "'", close: "'", escape: true },
@@ -196,6 +299,8 @@ const QUOTES: readonly StringRule[] = [
 
 const C_LIKE: CommentSyntax = {
   name: 'c-like',
+  // MSVC reads a comment on past a lone CR; clang and GCC end it there.
+  readings: EITHER,
   line: ['//'],
   block: [['/*', '*/']],
   nested: false,
@@ -225,13 +330,14 @@ const C_LIKE: CommentSyntax = {
  * which is what the text is.
  */
 const JS_QUOTES: readonly StringRule[] = [
-  { open: '"', close: '"', escape: true, singleLine: true },
-  { open: "'", close: "'", escape: true, singleLine: true },
+  { open: '"', close: '"', escape: true, lineEnds: ECMASCRIPT_QUOTED },
+  { open: "'", close: "'", escape: true, lineEnds: ECMASCRIPT_QUOTED },
 ];
 
 const JS_LIKE: CommentSyntax = {
   ...C_LIKE,
   name: 'javascript',
+  readings: readBy(ECMASCRIPT),
   digitSeparators: false,
   // Until 0.11.0 no profile read a regular expression, so a quote inside one -
   // `/'/`, `/["']/` - opened a string that closed on some later quote, and the
@@ -241,9 +347,10 @@ const JS_LIKE: CommentSyntax = {
   strings: [...JS_QUOTES, { open: '`', close: '`', escape: true }],
 };
 
-const C_SHARP: CommentSyntax = {
+export const C_SHARP: CommentSyntax = {
   ...C_LIKE,
   name: 'c#',
+  readings: readBy(LF_CR_NEL_LS_PS),
   digitSeparators: false,
   // Longest opener first, so a raw string's """ wins over an empty "" and a
   // verbatim string's @" - or @$", the interpolated one - over ".
@@ -256,12 +363,17 @@ const C_SHARP: CommentSyntax = {
     { open: '"""', close: '"""', escape: false, run: true },
     { open: '@$"', close: '"', escape: false },
     { open: '@"', close: '"', escape: false },
-    ...QUOTES,
+    { open: '"', close: '"', escape: true },
+    // The apostrophe of `#region it's` opened a character that ran to the next
+    // one, over the code between. A character cannot leave its line, as Rust's
+    // cannot; a string can, in the holes of an interpolated one.
+    { open: "'", close: "'", escape: true, lineEnds: LF_CR_NEL_LS_PS },
   ],
 };
 
-const RUST: CommentSyntax = {
+export const RUST: CommentSyntax = {
   name: 'rust',
+  readings: readBy(LF),
   line: ['//'],
   block: [['/*', '*/']],
   // Rust block comments nest, so /* /* */ */ is one comment, not one and a half.
@@ -282,19 +394,22 @@ const RUST: CommentSyntax = {
     // ordinary string that closed at the first quote inside it.
     { open: 'r', close: '"', escape: false, hashes: true },
     { open: '"', close: '"', escape: true },
-    { open: "'", close: "'", escape: true, singleLine: true },
+    { open: "'", close: "'", escape: true, lineEnds: LF },
   ],
 };
 
-const GO: CommentSyntax = {
+export const GO: CommentSyntax = {
   ...C_LIKE,
   name: 'go',
+  readings: readBy(LF),
   digitSeparators: false,
   strings: [...QUOTES, { open: '`', close: '`', escape: false }],
 };
 
 const HASH: CommentSyntax = {
   name: 'hash',
+  // No one language's: what a language without a row of its own is read with.
+  readings: EITHER,
   line: ['#'],
   block: [],
   nested: false,
@@ -329,6 +444,7 @@ const HASH: CommentSyntax = {
  */
 const SHELL: CommentSyntax = {
   name: 'shell',
+  readings: readBy(LF),
   line: ['#'],
   block: [],
   nested: false,
@@ -372,6 +488,8 @@ const SHELL: CommentSyntax = {
  */
 const YAML: CommentSyntax = {
   name: 'yaml',
+  // The npm package yaml, YAML 1.2, and the many readers that keep 1.1's.
+  readings: readBy(LF, LF_CR, LF_CR_NEL_LS_PS),
   line: ['#'],
   block: [],
   nested: false,
@@ -394,6 +512,8 @@ const YAML: CommentSyntax = {
 
 const SQL_LIKE: CommentSyntax = {
   name: 'sql-like',
+  // SQLite and MySQL read a comment on past a lone CR, and PostgreSQL ends it.
+  readings: EITHER,
   line: ['--'],
   block: [['/*', '*/']],
   nested: false,
@@ -418,6 +538,7 @@ const SQL_LIKE: CommentSyntax = {
  */
 const PHP: CommentSyntax = {
   name: 'php',
+  readings: readBy(LF_CR),
   line: ['//', '#'],
   block: [['/*', '*/']],
   nested: false,
@@ -447,8 +568,9 @@ const PHP: CommentSyntax = {
  * A quote after an identifier character is part of the name, `x'`, and so is
  * an `r` before a quote, `bar"x"`: the `primes` rule.
  */
-const LEAN: CommentSyntax = {
+export const LEAN: CommentSyntax = {
   name: 'lean',
+  readings: readBy(LF),
   line: ['--'],
   block: [['/-', '-/']],
   nested: true,
@@ -470,6 +592,7 @@ const LEAN: CommentSyntax = {
 
 const MARKUP: CommentSyntax = {
   name: 'markup',
+  readings: readBy(LF_CR),
   line: [],
   block: [['<!--', '-->']],
   nested: false,
@@ -495,6 +618,7 @@ const MARKUP: CommentSyntax = {
  */
 const NO_COMMENTS: CommentSyntax = {
   name: 'none',
+  readings: readBy(LF_CR),
   line: [],
   block: [],
   nested: false,
@@ -546,19 +670,37 @@ const BY_NAME = new Map<string, CommentSyntax>();
  * can see, and one does. See ADR-0003.
  */
 function register(syntax: CommentSyntax, extensions: readonly string[]): void {
-  BY_NAME.set(syntax.name, syntax);
+  if (!BY_NAME.has(syntax.name)) BY_NAME.set(syntax.name, syntax);
   for (const extension of extensions) BY_EXTENSION.set(extension, syntax);
 }
 
+/**
+ * A profile for a language that shares its comments and strings and not its
+ * line ends. The name stays the profile's, and names the profile itself: a
+ * project that maps an extension to `hash` has not said which language it is.
+ */
+const readAs = (syntax: CommentSyntax, ...readings: Parameters<typeof readBy>): CommentSyntax => ({ ...syntax, readings: readBy(...readings) });
+
 register(JS_LIKE, ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']);
-register(C_LIKE, ['.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.java', '.kt', '.kts', '.scala', '.swift', '.dart', '.m', '.mm', '.zig']);
+register(C_LIKE, ['.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.m', '.mm', '.zig']);
+/** The languages of the C family whose compilers agree. */
+const JVM_LIKE = readAs(C_LIKE, LF_CR);
+register(JVM_LIKE, ['.java', '.kt', '.kts', '.scala', '.swift', '.dart']);
 register(C_SHARP, ['.cs', '.csx']);
 register(RUST, ['.rs']);
 register(GO, ['.go']);
-register(HASH, ['.py', '.pyi', '.rb', '.toml', '.tf', '.pl', '.r']);
+register(HASH, ['.toml', '.r']);
+export const PYTHON = readAs(HASH, LF_CR);
+register(PYTHON, ['.py', '.pyi']);
+/** Ruby, Perl, HCL and CMake, whose compilers read a comment on past a lone CR. */
+const RUBY_LIKE = readAs(HASH, LF);
+register(RUBY_LIKE, ['.rb', '.tf', '.pl']);
 register(SHELL, ['.sh', '.bash', '.zsh']);
 register(YAML, ['.yaml', '.yml']);
-register(SQL_LIKE, ['.sql', '.lua', '.hs', '.elm']);
+register(SQL_LIKE, ['.sql']);
+const LUA = readAs(SQL_LIKE, LF_CR);
+register(LUA, ['.lua']);
+register(readAs(SQL_LIKE, LF), ['.hs', '.elm']);
 // Added in round 30: a `.lean` file was read as code, so a theorem named only
 // in a doc comment passed `@assert-count` (ADR-0006, amended for Lean).
 register(LEAN, ['.lean']);
@@ -572,7 +714,8 @@ register(MARKUP, ['.html', '.htm', '.xml', '.svg', '.vue', '.svelte', '.md', '.m
 // reference commented out there is not one.
 register(MARKUP, ['.csproj', '.fsproj', '.vbproj', '.props', '.targets', '.slnx', '.nuspec', '.resx', '.xaml']);
 // .jsonc is named for the comments it allows, so it gets the C-style reader.
-register(C_LIKE, ['.jsonc']);
+// Its readers have no specification: some end a line where JavaScript does.
+register(readAs(C_LIKE, LF, LF_CR, ECMASCRIPT), ['.jsonc']);
 register(NO_COMMENTS, ['.json', '.txt', '.csv', '.tsv', '.lock', '.log']);
 
 // Added 2026-11-07, each a language whose comments and strings a profile above
@@ -582,8 +725,15 @@ register(NO_COMMENTS, ['.json', '.txt', '.csv', '.tsv', '.lock', '.log']);
 // adjoint `'` open nothing; Nix, whose '' strings hold shell `#` lines; CSS
 // and SCSS, where `url(//cdn)` is unquoted; fish, whose single quotes escape;
 // and .properties, where a `#` after a value is part of it.
-register(C_LIKE, ['.groovy', '.gradle', '.proto', '.sol', '.glsl', '.vert', '.frag', '.hlsl', '.wgsl', '.cu', '.cuh', '.ino', '.json5']);
-register(HASH, ['.graphql', '.gql', '.cmake', '.bzl', '.bazel', '.star', '.pm', '.rake', '.gemspec']);
+register(C_LIKE, ['.glsl', '.vert', '.frag', '.hlsl', '.cu', '.cuh', '.ino']);
+register(JVM_LIKE, ['.groovy', '.gradle']);
+register(readAs(C_LIKE, LF), ['.proto']);
+register(readAs(C_LIKE, ECMASCRIPT), ['.json5']);
+register(readAs(C_LIKE, UNICODE), ['.sol', '.wgsl']);
+// Bazel reads a comment on past a lone CR, and the Starlark of Go and of Rust ends it.
+register(HASH, ['.bzl', '.bazel', '.star']);
+register(readAs(HASH, LF_CR), ['.graphql', '.gql']);
+register(RUBY_LIKE, ['.cmake', '.pm', '.rake', '.gemspec']);
 // A Makefile's `#` comments anywhere and a shell's only where a word starts,
 // so the shell's rule reads `a#b` as code, the direction that fails loudly,
 // and `\#` as code, which it is.
@@ -596,7 +746,7 @@ function registerNames(syntax: CommentSyntax, names: readonly string[]): void {
   for (const name of names) BY_FILE_NAME.set(name, syntax);
 }
 
-registerNames(HASH, ['Gemfile', 'Rakefile', 'Podfile', 'Vagrantfile', 'Brewfile', 'CMakeLists.txt']);
+registerNames(RUBY_LIKE, ['Gemfile', 'Rakefile', 'Podfile', 'Vagrantfile', 'Brewfile', 'CMakeLists.txt']);
 registerNames(SHELL, ['Dockerfile', 'Containerfile', 'Makefile', 'makefile', 'GNUmakefile']);
 
 /** Records the programs whose scripts one profile reads, as `register` does by extension. */
@@ -605,10 +755,19 @@ function registerInterpreters(syntax: CommentSyntax, programs: readonly string[]
 }
 
 registerInterpreters(SHELL, ['sh', 'bash', 'zsh', 'ksh', 'dash', 'ash']);
-registerInterpreters(HASH, ['python', 'pypy', 'ruby', 'perl', 'rscript']);
+registerInterpreters(PYTHON, ['python', 'pypy']);
+registerInterpreters(HASH, ['rscript']);
+registerInterpreters(RUBY_LIKE, ['ruby', 'perl']);
 registerInterpreters(JS_LIKE, ['node', 'nodejs', 'deno', 'bun', 'tsx', 'ts-node']);
-registerInterpreters(C_LIKE, ['php']);
-registerInterpreters(SQL_LIKE, ['lua']);
+registerInterpreters(PHP, ['php']);
+registerInterpreters(LUA, ['lua']);
+
+/** Every name the table answers to, for the test that holds each to its readings. */
+export const REGISTERED: Readonly<Record<'extensions' | 'names' | 'interpreters', ReadonlyMap<string, CommentSyntax>>> = {
+  extensions: BY_EXTENSION,
+  names: BY_FILE_NAME,
+  interpreters: BY_INTERPRETER,
+};
 
 /** The profiles a project may name, in the order they are documented. */
 export const COMMENT_PROFILES: readonly string[] = [...BY_NAME.keys()];
@@ -761,15 +920,16 @@ function openerAt(source: string, at: number, rules: readonly StringRule[]): Ope
 
 /** Where the literal ends, or where it was left open. */
 function endOfString(source: string, { rule, text, close }: Opener): Span {
+  const ends = rule.lineEnds?.table;
   let index = text;
   // One position past the end there is no character to be a newline or an
   // escape, and no closer begins there: a loop that took that turn as well,
   // `<=` for `<`, would step on and return what this one returns. It is an
   // equivalent mutant.
   while (index < source.length) {
-    if (rule.singleLine && source[index] === '\n') return { end: index, closed: false };
+    if (ends !== undefined && ends[source.charCodeAt(index)] === 1) return { end: index, closed: false };
     if (rule.escape && source[index] === '\\') {
-      index += 2;
+      index = afterEscape(source, index);
       continue;
     }
     if (source.startsWith(close, index)) {
@@ -786,9 +946,9 @@ function endOfString(source: string, { rule, text, close }: Opener): Span {
 }
 
 /** A line comment's opener, and a YAML scalar's quote, is where a word could start. */
-function startsWord(source: string, at: number): boolean {
+function startsWord(source: string, at: number, ends: LineEnds): boolean {
   const before = source[at - 1];
-  return before === undefined || before === ' ' || before === '\t' || before === '\n';
+  return before === undefined || before === ' ' || before === '\t' || endsLine(source, at - 1, ends);
 }
 
 /**
@@ -804,10 +964,10 @@ function startsWord(source: string, at: number): boolean {
 /** A whole Lean character literal: one code point or one escape, between quotes. */
 const LEAN_CHARACTER = /'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[^\n])|[^\\'\n])'/uy;
 
-function codeAfterQuote(source: string, at: number, syntax: CommentSyntax): number {
+function codeAfterQuote(source: string, at: number, syntax: CommentSyntax, ends: LineEnds): number {
   // YAML: a scalar is quoted only when the quote is where its value starts, so
   // an apostrophe inside a word is part of a sentence.
-  if (syntax.wordQuotes && !startsWord(source, at)) return at + 1;
+  if (syntax.wordQuotes && !startsWord(source, at, ends)) return at + 1;
   // Lean: a quote or a letter straight after an identifier character is that
   // identifier's, `x'` and the `r` of `bar"x"`. Read from the last code
   // point before it, so a letter outside the BMP, Lean's script capitals,
@@ -853,13 +1013,14 @@ function codeAfterQuote(source: string, at: number, syntax: CommentSyntax): numb
  */
 function opensRegex(source: string, at: number, comments: readonly CommentRange[]): boolean {
   const word = /[A-Za-z0-9_$]/;
+  // JavaScript's WhiteSpace and LineTerminator, which are what \s is.
+  const space = /\s/;
   let index = at - 1;
   let recent = comments.length - 1;
 
   for (;;) {
     while (index >= 0) {
-      const char = source[index] as string;
-      if (char !== ' ' && char !== '\t' && char !== '\n' && char !== '\r') break;
+      if (!space.test(source[index]!)) break;
       index -= 1;
     }
     // A comment is not a token. Step over the whole of it and ask again, which
@@ -890,17 +1051,18 @@ function opensRegex(source: string, at: number, comments: readonly CommentRange[
  * this reads wrongly costs at most the rest of its line, never the rest of the
  * file, the same bound a Rust character literal got in 0.10.3.
  */
-function endOfRegex(source: string, at: number): number {
+function endOfRegex(source: string, at: number, ends: LineEnds): number {
   let index = at + 1;
   let inClass = false;
 
   while (index < source.length) {
     const char = source[index] as string;
+    if (endsLine(source, index, ends)) return at;
     if (char === '\\') {
-      index += 2;
+      // A line end cannot be escaped here, as it can in a string.
+      index += endsLine(source, index + 1, ends) ? 1 : 2;
       continue;
     }
-    if (char === '\n') return at;
     if (char === '[') inClass = true;
     else if (char === ']') inClass = false;
     // Inside a character class `/` is an ordinary character: /[/]/ is one
@@ -995,7 +1157,8 @@ export interface LexResult {
 }
 
 /**
- * Finds every comment and string literal in the source.
+ * Finds every comment and string literal in the source, with the line ends of
+ * one reading.
  *
  * One pass, because the two questions are the same question: a comment marker
  * inside a literal is not a comment, and a quote inside a comment does not open
@@ -1007,7 +1170,7 @@ export interface LexResult {
  * goes - standing still here would not spin, it would eat memory until the
  * process died, on somebody's file, in somebody's CI.
  */
-export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
+function lexAs(source: string, syntax: CommentSyntax, ends: LineEnds): LexResult {
   const comments: CommentRange[] = [];
   const strings: CommentRange[] = [];
   // Read once, at the top: the loop below reaches for each of these wherever
@@ -1047,7 +1210,7 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
       // character, that question cost a tenth of the scan.
       const opener = openerAt(source, start, literals);
       if (opener) {
-        const code = codeAfterQuote(source, start, syntax);
+        const code = codeAfterQuote(source, start, syntax, ends);
         if (code > start) {
           index = code;
         } else {
@@ -1060,11 +1223,10 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
         const lineToken = line.find((token) => startsWith(token));
         // PHP's `#[` is an attribute (ADR-0006, amended for PHP).
         // Stryker disable next-line ConditionalExpression: PHP's other line token is `//`, whose second character is `/`, never `[`; the test of the token says which is meant.
-        if (lineToken !== undefined && (!wordComments || startsWord(source, start)) && !(attributes && lineToken === '#' && source[start + 1] === '[')) {
+        if (lineToken !== undefined && (!wordComments || startsWord(source, start, ends)) && !(attributes && lineToken === '#' && source[start + 1] === '[')) {
           // A line comment is closed by the end of the file as legitimately as
           // by a newline, so running off the end is not a lost scan.
-          const newline = source.indexOf('\n', start);
-          index = newline === -1 ? source.length : newline;
+          index = endOfLine(source, start, ends);
           comments.push([start, index]);
         } else {
           const blockPair = block.find(([open]) => startsWith(open));
@@ -1085,7 +1247,7 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
             // opener may open nothing - Rust's `r`, which needs a quote after
             // its hashes - reaches here too, and without this the scan would
             // read from that `r` to the next slash on the line.
-            const end = endOfRegex(source, start);
+            const end = endOfRegex(source, start, ends);
             if (end > start) {
               index = end;
               strings.push([start, index]);
@@ -1106,6 +1268,50 @@ export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
   }
 
   return { comments, strings, unterminated };
+}
+
+/** What two lists of ranges both cover, each list in ascending order. */
+function inBoth(left: readonly CommentRange[], right: readonly CommentRange[]): CommentRange[] {
+  const both: CommentRange[] = [];
+  let l = 0;
+  let r = 0;
+  while (l < left.length && r < right.length) {
+    const [leftStart, leftEnd] = left[l]!;
+    const [rightStart, rightEnd] = right[r]!;
+    const start = Math.max(leftStart, rightStart);
+    const end = Math.min(leftEnd, rightEnd);
+    if (start < end) both.push([start, end]);
+    // mutation-equivalent next-line EqualityOperator `leftEnd < rightEnd` -> `leftEnd <= rightEnd`: of two ranges that end together either may be passed first, since the other covers nothing of the next one
+    if (leftEnd < rightEnd) l += 1;
+    else r += 1;
+  }
+  return both;
+}
+
+/**
+ * Finds every comment and string literal in the source, as every reading of
+ * its language finds them.
+ *
+ * Where two compilers end a line at different characters, each may read as
+ * code what the other reads as a comment: after `// a\r/* b`, MSVC runs the
+ * next line and clang does not. So a comment is what all of them read as one,
+ * and so is a literal: when in doubt, it is code, asked of the whole file. A
+ * reading that leaves something open to the end of the file is kept like any
+ * other. It can only make more of the file code, and it says that the scan was
+ * lost, which is true of a file one of its compilers would refuse.
+ *
+ * A file without a character the readings differ on, which is nearly every
+ * file there is, is read once.
+ */
+export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
+  const { all: [first, ...others], disputed } = syntax.readings;
+  let result = lexAs(source, syntax, first);
+  if (disputed === null || !disputed.test(source)) return result;
+  for (const ends of others) {
+    const { comments, strings, unterminated } = lexAs(source, syntax, ends);
+    result = { comments: inBoth(result.comments, comments), strings: inBoth(result.strings, strings), unterminated: result.unterminated || unterminated };
+  }
+  return result;
 }
 
 /** The comment ranges alone, for callers that only need to mask them. */

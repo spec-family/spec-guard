@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { analyzeSource, moduleNames } from '../src/imports.js';
 import { runSpecGuard } from '../src/runner.js';
 import { makeTempRepo, removeTempRepo } from './helpers.js';
-import { syntaxFor, syntaxNamed } from '../src/comments.js';
+import { syntaxFor } from '../src/comments.js';
 import {
   analyzePolyglot,
   enclosingModules,
@@ -13,7 +13,7 @@ import {
   normalizeModule,
   MAX_EXPANSION,
   POLYGLOT_EXTENSIONS,
-  SYNTAX_NAMES,
+  SYNTAXES,
 } from '../src/polyglot.js';
 
 const temporary: string[] = [];
@@ -610,11 +610,14 @@ describe('analyzePolyglot', () => {
     // The parity that keeps one question from having two answers: however the
     // profile is looked up, it is the same profile.
     for (const [extension, language] of POLYGLOT_EXTENSIONS) {
-      const byExtension = syntaxFor(`file${extension}`);
-      const byLanguage = syntaxNamed(SYNTAX_NAMES[language]);
-      expect(byLanguage, `${extension} -> ${language}`).toBe(byExtension);
-      expect(byLanguage).not.toBeNull();
+      expect(SYNTAXES[language], `${extension} -> ${language}`).toBe(syntaxFor(`file${extension}`));
     }
+  });
+
+  it('reads each language with the line ends of one compiler', () => {
+    // A literal is what every reading calls one, so in a language with two a
+    // specifier could be cut where they part. None of these has two.
+    for (const [language, { readings }] of Object.entries(SYNTAXES)) expect(readings.all, language).toHaveLength(1);
   });
 });
 

@@ -586,3 +586,91 @@ in Python, Ruby and the shell `#[` is a comment.
 
 <!-- @assert-count target="src/comments.ts" symbol="attributes: true" expected="1" reason="only PHP reads #[ as code" -->
 <!-- @assert-present file="tests/comments-php.test.ts" reason="the attribute whose string holds a ], and the comments PHP writes" -->
+
+## Amended 2026-12-23: a line ends where the language's compilers end it
+
+Until 0.38.0 a line comment ran to the next LF in every language. JavaScript,
+C#, Java, Python and most others end it at a lone CR too, JavaScript at U+2028
+and U+2029 as well, and C# at those and U+0085. The code after one was read as
+comment, and an absence rule passed over it. Go, Rust and the shell do read on
+to the LF, so one wider set for all would have been wrong the other way.
+
+**A profile says what ends its lines**, in `readings`, which the type lets none
+leave out. A literal that cannot cross a line says the same in its own rule,
+`lineEnds`, where it had a flag. Below that table two things still name an LF:
+the `#!` line, which the kernel ends there, and Lean's character literal.
+Languages that share a profile's comments and not its line ends are variants of
+it under the same name, so no report or configuration changes a name.
+`tests/line-ends.test.ts` takes the names from the table itself and holds each
+to its readings, so a name registered without them fails.
+
+**Compilers that disagree.** After a lone CR in a `//` comment clang and GCC
+compile what follows, and MSVC does not. A file does not say which of them
+reads it. So a profile has a reading for each way its compilers read, and
+**only what every reading calls a comment is one**; a literal likewise. This is
+"when in doubt, it is code" (above), asked of the file. Ending the comment at
+every character that one compiler ends it at is not enough:
+
+```c
+// a<CR>/* b
+Legacy();
+/* c */
+```
+
+Read with the CR, the `/*` hides `Legacy()`, which MSVC compiles. A reading
+decides where a YAML `#` or quote may start as well, since that is after the
+same characters. A reading that leaves a comment or a string open to the end of
+the file is kept like any other: it can only make more of the file code, and
+the scan is reported lost. A language whose compilers were not all found gets
+both of the readings that its family has.
+
+The cost is one rule read too strictly: a file that only MSVC, SQLite or one
+YAML reader ever reads may be held to code it does not have. Deleting the
+character is the fix. A `min` errs the other way there, as it does for every
+match in doubt (amended 2026-11-07 above), and `cites` reads no citation in
+text that only some of the compilers call a comment.
+
+| Ends a line, besides LF and CRLF | Languages, and what says so |
+| --- | --- |
+| nothing | Rust (rustc 1.97.1, run), the shell (bash 5.3, run), Perl (5.44, run), CMake (4.3.1, run), Lean (4.36, run); read: Go 1.23.4, Ruby 3.4.1, HCL2 2.23.0, protoc 29.3, GHC 9.12.1, Elm 0.19.1, GNU make 4.4.1, BuildKit 0.18.2. Haskell's Report has more line ends than GHC reads |
+| CR | Java (javac 21, run), Python (CPython 3.13, run); read: Swift 6.2, Dart 3.9.0, Scala 3.7.3, Groovy 4.0.28, PHP 8.4.0, Lua 5.4.7, graphql-js 16.10.0. Kotlin 2.2.20's lexer ends one at LF alone, after the file's CRs became LFs as it was read |
+| CR, U+2028, U+2029 | JavaScript and TypeScript (node 24, tsc 7.0.2, run), JSON5 (json5, run). A quoted string ends at CR alone, since ES2019 |
+| CR, U+0085, U+2028, U+2029 | C# (Roslyn 10.0.405, run) |
+| VT, FF, CR, U+0085, U+2028, U+2029 | read: Solidity (solc 0.8.28), WGSL (naga 23.0.0) |
+| nothing, or CR | C, C++, Objective-C, CUDA and Arduino: MSVC 14.52 (run) and clang 23.1.1 (run), GCC 15.1 (read). SQL: SQLite 3.53.4 (run), MySQL 8.4.0 (read) and PostgreSQL 17.0 (read). Starlark, read: Bazel 8.0.0 and starlark-go. Not settled: GLSL, HLSL, Zig, TOML, R |
+| nothing, or CR, or CR, U+2028 and U+2029 | `.jsonc`: dprint's parser (read), Biome (read), tsc 7.0.2 (run) |
+| nothing, or CR, or CR, U+0085, U+2028 and U+2029 | YAML: the npm package `yaml` 2.9.0 (run), js-yaml 5.5.0 (run), and ruamel.yaml 0.19.1 (run) with libyaml, PyYAML, go-yaml, SnakeYAML and YamlDotNet (read) |
+
+**A file is read once, as before**, unless it holds a character that its
+readings differ on. That is asked once a file, by one regular expression, and
+only of a profile with several readings; the CR of a CRLF is no such character.
+
+**Three more passes were wrong for the same reason**, a line end the lexer had
+of its own, and need no lone CR:
+
+- A backslash before a CRLF escaped the CR alone, so a JavaScript string
+  continued over a line ended there, and a `//` in the rest of it hid the code
+  after it.
+- A regular expression after white space other than a space, a tab or a line
+  end, such as a no-break space, was read as a division, and a `//` in it
+  opened a comment. One with a line end after a backslash is no regular
+  expression, and is not read as one now.
+- The apostrophe of `#region it's` in C# opened a character that ran to the
+  next apostrophe, over the `using` between. A character literal cannot cross
+  a line there, as Rust's cannot (0.10.3). The scan is reported lost, as it
+  already was where no second apostrophe followed.
+
+**Known limits.**
+
+- A rule anchored with `^` still finds nothing after U+2028, U+2029 or U+0085:
+  those end no line for a regular expression rule (ADR-0007), whatever they do
+  to a comment.
+- A file mapped by the project's configuration gets the profile's own readings,
+  not a variant's: `".tfvars": "hash"` is read as if a CR might end a comment,
+  which HCL never does.
+- Misread as before: a heredoc in a shell or Ruby script, a `//` comment of C
+  continued by a backslash, a YAML block scalar, a Unicode escape for LF in a
+  Java comment, an HTML-like comment in JavaScript, and Lua's long brackets.
+
+<!-- @assert-count target="src/comments.ts" symbol="\x5c[nr]" regex="true" expected="19" reason="a line end is named in the table of line ends, in CRLF's two rules, for the #! line and in Lean's character literal, and nowhere else" -->
+<!-- @assert-absence target="src/imports.ts" symbol="\x5c[nr]" regex="true" reason="what ends a line is ECMASCRIPT's to say, and its number the line table's" -->

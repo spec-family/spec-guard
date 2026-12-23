@@ -26,12 +26,13 @@ import path from 'node:path';
 // the comment lexer, which since 0.11.0 has to answer the same question. A
 // wrong guess here is caught by the end-state check rather than silently
 // mis-scanning the rest of the file.
-import { REGEX_AFTER_PUNCT, REGEX_AFTER_WORD } from './comments.js';
+import { afterEscape, ECMASCRIPT, ECMASCRIPT_QUOTED, endOfLine, endsLine, REGEX_AFTER_PUNCT, REGEX_AFTER_WORD } from './comments.js';
 import { toPosix } from './glob.js';
 import { nodeIo, type Io } from './io.js';
 import { NO_MEMO, type Memo } from './memo.js';
 import { analyzePolyglot, enclosingModules, languageFor, normalizeModule, POLYGLOT_EXTENSIONS } from './polyglot.js';
 import { isBinary } from './scope.js';
+import { lineStarts } from './text.js';
 
 /** Extensions the JavaScript tokenizer below reads. */
 export const JS_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -158,8 +159,13 @@ export interface TokenizeResult {
 export function tokenize(source: string): TokenizeResult {
   const tokens: Token[] = [];
   let index = 0;
+  // The line of the last token, moved on by the next: each token starts after
+  // the one before it, and a search of the table for every token more than
+  // doubled the time this takes.
+  const starts = lineStarts(source);
+  // Past every token, so that the walk below ends at a number on the last line.
+  starts.push(source.length + 1);
   let line = 1;
-  let lineStart = 0;
   // Brace depth at each open `${`, so the matching `}` returns to the template.
   const templateStack: number[] = [];
   let braceDepth = 0;
@@ -169,10 +175,9 @@ export function tokenize(source: string): TokenizeResult {
   // fails here, where a loop without an end would hang the run.
   let last = -1;
 
-  const column = (at: number): number => at - lineStart + 1;
-  const advanceLine = (at: number): void => {
-    line += 1;
-    lineStart = at + 1;
+  const push = (type: TokenType, value: string, at: number): void => {
+    while (starts[line]! <= at) line += 1;
+    tokens.push({ type, value, line, column: at - starts[line - 1]! + 1 });
   };
   const previous = (): Token | undefined => tokens[tokens.length - 1];
   // Where the word that goes on at `from` ends, read in one step. A walk a
@@ -196,20 +201,22 @@ export function tokenize(source: string): TokenizeResult {
 
   /** Reads a quoted string. Returns null when it does not terminate. */
   const readQuoted = (quote: string): string | null => {
+    const ends = ECMASCRIPT_QUOTED.table;
     let value = '';
     index += 1;
     while (index < source.length) {
       const char = source[index] as string;
       if (char === '\\') {
-        value += source[index + 1] ?? '';
-        index += 2;
+        // A backslash and a line end are nothing in the string they are in.
+        if (!endsLine(source, index + 1, ECMASCRIPT)) value += source.charAt(index + 1);
+        index = afterEscape(source, index);
         continue;
       }
       if (char === quote) {
         index += 1;
         return value;
       }
-      if (char === '\n') return null;
+      if (ends[source.charCodeAt(index)] === 1) return null;
       value += char;
       index += 1;
     }
@@ -225,19 +232,13 @@ export function tokenize(source: string): TokenizeResult {
     const char = source[index] as string;
     const next = source[index + 1];
 
-    if (char === '\n') {
-      advanceLine(index);
-      index += 1;
-      continue;
-    }
     if (/\s/.test(char)) {
       index += 1;
       continue;
     }
 
     if (char === '/' && next === '/') {
-      const end = source.indexOf('\n', index);
-      index = end === -1 ? source.length : end;
+      index = endOfLine(source, index, ECMASCRIPT);
       continue;
     }
 
@@ -247,24 +248,21 @@ export function tokenize(source: string): TokenizeResult {
         desynced = true;
         break;
       }
-      for (const newline of source.slice(index, end).matchAll(/\n/g)) advanceLine(index + newline.index);
       index = end + 2;
       continue;
     }
 
     if (char === '/' && regexAllowed(next)) {
-      const startLine = line;
-      const startColumn = column(index);
       let scan = index + 1;
       let inClass = false;
       let closed = false;
       while (scan < source.length) {
         const inner = source[scan] as string;
+        if (endsLine(source, scan, ECMASCRIPT)) break;
         if (inner === '\\') {
-          scan += 2;
+          scan += endsLine(source, scan + 1, ECMASCRIPT) ? 1 : 2;
           continue;
         }
-        if (inner === '\n') break;
         if (inner === '[') inClass = true;
         else if (inner === ']') inClass = false;
         else if (inner === '/' && !inClass) {
@@ -279,15 +277,13 @@ export function tokenize(source: string): TokenizeResult {
         break;
       }
       scan = wordEnd(scan);
-      tokens.push({ type: 'punct', value: 'regex', line: startLine, column: startColumn });
+      push('punct', 'regex', index);
       index = scan;
       continue;
     }
 
     if (char === "'" || char === '"') {
       const start = index;
-      const startLine = line;
-      const startColumn = column(index);
       const value = readQuoted(char);
       if (value === null) {
         // JSX text: <span>Don't click</span>, <p>users' list</p>, <p>A 5" screen</p>.
@@ -304,13 +300,11 @@ export function tokenize(source: string): TokenizeResult {
         desynced = true;
         break;
       }
-      tokens.push({ type: 'string', value, line: startLine, column: startColumn });
+      push('string', value, start);
       continue;
     }
 
     if (char === '`') {
-      const startLine = line;
-      const startColumn = column(index);
       let value = '';
       let substituted = false;
       let scan = index + 1;
@@ -318,8 +312,8 @@ export function tokenize(source: string): TokenizeResult {
       while (scan < source.length) {
         const inner = source[scan] as string;
         if (inner === '\\') {
-          value += source[scan + 1] ?? '';
-          scan += 2;
+          if (!endsLine(source, scan + 1, ECMASCRIPT)) value += source.charAt(scan + 1);
+          scan = afterEscape(source, scan);
           continue;
         }
         if (inner === '`') {
@@ -333,7 +327,6 @@ export function tokenize(source: string): TokenizeResult {
           substituted = true;
           break;
         }
-        if (inner === '\n') advanceLine(scan);
         value += inner;
         scan += 1;
       }
@@ -341,7 +334,7 @@ export function tokenize(source: string): TokenizeResult {
       if (substituted) {
         templateStack.push(braceDepth);
         braceDepth += 1;
-        tokens.push({ type: 'template', value: '', line: startLine, column: startColumn });
+        push('template', '', index);
         index = scan + 2;
         continue;
       }
@@ -350,7 +343,7 @@ export function tokenize(source: string): TokenizeResult {
         break;
       }
       // A template with no substitutions is usable as a specifier.
-      tokens.push({ type: 'string', value, line: startLine, column: startColumn });
+      push('string', value, index);
       index = scan;
       continue;
     }
@@ -379,7 +372,6 @@ export function tokenize(source: string): TokenizeResult {
           closed = true;
           break;
         }
-        if (inner === '\n') advanceLine(scan);
         scan += 1;
       }
       if (!closed) {
@@ -391,7 +383,6 @@ export function tokenize(source: string): TokenizeResult {
     }
 
     if (isIdentifierStart(char)) {
-      const startColumn = column(index);
       // Starts *past* the first character, which is already known to be an
       // identifier start. That makes progress unconditional rather than a
       // consequence of every start character also being a part character - a
@@ -402,14 +393,14 @@ export function tokenize(source: string): TokenizeResult {
       // would push a token a pass, for ever, where the check at the head of
       // the loop now fails it.
       const scan = wordEnd(index + 1);
-      tokens.push({ type: 'word', value: source.slice(index, scan), line, column: startColumn });
+      push('word', source.slice(index, scan), index);
       index = scan;
       continue;
     }
 
     if (char === '{') braceDepth += 1;
     if (char === '}') braceDepth -= 1;
-    tokens.push({ type: 'punct', value: char, line, column: column(index) });
+    push('punct', char, index);
     index += 1;
   }
 

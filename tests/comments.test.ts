@@ -507,7 +507,7 @@ describe("a script's #! line", () => {
       '#!/usr/bin/env pypy3\n': 'hash',
       '#!/usr/bin/ruby\n': 'hash',
       '#!/usr/bin/env Rscript\n': 'hash',
-      '#!/usr/bin/env php\n': 'c-like',
+      '#!/usr/bin/env php\n': 'php',
       '#!/usr/bin/lua5.4\n': 'sql-like',
       '#!/usr/bin/env awk -f\n': null,
       '#!/usr/bin/env\n': null,

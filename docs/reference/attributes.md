@@ -202,6 +202,25 @@ a match. So a project names what the table does not know, in its
   tests here, not configuration
   ([ADR-0006](https://github.com/spec-family/spec-guard/blob/main/docs/adr/0006-comment-classification.md)).
 
+A line comment ends where its language ends a line. LF and CRLF do so in all of
+them, and besides those:
+
+| Read as, or named | A line ends at |
+| --- | --- |
+| `go`, `rust`, `shell`, `lean`; Ruby, Perl, HCL, CMake, `.proto`, Haskell and Elm | nothing else |
+| `php`; Java, Kotlin, Scala, Swift, Dart, Groovy, Python, GraphQL and Lua | a lone CR |
+| `javascript`, `.json5` | a lone CR, U+2028, U+2029 |
+| `c#` | a lone CR, U+0085, U+2028, U+2029 |
+| `.sol`, `.wgsl` | VT, FF, a lone CR, U+0085, U+2028, U+2029 |
+| `c-like`, `hash` and `sql-like` where no row above has the language: C, C++, SQL, Starlark and more | a lone CR for some compilers, nothing else for others |
+| `.jsonc` | either of those, or what `javascript` has |
+| `yaml` | either of those, or what `c#` has |
+
+Where the compilers of a language disagree, only what all of them read as a
+comment is one, and the rest is code. A profile named in the configuration
+keeps its own row: `".tfvars": "hash"` is read as `hash`, not as `.tf`.
+`markup` and `none` have no line comments.
+
 ## `allow-empty` - an assertion that covers nothing is a failure
 
 ```md

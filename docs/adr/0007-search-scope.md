@@ -833,3 +833,16 @@ the names and shapes spec-guard's library has exported:
 A file with no lone CR is numbered as before. spec-core's
 `tests/text-guard.test.ts` holds the three differences against the old
 `src/text.ts`.
+
+## Amended 2026-12-23: a finding shows its own line
+
+The amendment above numbered a lone CR as a line end, and the text of a
+finding still ran from one LF to the next: in a file whose lines end in lone
+CRs, a finding on line 3 showed the file from its start, cut at the limit. The
+text is cut from the table that gives the number now. No line follows a last
+lone CR either, as none follows a last LF, so a pattern that matches nothing
+counts no match there.
+
+U+2028 and U+2029 end no line for `^`, for a number or for the text shown, as
+decided on 2026-10-19, though they end a comment in some languages (ADR-0006,
+amended 2026-12-23).

@@ -198,7 +198,7 @@ export function escapeRegExp(value: string): string {
  * where it returns the terminal cursor to column 0 and overwrites the line.
  */
 export function truncate(value: string): string {
-  const trimmed = value.replace(/\r$/, '');
+  const trimmed = value.replace(/\r?\n$|\r$/, '');
   return trimmed.length > MAX_SNIPPET_LENGTH ? `${trimmed.slice(0, MAX_SNIPPET_LENGTH)}${CUT_MARK}` : trimmed;
 }
 
@@ -1299,7 +1299,7 @@ export function scanContent(
   // No line follows a file's last line end, and an empty file holds none, so
   // an empty match there is on no line, and ripgrep, which reads lines,
   // names no file for it. ADR-0007, amended 2026-10-24.
-  const lineless = content.length === 0 || content.endsWith('\n') ? content.length : -1;
+  const lineless = content.length === 0 || content.endsWith('\n') || content.endsWith('\r') ? content.length : -1;
   // At a character's second unit, between the two of one outside the Basic
   // Multilingual Plane, where no character starts. V8 tries the place all the
   // same where a match fails at the character before it, and a look-behind
@@ -1335,13 +1335,11 @@ export function scanContent(
     if (existing) {
       existing.count += 1;
     } else if (byLine.size < MAX_COLLECTED_MATCHES) {
-      const start = content.lastIndexOf('\n', match.index - 1) + 1;
-      const end = content.indexOf('\n', match.index);
       byLine.set(line, {
         file: relativePath,
         line,
         column,
-        text: truncate(shownLine(content.slice(start, end === -1 ? content.length : end))),
+        text: truncate(shownLine(content.slice(starts![line - 1], starts![line]))),
         count: 1,
       });
     }

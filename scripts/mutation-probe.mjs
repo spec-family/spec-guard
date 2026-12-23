@@ -181,6 +181,11 @@ async function main() {
     'var v = @"using X;";', 'global using System;',
     'namespace Shop.Domain;\nusing System;', 'namespace A { namespace B { using C; } }\nusing D;',
   ];
+  /** What ends a line in one language and not in another, over code and before an opener. */
+  const HOSTILE_ENDS = ['\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'].flatMap((end) => [
+    `// a${end}import 'x';`, `// a${end}/* b\nimport 'x';\n/* c */`, `# a${end}"b # c"\nd`, `-- a${end}'b -- c'\nd`,
+    `'a\\${end}//b'; import 'x';`, `x =${end}/[//]/; import 'x';`, `x = /a\\${end}//b`, `'a${end}// b\nimport 'x';`,
+  ]);
 
   // node_modules is never patched, so it can be read live.
   const jsCorpus = collect(ROOT, 'node_modules', new Set(['.ts', '.js', '.mjs', '.cjs']), 1200);
@@ -199,6 +204,7 @@ async function main() {
     say('hostile.ts', index, analysis(source, 'h.ts'));
     say('hostile.tsx', index, analysis(source, 'h.tsx'));
   }
+  for (const [index, source] of HOSTILE_ENDS.entries()) say('ends.ts', index, analysis(source, 'h.ts'));
   for (const [index, source] of HOSTILE_PY.entries()) say('hostile.py', index, analysis(source, 'pkg/h.py'));
   for (const [index, source] of HOSTILE_GO.entries()) say('hostile.go', index, analysis(source, 'h.go'));
   for (const [index, source] of HOSTILE_RS.entries()) say('hostile.rs', index, analysis(source, 'h.rs'));
@@ -219,15 +225,16 @@ async function main() {
   /* ------------------------------------------------------- 2. the tokenizer */
 
   for (const [index, source] of HOSTILE.entries()) say('tokenize', index, imports.tokenize(source));
+  for (const [index, source] of HOSTILE_ENDS.entries()) say('tokenize.ends', index, imports.tokenize(source));
 
   /* ----------------------------------------------- 3. the comment classifier */
 
-  for (const name of ['a.ts', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sql', 'a.md', 'a.json', 'a.wat', 'a.c', 'a.sh', 'a.yaml', 'a.html', 'Makefile']) {
+  for (const name of ['a.ts', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sql', 'a.md', 'a.json', 'a.wat', 'a.c', 'a.sh', 'a.yaml', 'a.html', 'Makefile', 'a.java', 'a.jsonc', 'a.sol', 'a.php']) {
     const syntax = comments.syntaxFor(name);
     say('syntaxFor', name, syntax ? syntax.name : 'null');
     if (!syntax) continue;
-    need(comments.syntaxNamed(syntax.name) === syntax, `comments.syntaxNamed does not know "${syntax.name}", the profile of ${name}`);
-    for (const [index, source] of [...HOSTILE, ...HOSTILE_CS, ...HOSTILE_RS].entries()) {
+    need(comments.syntaxNamed(syntax.name) !== null, `comments.syntaxNamed does not know "${syntax.name}", the profile of ${name}`);
+    for (const [index, source] of [...HOSTILE, ...HOSTILE_CS, ...HOSTILE_RS, ...HOSTILE_ENDS].entries()) {
       say(`lex.${name}`, index, comments.lexRanges(source, syntax));
     }
   }
@@ -474,7 +481,7 @@ async function main() {
   }
   for (const file of ['a.py', 'a.go', 'a.rs', 'a.cs', 'a.ts', 'a', 'A.PY']) say('languageFor', file, polyglot.languageFor(file));
   say('polyglot.extensions', '-', polyglot.POLYGLOT_EXTENSIONS);
-  say('polyglot.syntaxNames', '-', polyglot.SYNTAX_NAMES);
+  say('polyglot.syntaxes', '-', Object.entries(polyglot.SYNTAXES).map(([language, { name, readings }]) => [language, name, readings.all.map(({ characters }) => characters)]));
   say('polyglot.maxExpansion', '-', polyglot.MAX_EXPANSION);
   {
     const reader = new polyglot.Reader('  a1_b.c ; rest');
