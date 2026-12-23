@@ -100,8 +100,8 @@ export interface Readings {
 
 /**
  * Whether the source holds a CR without its LF. `includes` answers for a file
- * of LFs in a fifth of the time the expression takes, which made a small
- * language's files a tenth slower to read.
+ * of LFs in a fifth of the time the expression takes, which made the profiles
+ * with several readings a tenth slower to read.
  */
 function holdsLoneCr(source: string): boolean {
   // mutation-equivalent next-line StringLiteral `'\r'` -> `""`: the expression beside it answers alone, and slower

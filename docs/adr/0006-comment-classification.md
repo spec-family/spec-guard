@@ -660,6 +660,15 @@ of its own, and need no lone CR:
   a line there, as Rust's cannot (0.10.3). The scan is reported lost, as it
   already was where no second apostrophe followed.
 
+**Measured** by `Measure lexer`, run 51264024185, against 0.38.0. Of 7,898 files
+none changed its ranges. With each line end made a lone CR, each file gave what
+the readings of its profile give one at a time. Over 27.1 MB of JavaScript,
+seven runs each, the ten profiles took between 0.8% less and 4.5% more time than
+before, YAML the 4.5%, and the import tokenizer 4.0% less. The same text with
+lone CRs for line ends, which a profile with several readings reads once for
+each, took C 79% more time than with LFs, SQL 71%, `hash` 76% and YAML, which
+has three, 197%.
+
 **Known limits.**
 
 - A rule anchored with `^` still finds nothing after U+2028, U+2029 or U+0085:
