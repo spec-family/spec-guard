@@ -672,5 +672,7 @@ of its own, and need no lone CR:
   continued by a backslash, a YAML block scalar, a Unicode escape for LF in a
   Java comment, an HTML-like comment in JavaScript, and Lua's long brackets.
 
-<!-- @assert-count target="src/comments.ts" symbol="\x5c[nr]" regex="true" expected="19" reason="a line end is named in the table of line ends, in CRLF's two rules, for the #! line and in Lean's character literal, and nowhere else" -->
-<!-- @assert-absence target="src/imports.ts" symbol="\x5c[nr]" regex="true" reason="what ends a line is ECMASCRIPT's to say, and its number the line table's" -->
+<!-- @assert-count target="src/comments.ts" symbol="\n" expected="11" reason="an LF is named in the table of line ends, where a CRLF is told from a lone CR, for the #! line and in Lean's character literal, and nowhere else" -->
+<!-- @assert-count target="src/comments.ts" symbol="\r" expected="8" reason="a CR is named in the table of line ends and where a CRLF is told from one, and nowhere else" -->
+<!-- @assert-absence target="src/imports.ts" symbol="\n" reason="what ends a line is ECMASCRIPT's to say, and its number the line table's" -->
+<!-- @assert-absence target="src/imports.ts" symbol="\r" reason="what ends a line is ECMASCRIPT's to say, and its number the line table's" -->
