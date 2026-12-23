@@ -34,7 +34,7 @@
 
 import path from 'node:path';
 
-import { lexRanges, syntaxNamed, type CommentRange } from './comments.js';
+import { C_SHARP, GO, LEAN, lexRanges, PYTHON, RUST, type CommentRange, type CommentSyntax } from './comments.js';
 import { lineStarts, locate, maskRanges } from './text.js';
 import type { AnalysisNote, FileImports, ModuleReference, ReferenceKind } from './imports.js';
 
@@ -91,20 +91,21 @@ interface Masked {
  * decided what this file is, and looking the answer up a second way is how the
  * two answers get to disagree. A test asserts these agree with the
  * extension-based lookup for every extension this module claims.
+ *
+ * The profiles themselves and not their names: Python's is a `hash` with
+ * Python's line ends. A test holds each to one reading, so the literals the
+ * readers below take are those of one compiler.
  */
-export const SYNTAX_NAMES: Record<ModuleLanguage, string> = {
-  python: 'hash',
-  go: 'go',
-  rust: 'rust',
-  csharp: 'c#',
-  lean: 'lean',
+export const SYNTAXES: Record<ModuleLanguage, CommentSyntax> = {
+  python: PYTHON,
+  go: GO,
+  rust: RUST,
+  csharp: C_SHARP,
+  lean: LEAN,
 };
 
 function mask(source: string, language: ModuleLanguage): Masked {
-  const syntax = syntaxNamed(SYNTAX_NAMES[language]);
-  /* c8 ignore next -- SYNTAX_NAMES is asserted complete and correct in the tests */
-  if (!syntax) throw new Error(`no comment syntax for ${language}`);
-  const { comments, strings, unterminated } = lexRanges(source, syntax);
+  const { comments, strings, unterminated } = lexRanges(source, SYNTAXES[language]);
   // The opening delimiter is left visible so a reader can see that a literal
   // starts here; everything inside it is blanked so no keyword can hide there.
   const blanks = [...comments, ...strings.map(([start, end]): CommentRange => [start + 1, end])];
@@ -913,7 +914,7 @@ const CSHARP_TOKEN = new RegExp(String.raw`(?<![${CSHARP_PART}@\\])(?:using|name
  * A pre-processing directive, which takes the whole of its line, so that the
  * message of a `#region` is no code.
  */
-const CSHARP_DIRECTIVE = new RegExp(String.raw`^[${CSHARP_BLANK}]*#[^${CSHARP_BREAK}]*`, 'gmu');
+const CSHARP_DIRECTIVE = new RegExp(String.raw`(?:^|(?<=\u{85}))[${CSHARP_BLANK}]*#[^${CSHARP_BREAK}]*`, 'gmu');
 
 /**
  * One token of a using directive or a namespace declaration, after any white

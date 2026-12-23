@@ -143,7 +143,7 @@ describe('the profiles themselves', () => {
     // Two ways of answering "which language is this" is one more than the
     // number that can be right, so the by-name table is derived from the
     // by-extension one; this is the assertion that they agree.
-    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.py', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.php', 'a.md', 'a.json']) {
+    for (const file of ['a.ts', 'a.c', 'a.cs', 'a.rs', 'a.go', 'a.toml', 'a.sh', 'a.yml', 'a.sql', 'a.lean', 'a.php', 'a.md', 'a.json']) {
       const syntax = syntaxFor(file);
       expect(syntaxNamed(syntax?.name ?? ''), file).toBe(syntax);
     }
@@ -185,7 +185,7 @@ describe('the profiles themselves', () => {
     expect(syntaxNamed('rust')?.strings).toEqual([
       { open: 'r', close: '"', escape: false, hashes: true },
       { open: '"', close: '"', escape: true },
-      { open: "'", close: "'", escape: true, singleLine: true },
+      { open: "'", close: "'", escape: true, lineEnds: syntaxNamed('rust')!.readings.all[0] },
     ]);
   });
 

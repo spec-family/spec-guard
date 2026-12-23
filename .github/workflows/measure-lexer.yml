@@ -3,8 +3,9 @@ name: Measure lexer
 # ADR-0006's measurements of a change to the comment lexer, run on a branch
 # by hand and read from the log: the differential against the release named
 # below, the Lean profile held to Lean 4's own sources, and a benchmark per
-# profile. Dispatched with `ref` set to the branch under change; never on a
-# laptop (the workspace's CI-first rule, 2026-11-11).
+# profile and of the import tokenizer; the first and the last again with each
+# line end made a lone CR. Dispatched with `ref` set to the branch under
+# change; never on a laptop (the workspace's CI-first rule, 2026-11-11).
 on:
   workflow_dispatch:
     inputs:
@@ -63,13 +64,22 @@ jobs:
       - name: Differential
         run: node scripts/lexer-differential.mjs --old "$RUNNER_TEMP/baseline/package/dist" --new dist node_modules src tests scripts docs
 
+      # The same files with a CR for each line end, which moves no offset.
+      - name: Differential, each line end a CR
+        if: ${{ !cancelled() }}
+        run: node scripts/lexer-differential.mjs --cr --old "$RUNNER_TEMP/baseline/package/dist" --new dist node_modules src tests scripts docs lean4/src
+
       - name: Lean invariants
         if: ${{ !cancelled() }}
         run: node scripts/lexer-differential.mjs --lean --new dist lean4/src
 
       - name: Benchmark
         if: ${{ !cancelled() }}
-        run: node scripts/bench-lexer.mjs --old "$RUNNER_TEMP/baseline/package/dist" --new dist --corpus node_modules --ext .js,.mjs,.cjs --profiles javascript,c-like,rust,shell,hash --runs 7
+        run: node scripts/bench-lexer.mjs --old "$RUNNER_TEMP/baseline/package/dist" --new dist --corpus node_modules --ext .js,.mjs,.cjs --profiles javascript,imports,c-like,c#,rust,go,php,shell,hash,yaml,sql-like --runs 7
+
+      - name: Benchmark, each line end a CR
+        if: ${{ !cancelled() }}
+        run: node scripts/bench-lexer.mjs --cr --new dist --corpus node_modules --ext .js,.mjs,.cjs --profiles javascript,imports,c-like,hash,yaml,sql-like --runs 7
 
       - name: Benchmark Lean
         if: ${{ !cancelled() }}

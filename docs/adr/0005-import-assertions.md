@@ -501,3 +501,27 @@ that take in no other file.
 
 <!-- @assert-count target="src/imports.ts" symbol="const MANIFEST_NAMES" expected="1" reason="a manifest, lock or toolchain file is known by its whole name" -->
 <!-- @assert-present file="tests/manifests.test.ts" reason="a package's manifest under --strict" -->
+
+## Amended 2026-12-23: the tokenizer ends a line where the comment lexer does
+
+The JavaScript and TypeScript tokenizer ended a comment, a string and a
+regular expression at an LF of its own. The import after a lone CR, U+2028 or
+U+2029 in a comment was never read, so an import rule passed over it; and a
+string continued over a CRLF lost the tokenizer its place, with every import
+after it. It asks the sets of the comment lexer now (ADR-0006, amended
+2026-12-23), and takes its line numbers from `lineStarts`, the table every
+other reader uses.
+
+- **A string or a template continued over a line counts that line.** Every
+  import after one was reported one line short for each, with plain LFs too.
+- **The value of a continued string holds neither the backslash nor the line
+  end**, as the language has it, so `import "../d\` with `b/client"` on the
+  next line names `../db/client`.
+- **A lone CR ends a numbered line.** U+2028 and U+2029 end a comment and no
+  numbered line, as in every report (ADR-0007).
+- **In C#**, a directive after U+0085 starts a line, and the apostrophe of
+  `#region it's` hides no `using` below it.
+
+The other languages read here have one compiler's line ends each, and a test
+holds them to one reading, so the literals their readers take are the ones that
+compiler reads.

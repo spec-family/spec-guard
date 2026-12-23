@@ -21,6 +21,16 @@
  *
  *   node scripts/lexer-differential.mjs --lean --new <dist> <dir>...
  *
+ * With `--cr`, it reads each file with every line end made a lone CR, which
+ * moves no offset (ADR-0006, amended 2026-12-23). A reading whose lines a CR
+ * ends must find there what the new build finds in the file as it is, and one
+ * whose lines it does not end what the old build finds, which knew the LF
+ * alone. The new build must give what all readings of the profile have in
+ * common. A file that already holds a character its readings differ on is
+ * counted and not compared.
+ *
+ *   node scripts/lexer-differential.mjs --cr --old <dist> --new <dist> <dir>...
+ *
  * Exits 1 when a range changed or an invariant broke, so a run says it.
  */
 
@@ -37,11 +47,13 @@ const option = (name) => {
 };
 const lean = args.includes('--lean');
 if (lean) args.splice(args.indexOf('--lean'), 1);
+const cr = args.includes('--cr');
+if (cr) args.splice(args.indexOf('--cr'), 1);
 const oldDist = option('--old');
 const newDist = option('--new');
 const roots = args;
 if (!newDist || roots.length === 0 || (!lean && !oldDist)) {
-  console.error('usage: lexer-differential.mjs --old <dist> --new <dist> <dir>... | --lean --new <dist> <dir>...');
+  console.error('usage: lexer-differential.mjs [--cr] --old <dist> --new <dist> <dir>... | --lean --new <dist> <dir>...');
   process.exit(2);
 }
 
@@ -70,6 +82,18 @@ async function* walk(directory) {
 
 const same = (a, b) => a.length === b.length && a.every((range, index) => range[0] === b[index][0] && range[1] === b[index][1]);
 
+/** What every one of the results covers, a byte for each character of the source: 1 a comment, 2 a literal. */
+function covered(source, results) {
+  const cover = Buffer.alloc(source.length, 3);
+  for (const { comments, strings } of results) {
+    const own = Buffer.alloc(source.length);
+    for (const [start, end] of comments) own.fill(1, start, end);
+    for (const [start, end] of strings) own.fill(2, start, end);
+    for (let at = 0; at < own.length; at++) cover[at] &= own[at];
+  }
+  return cover;
+}
+
 /** The first range that differs between two lists, as `[start, end]` or `none`. */
 function firstDifference(a, b) {
   for (let index = 0; index < Math.max(a.length, b.length); index++) {
@@ -84,6 +108,42 @@ function firstDifference(a, b) {
 function position(source, offset) {
   const lines = source.slice(0, offset).split('\n');
   return `${lines.length}:${lines.at(-1).length + 1}`;
+}
+
+if (cr) {
+  const perProfile = new Map();
+  const changed = [];
+  let skipped = 0;
+  for (const root of roots) {
+    for await (const file of walk(root)) {
+      const was = before.syntaxFor(file);
+      const is = after.syntaxFor(file);
+      if (was === null || is === null || was.name !== is.name) continue;
+      const source = (await fs.readFile(file, 'utf8').catch(() => '')).replaceAll('\r\n', '\n');
+      if (source.length > 20 * 1024 * 1024) continue;
+      const { all, differ } = is.readings;
+      if (differ(source)) {
+        skipped += 1;
+        continue;
+      }
+      const ends = all.map(({ characters }) => characters.includes('\r'));
+      const key = `${is.name}, a CR ends a line in ${ends.filter(Boolean).length} of ${ends.length} readings`;
+      const tally = perProfile.get(key) ?? { files: 0, bytes: 0, changed: 0 };
+      tally.files += 1;
+      tally.bytes += source.length;
+      perProfile.set(key, tally);
+      const text = source.replaceAll('\n', '\r');
+      const expected = ends.map((ended) => (ended ? after.lexRanges(source, is) : before.lexRanges(text, was)));
+      const now = after.lexRanges(text, is);
+      if (covered(text, [now]).equals(covered(text, expected)) && now.unterminated === expected.some(({ unterminated }) => unterminated)) continue;
+      tally.changed += 1;
+      changed.push(`${file} (${key})`);
+    }
+  }
+  console.log(`differential, each line end a CR: ${changed.length} not as expected, ${skipped} not compared`);
+  for (const [key, tally] of [...perProfile].sort()) console.log(`  ${key}: ${tally.files} files, ${(tally.bytes / 1e6).toFixed(1)} MB, ${tally.changed} not as expected`);
+  for (const line of changed.slice(0, 200)) console.log(`  CHANGED ${line}`);
+  process.exit(changed.length > 0 ? 1 : 0);
 }
 
 if (!lean) {

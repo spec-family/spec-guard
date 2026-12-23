@@ -186,7 +186,8 @@ describe('a character, and its case, as the regex crate reads them', () => {
     expect(count('x*', '')).toBe(0);
     expect(count('x?', '\n')).toBe(1);
     expect(count(String.raw`\B`, 'a\n')).toBe(0);
-    expect(count(String.raw`\B`, 'a\r')).toBe(1);
+    // ripgrep with `--crlf` names the file for one here, so its list is the longer, never the shorter.
+    expect(count(String.raw`\B`, 'a\r')).toBe(0);
     expect(count('a\n', 'a\n')).toBe(1);
   });
 

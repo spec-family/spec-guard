@@ -174,11 +174,10 @@ describe('readConcurrency', () => {
 });
 
 describe('truncate', () => {
-  it('takes the carriage return off a CRLF line', () => {
-    // The caller slices up to the newline, so CR is the only terminator that
-    // can reach here. Left in, it reaches the terminal and returns the cursor
-    // to column 0, overwriting the line that spec-guard just printed.
-    expect(truncate('const a = Foo;\r')).toBe('const a = Foo;');
+  it('takes the line end off, whichever it is', () => {
+    // A CR left in reaches the terminal and returns the cursor to column 0,
+    // overwriting the line that spec-guard just printed.
+    for (const end of ['\n', '\r\n', '\r', '']) expect(truncate(`const a = Foo;${end}`)).toBe('const a = Foo;');
   });
 
   it('leaves a carriage return that is not at the end alone', () => {
