@@ -1558,6 +1558,45 @@ ran high where they were least measured: `runner.ts` and `text.ts` took 7m35s
 against 15.2 minutes, and `cli.ts` alone 8m18s against 15.1, so the next
 split starts from this run's logs rather than 398fe94's.
 
+### 0.39.0: nothing new survives, and one crash recorded
+
+CI's full run of 3571b95 (run 51286823846), every mutant against
+`mutation-baseline.json`, came out at **99.43% over 19,191 mutants with
+109 survivors and none without coverage**, in shards of 13m30s to 19m52s.
+212 of them were Timeouts of Stryker's hit counter, counted as caught, and
+1 a Timeout of its clock, which is never caught; the 83 that a disable or a
+precise equivalence comment ignores are counted apart. Against 0.38.0's
+run of 5d3e292 (run 51009182056), 99.40% over 19,136, the release has 55
+mutants more, those of round 32's #171. Two runs of this release's branch
+failed before it, each on a mutant whose end depends on which test file
+runs first:
+
+- the run of 4f8f899 (run 51274487242) stopped one on the clock: the close
+  of YAML's `'` string made `""` (`src/comments.ts`), a doubled quote at
+  which the scan never moves. `tests/comments-contracts.test.ts` kills it,
+  but `tests/line-ends.test.ts`, new in #171, ran before it and looped on
+  the sources it makes at random. That file now asks first that every
+  literal opens and closes at a mark;
+- the run of 7d29afa (run 51280910515) lost the worker of one: `index++`
+  made `index--` in `extractReferences` (`src/imports.ts`), a line this
+  release does not change. The walk fails at once on the token before the
+  first, or goes back and forth over an import that opens a file until the
+  heap is full. Some thirty test files cover it, and the one that runs first
+  decides: 0.38.0's run killed it, this one's hit counter stopped it,
+  and `tests/case.test.ts` run alone on it ran out of memory three times
+  in three. No comment can say that, so the baseline holds it, of kind
+  `crash`, which stands for no survivor (spec-core's ADR-0010). The entry
+  stays though this run's `baseline.next.json` leaves it out.
+
+Against the baseline of 0.38.0:
+
+- four mutants it held are gone, all in code #171 replaced: two
+  empty strings in `src/imports.ts`, and `!syntax` and the text of an error
+  in `src/polyglot.ts`. The baseline goes from 104 entries holding 114
+  mutants to 102 holding 111;
+- the 109 survivors, the Timeout of the clock and that crash are the 111
+  the baseline holds.
+
 ### 0.38.0: nothing new, and four entries of the parser's gone
 
 CI's full run of 5d3e292 (run 51009182056), every mutant against

@@ -10,14 +10,26 @@ what to do when upgrading; the family's policy, including how a flag or field
 is deprecated before it goes, is spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
 
-## Unreleased
+## 0.39.0
+
+This release finds code that 0.38.0 took for part of a comment or a string:
+after a lone CR in a line comment, or after U+2028, U+2029 or U+0085 where the
+language ends a line there; after a JavaScript string continued over a CRLF;
+and, for a `using`, below an apostrophe in a C# directive. A passing run can
+turn red where an absence, count or import rule finds such code, where `cites`
+reads a comment it had missed, or where a `min` or an `expected` was met only
+by a `#` comment in a PHP script or by an empty match after a last lone CR.
+Remove what a rule finds or, if your compiler reads it as comment, delete the
+character that ended the comment; do not turn that character into a line end,
+which makes the text after it code.
 
 ### Fixed
 
 - **A JavaScript or TypeScript import is reported on its own line** after a
-  string or a template continued over a line, where it was one line short for
-  each, and in a file with lone CRs, where every CR was missed. A finding
-  shows its own line alone there, not all the text between two LFs.
+  string or a template that a backslash continues over an LF, where it was one
+  line short for each, and in a file with lone CRs, where no CR was counted.
+  There the finding of a text rule shows its own line alone, not all the text
+  between two LFs.
 
 ### Changed
 
@@ -30,7 +42,7 @@ is deprecated before it goes, is spec-core's
   disagree, as those of C, C++, SQL, Starlark (Bazel), YAML and `.jsonc` do,
   only what all of them read as a comment is one, for a rule and for the ids
   `cites` reads (ADR-0006, amended 2026-12-23; the
-  [reference](docs/reference/attributes.md#comments---the-note-about-a-deletion-is-not-the-deletion)
+  [reference](https://github.com/spec-family/spec-guard/blob/main/docs/reference/attributes.md#comments---the-note-about-a-deletion-is-not-the-deletion)
   has the table). TOML, R, GLSL, HLSL and Zig, whose compilers were not all
   found, are read the same way.
   Upgrading: a rule that turns red has found text after a character that ends
@@ -38,36 +50,42 @@ is deprecated before it goes, is spec-core's
   compiler reads that text as comment, delete the character, or start the text
   with a comment mark of its own; do not turn the character into a line end,
   which makes the text code. U+0085, U+2028 and U+2029 do not show in most
-  editors. A file that one compiler's reading leaves open, as `-- it<CR>'s`
-  leaves SQL, is named by `cites` and fails it under `--strict`, and an import
-  rule does the same in a language it reads: remove the code or delete the
-  character. Where the match may stay, raise the `expected`, the `max` or the
-  baseline entry that did not count it. An extension your configuration maps to
-  `hash`, `c-like` or `sql-like` is read as a language whose compilers
-  disagree, so `{ ".tfvars": "hash" }` can turn red where HCL reads a comment.
+  editors. Where the match may stay, raise the `expected`, the `max` or the
+  baseline entry that did not count it. Where the text after the character
+  opens a string or a comment that nothing closes, as in `-- it<CR>'s` in SQL,
+  `cites` names the file, and fails under `--strict`; so does an import rule,
+  in a language it reads. Remove the text or delete the character. An extension
+  your configuration maps to `hash`, `c-like` or `sql-like` is read as a
+  language whose compilers disagree, so `{ ".tfvars": "hash" }` can turn red
+  where HCL reads a comment.
 - **A JavaScript string continued over a CRLF is read to its end.** A `//` in
-  its second line hid the code after it, and an import after it was not read.
-  A `//` in a regular expression after a no-break space, a BOM, a form feed, a
-  vertical tab, U+2028 or U+2029 hid the code after it from the text rules
-  alone: an import there was read. The value of a continued string no longer
-  holds the line end, so a path written over two lines is held to the rules it
-  names.
+  its second line hid the code after it, no import after it was read, and
+  `cites` missed a comment that followed it on its last line. A `//` in a
+  regular expression after a no-break space, a BOM, a form feed, a vertical
+  tab, U+2028 or U+2029 hid the code after it from the text rules alone: an
+  import there was read. The value of a continued string no longer holds the
+  line end, so a path written over two lines is held to the rules it names.
   Upgrading: what a rule finds there was hidden before. Remove it, or raise the
-  number that did not count it.
+  number that did not count it. Correct an id that `cites` now reports.
 - **An apostrophe in a C# directive no longer hides every `using` down to the
-  next apostrophe.** That of `#region it's` opened a character literal that ran
-  that far, and an import rule passed over the `using` between. The literal ends
+  next apostrophe**, or to the end of the file where none follows. That of
+  `#region it's` opened a character literal that ran that far, so an import rule
+  passed over the `using` in it, and `cites` over the comments. The literal ends
   with its line now, or with the next line where a backslash ends the directive.
   The text of a directive and what `#if` leaves out are still read as code, so
-  where a `/*` or a `"` stands there between two apostrophes, 0.38.0 could find
-  the code after it and this release misses it (ADR-0006, known limits). The
-  file has the note that a string was never closed, as one with a single such
-  apostrophe already had, and an import rule over it fails under `--strict`.
-  Upgrading: write the text of the directive without the apostrophe.
+  where a `/*` or a `"` stands there, on a line between those of two
+  apostrophes, 0.38.0 could find the code after it and this release misses it
+  (ADR-0006, known limits). The file has the note that a string was never
+  closed, as one with a single such apostrophe already had, and an import rule
+  over it fails under `--strict`.
+  Upgrading: remove the `using` that a rule finds, or raise the number that did
+  not count it, and correct an id that `cites` now reports. Write the text of
+  the directive without the apostrophe, and the note goes too.
 - **A `#` comment is a comment in a script whose `#!` line runs `php`**, as in
   a `.php` file since 0.36.0.
   Upgrading: a `min` or an `expected` that only such a comment met fails.
-  Lower the number, or name what the code has.
+  Lower the number, or name what the code has. `cites` reads these comments, so
+  an id in one that no document defines fails it: correct the id.
 - **No line follows a last lone CR**, as none follows a last LF, so a regular
   expression that can match nothing, such as `\B`, counts no match there.
   Upgrading: a `min` or an `expected` that counted one fails. Lower it.

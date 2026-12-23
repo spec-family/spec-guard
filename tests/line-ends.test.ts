@@ -71,6 +71,13 @@ describe('what ends a line comment', () => {
     expect(rows.toSorted()).toEqual([...registered().keys()].toSorted());
   });
 
+  // First, since the sources made at random below hold these quotes: a doubled
+  // quote that closes at nothing keeps the scan where it is, and a test's time
+  // limit cannot stop a loop that never yields.
+  it('is looked for in literals that each open and close at a mark', () => {
+    for (const [name, { strings }] of registered()) expect(strings.flatMap(({ open, close }) => [open, close]), name).not.toContain('');
+  });
+
   it.each(READINGS)('is what each of %j reads, in %s', (readings, names) => {
     for (const name of names.split(' ')) {
       const syntax = registered().get(name)!;

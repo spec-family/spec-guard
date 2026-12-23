@@ -596,17 +596,17 @@
   {
    "file": "src/imports.ts",
    "mutator": "StringLiteral",
-   "original": "''",
-   "replacement": "\"Stryker was here!\"",
-   "kind": "unexplained",
-   "count": 2
-  },
-  {
-   "file": "src/imports.ts",
-   "mutator": "StringLiteral",
    "original": "'string'",
    "replacement": "\"\"",
    "kind": "unexplained",
+   "count": 1
+  },
+  {
+   "file": "src/imports.ts",
+   "mutator": "UpdateOperator",
+   "original": "index++",
+   "replacement": "index--",
+   "kind": "crash",
    "count": 1
   },
   {
@@ -670,14 +670,6 @@
    "mutator": "BooleanLiteral",
    "original": "false",
    "replacement": "true",
-   "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/polyglot.ts",
-   "mutator": "ConditionalExpression",
-   "original": "!syntax",
-   "replacement": "false",
    "kind": "unexplained",
    "count": 1
   },
@@ -766,14 +758,6 @@
    "mutator": "StringLiteral",
    "original": "''",
    "replacement": "\"Stryker was here!\"",
-   "kind": "unexplained",
-   "count": 1
-  },
-  {
-   "file": "src/polyglot.ts",
-   "mutator": "StringLiteral",
-   "original": "`no comment syntax for ${language}`",
-   "replacement": "``",
    "kind": "unexplained",
    "count": 1
   },
