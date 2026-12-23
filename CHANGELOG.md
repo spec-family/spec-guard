@@ -59,6 +59,9 @@ is deprecated before it goes, is spec-core's
   a `.php` file since 0.36.0.
   Upgrading: a `min` or an `expected` that only such a comment met fails.
   Lower the number, or name what the code has.
+- **No line follows a last lone CR**, as none follows a last LF, so a regular
+  expression that can match nothing, such as `\B`, counts no match there.
+  Upgrading: a `min` or an `expected` that counted one fails. Lower it.
 
 ## 0.38.0
 
