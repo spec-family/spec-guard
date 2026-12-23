@@ -52,6 +52,7 @@ export interface LineEnds {
   readonly table: Uint8Array;
 }
 
+// Stryker disable next-line BlockStatement: a set that is nothing fails this module as it loads, and with it every test file that imports it, and Stryker reports an error, never a verdict
 function lineEnds(characters: string): LineEnds {
   const table = new Uint8Array(0x202a);
   for (const character of characters) table[character.charCodeAt(0)] = 1;
@@ -89,12 +90,22 @@ const UNICODE = lineEnds(`\n\v\f\r${NEL}${SEPARATORS}`);
  * does not say which of them reads it, and code for one of them is code
  * (ADR-0006, amended 2026-12-23).
  *
- * Made by `readBy` alone, so that `disputed` is what `all` says it is.
+ * Made by `readBy` alone, so that `differ` answers for what `all` holds.
  */
 export interface Readings {
   readonly all: readonly [LineEnds, ...LineEnds[]];
-  /** What ends a line in one reading and not in another, or null where none does: a file without one reads the same in each. */
-  readonly disputed: RegExp | null;
+  /** Whether the source holds a character that ends a line in one reading and not in another. A file without one reads the same in each. */
+  readonly differ: (source: string) => boolean;
+}
+
+/**
+ * Whether the source holds a CR without its LF. `includes` answers for a file
+ * of LFs in a fifth of the time the expression takes, which made a small
+ * language's files a tenth slower to read.
+ */
+function holdsLoneCr(source: string): boolean {
+  // mutation-equivalent next-line StringLiteral `'\r'` -> `""`: the expression beside it answers alone, and slower
+  return source.includes('\r') && /\r(?!\n)/.test(source);
 }
 
 export function readBy(...all: readonly [LineEnds, ...LineEnds[]]): Readings {
@@ -102,7 +113,7 @@ export function readBy(...all: readonly [LineEnds, ...LineEnds[]]): Readings {
   const some = every.filter((character) => !all.every(({ characters }) => characters.includes(character)));
   // Every reading ends a line at the LF of a CRLF, so the CR of one is no
   // question, and a file of them is read once.
-  return { all, disputed: some.length === 0 ? null : new RegExp(some.map((character) => (character === '\r' ? '\\r(?!\\n)' : character)).join('|')) };
+  return { all, differ: (source) => some.some((character) => (character === '\r' ? holdsLoneCr(source) : source.includes(character))) };
 }
 
 /**
@@ -679,6 +690,7 @@ function register(syntax: CommentSyntax, extensions: readonly string[]): void {
  * line ends. The name stays the profile's, and names the profile itself: a
  * project that maps an extension to `hash` has not said which language it is.
  */
+// Stryker disable next-line ArrowFunction: an arrow that returns nothing hands `register` no profile as this module loads, and every test file that imports it fails with it, and Stryker reports an error, never a verdict
 const readAs = (syntax: CommentSyntax, ...readings: Parameters<typeof readBy>): CommentSyntax => ({ ...syntax, readings: readBy(...readings) });
 
 register(JS_LIKE, ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']);
@@ -1304,9 +1316,9 @@ function inBoth(left: readonly CommentRange[], right: readonly CommentRange[]): 
  * file there is, is read once.
  */
 export function lexRanges(source: string, syntax: CommentSyntax): LexResult {
-  const { all: [first, ...others], disputed } = syntax.readings;
+  const { all: [first, ...others], differ } = syntax.readings;
   let result = lexAs(source, syntax, first);
-  if (disputed === null || !disputed.test(source)) return result;
+  if (!differ(source)) return result;
   for (const ends of others) {
     const { comments, strings, unterminated } = lexAs(source, syntax, ends);
     result = { comments: inBoth(result.comments, comments), strings: inBoth(result.strings, strings), unterminated: result.unterminated || unterminated };

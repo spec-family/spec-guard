@@ -642,8 +642,8 @@ text that only some of the compilers call a comment.
 | nothing, or CR, or CR, U+0085, U+2028 and U+2029 | YAML: the npm package `yaml` 2.9.0 (run), js-yaml 5.5.0 (run), and ruamel.yaml 0.19.1 (run) with libyaml, PyYAML, go-yaml, SnakeYAML and YamlDotNet (read) |
 
 **A file is read once, as before**, unless it holds a character that its
-readings differ on. That is asked once a file, by one regular expression, and
-only of a profile with several readings; the CR of a CRLF is no such character.
+readings differ on. That is asked once a file, and only of a profile with
+several readings; the CR of a CRLF is no such character.
 
 **Three more passes were wrong for the same reason**, a line end the lexer had
 of its own, and need no lone CR:
@@ -673,6 +673,6 @@ of its own, and need no lone CR:
   Java comment, an HTML-like comment in JavaScript, and Lua's long brackets.
 
 <!-- @assert-count target="src/comments.ts" symbol="\n" expected="11" reason="an LF is named in the table of line ends, where a CRLF is told from a lone CR, for the #! line and in Lean's character literal, and nowhere else" -->
-<!-- @assert-count target="src/comments.ts" symbol="\r" expected="8" reason="a CR is named in the table of line ends and where a CRLF is told from one, and nowhere else" -->
+<!-- @assert-count target="src/comments.ts" symbol="\r" expected="9" reason="a CR is named in the table of line ends and where a CRLF is told from one, and nowhere else" -->
 <!-- @assert-absence target="src/imports.ts" symbol="\n" reason="what ends a line is ECMASCRIPT's to say, and its number the line table's" -->
 <!-- @assert-absence target="src/imports.ts" symbol="\r" reason="what ends a line is ECMASCRIPT's to say, and its number the line table's" -->

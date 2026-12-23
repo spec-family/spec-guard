@@ -59,19 +59,21 @@ const READINGS: ReadonlyArray<readonly [readings: readonly string[], names: stri
 const NO_LINE_COMMENT =
   '.html .htm .xml .svg .vue .svelte .md .markdown .csproj .fsproj .vbproj .props .targets .slnx .nuspec .resx .xaml .xhtml .xsd .xsl .xslt .plist .wsdl .json .txt .csv .tsv .lock .log .jsonl .ndjson .geojson';
 
-const registered = new Map<string, CommentSyntax>([...REGISTERED.extensions, ...REGISTERED.names, ...[...REGISTERED.interpreters].map(([name, syntax]) => [`#!${name}`, syntax] as const)]);
+// Asked in each test, so that a registry that is not there fails tests and not this file's load.
+const registered = (): Map<string, CommentSyntax> =>
+  new Map([...REGISTERED.extensions, ...REGISTERED.names, ...[...REGISTERED.interpreters].map(([name, syntax]) => [`#!${name}`, syntax] as const)]);
 const nameOf = (character: string): string => Object.entries(ENDS).find(([, end]) => end === character)![0];
 const inOrder = (names: Iterable<string>): string => Object.keys(ENDS).filter((name) => new Set(names).has(name)).join(' ');
 
 describe('what ends a line comment', () => {
   it('is said for every name the table has, once', () => {
     const rows = [...READINGS.flatMap(([, names]) => names.split(' ')), ...NO_LINE_COMMENT.split(' ')];
-    expect(rows.toSorted()).toEqual([...registered.keys()].toSorted());
+    expect(rows.toSorted()).toEqual([...registered().keys()].toSorted());
   });
 
   it.each(READINGS)('is what each of %j reads, in %s', (readings, names) => {
     for (const name of names.split(' ')) {
-      const syntax = registered.get(name)!;
+      const syntax = registered().get(name)!;
       expect(syntax.readings.all.map(({ characters }) => inOrder([...characters].map(nameOf))), name).toEqual(readings);
       // And so the scan reads it: past each character that ends a line for one compiler, there is code.
       const ends = Object.entries(ENDS).filter(([, end]) => {
@@ -83,7 +85,7 @@ describe('what ends a line comment', () => {
   });
 
   it('is not asked of a language without line comments', () => {
-    for (const name of NO_LINE_COMMENT.split(' ')) expect(registered.get(name)!.line, name).toEqual([]);
+    for (const name of NO_LINE_COMMENT.split(' ')) expect(registered().get(name)!.line, name).toEqual([]);
   });
 
   it('is nothing else, in any profile', () => {
@@ -166,8 +168,8 @@ describe('a file the compilers of its language read in two ways', () => {
       get table(): never { throw asked; },
     };
     const syntax = syntaxFor('a.c')!;
-    const { all, disputed } = syntax.readings;
-    const watched: CommentSyntax = { ...syntax, readings: { all: [all[0], trap], disputed } };
+    const { all, differ } = syntax.readings;
+    const watched: CommentSyntax = { ...syntax, readings: { all: [all[0], trap], differ } };
     expect(lexRanges(`// a\r\nb // ${NEL}${LS}\n`, watched).comments).toEqual([[0, 5], [8, 13]]);
     expect(() => lexRanges('// a\rb\n', watched)).toThrow(asked);
   });
@@ -188,10 +190,10 @@ describe('a file the compilers of its language read in two ways', () => {
       for (const [start, end] of ranges) map.fill('#', start, end);
       return map.join('');
     };
-    const several = new Set([...registered.values()].filter(({ readings }) => readings.all.length > 1));
+    const several = new Set([...registered().values()].filter(({ readings }) => readings.all.length > 1));
     expect(several.size).toBeGreaterThan(4);
     for (const syntax of several) {
-      const { all, disputed } = syntax.readings;
+      const { all, differ } = syntax.readings;
       const odd = [...new Set(all.flatMap(({ characters }) => [...characters]))];
       const parts = [...syntax.line.map((open) => `${open} `), ...syntax.block.flat(), ...syntax.strings.map(({ open }) => open), ...odd, '\r\n', 'X', ' ', ': '];
       for (let count = 0; count < COUNT; count += 1) {
@@ -205,8 +207,9 @@ describe('a file the compilers of its language read in two ways', () => {
         const where = `${syntax.name}, seed ${SEED}: ${JSON.stringify(source)}`;
         expect(covered(both.comments, source.length), where).toBe(inAll(({ comments }) => comments));
         expect(covered(both.strings, source.length), where).toBe(inAll(({ strings }) => strings));
+        expect([...both.comments, ...both.strings].every(([start, end]) => start < end), where).toBe(true);
         expect(both.unterminated, where).toBe(alone.some(({ unterminated }) => unterminated));
-        if (!disputed!.test(source)) for (const result of alone) expect(result, where).toEqual(alone[0]);
+        if (!differ(source)) for (const result of alone) expect(result, where).toEqual(alone[0]);
       }
     }
   });
@@ -324,5 +327,6 @@ describe('C#, whose lines NEL ends too', () => {
   it("reads a using below an apostrophe in a directive's text, which opens no character past its line", () => {
     for (const end of ['\n', '\r', '\r\n', ENDS.NEL]) expect(uses(`#region it's${end}using B;${end}#endregion it's`)).toEqual(['B']);
     expect(uses("using B;\nclass C { char d = '\\''; char e = '\"'; }\n")).toEqual(['B']);
+    expect(code('a.cs', "char d = '\\''; // Legacy")).toBe("char d = '\\''; ");
   });
 });

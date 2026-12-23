@@ -121,8 +121,8 @@ if (cr) {
       if (was === null || is === null || was.name !== is.name) continue;
       const source = (await fs.readFile(file, 'utf8').catch(() => '')).replaceAll('\r\n', '\n');
       if (source.length > 20 * 1024 * 1024) continue;
-      const { all, disputed } = is.readings;
-      if (disputed?.test(source)) {
+      const { all, differ } = is.readings;
+      if (differ(source)) {
         skipped += 1;
         continue;
       }

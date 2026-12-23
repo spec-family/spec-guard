@@ -161,7 +161,8 @@ export function tokenize(source: string): TokenizeResult {
   let index = 0;
   // The line of the last token, moved on by the next: each token starts after
   // the one before it, and a search of the table for every token more than
-  // doubled the time this takes.
+  // doubled the time this takes. Moved on in the loop itself: in a function
+  // that each token called, it made one run in two a quarter slower.
   const starts = lineStarts(source);
   // Past every token, so that the walk below ends at a number on the last line.
   starts.push(source.length + 1);
@@ -175,10 +176,6 @@ export function tokenize(source: string): TokenizeResult {
   // fails here, where a loop without an end would hang the run.
   let last = -1;
 
-  const push = (type: TokenType, value: string, at: number): void => {
-    while (starts[line]! <= at) line += 1;
-    tokens.push({ type, value, line, column: at - starts[line - 1]! + 1 });
-  };
   const previous = (): Token | undefined => tokens[tokens.length - 1];
   // Where the word that goes on at `from` ends, read in one step. A walk a
   // character at a time stopped only where its test failed, and one stepped
@@ -232,7 +229,11 @@ export function tokenize(source: string): TokenizeResult {
     const char = source[index] as string;
     const next = source[index + 1];
 
-    if (/\s/.test(char)) {
+    // The space is asked for by itself, being what most white space is: the
+    // expression alone, asked of every line end too, made this 10% slower.
+    // mutation-equivalent next-line ConditionalExpression `char === ' '` -> `false`: a space is white space to the expression beside it
+    // mutation-equivalent next-line StringLiteral `' '` -> `""`: a space is white space to the expression beside it, and no character is empty
+    if (char === ' ' || /\s/.test(char)) {
       index += 1;
       continue;
     }
@@ -251,6 +252,10 @@ export function tokenize(source: string): TokenizeResult {
       index = end + 2;
       continue;
     }
+
+    // Every token below starts here.
+    while (starts[line]! <= index) line += 1;
+    const column = index - starts[line - 1]! + 1;
 
     if (char === '/' && regexAllowed(next)) {
       let scan = index + 1;
@@ -277,7 +282,7 @@ export function tokenize(source: string): TokenizeResult {
         break;
       }
       scan = wordEnd(scan);
-      push('punct', 'regex', index);
+      tokens.push({ type: 'punct', value: 'regex', line, column });
       index = scan;
       continue;
     }
@@ -300,7 +305,7 @@ export function tokenize(source: string): TokenizeResult {
         desynced = true;
         break;
       }
-      push('string', value, start);
+      tokens.push({ type: 'string', value, line, column });
       continue;
     }
 
@@ -334,7 +339,7 @@ export function tokenize(source: string): TokenizeResult {
       if (substituted) {
         templateStack.push(braceDepth);
         braceDepth += 1;
-        push('template', '', index);
+        tokens.push({ type: 'template', value: '', line, column });
         index = scan + 2;
         continue;
       }
@@ -343,7 +348,7 @@ export function tokenize(source: string): TokenizeResult {
         break;
       }
       // A template with no substitutions is usable as a specifier.
-      push('string', value, index);
+      tokens.push({ type: 'string', value, line, column });
       index = scan;
       continue;
     }
@@ -393,14 +398,14 @@ export function tokenize(source: string): TokenizeResult {
       // would push a token a pass, for ever, where the check at the head of
       // the loop now fails it.
       const scan = wordEnd(index + 1);
-      push('word', source.slice(index, scan), index);
+      tokens.push({ type: 'word', value: source.slice(index, scan), line, column });
       index = scan;
       continue;
     }
 
     if (char === '{') braceDepth += 1;
     if (char === '}') braceDepth -= 1;
-    push('punct', char, index);
+    tokens.push({ type: 'punct', value: char, line, column });
     index += 1;
   }
 

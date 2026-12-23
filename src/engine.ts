@@ -191,14 +191,11 @@ export function escapeRegExp(value: string): string {
 /**
  * Trims a line to snippet length, and takes the line terminator off it.
  *
- * The terminator is a lone CR, not a newline: the caller slices up to the
- * `\n`, so on a CRLF file the carriage return is the one byte that survives.
- * This used to strip `\r?\n$`, which cannot match anything the caller passes -
- * so every snippet from a Windows-authored file carried a CR into the report,
- * where it returns the terminal cursor to column 0 and overwrites the line.
+ * A CR left on it, of a CRLF or alone, returns the terminal's cursor to column
+ * 0, and what is printed next overwrites the line.
  */
 export function truncate(value: string): string {
-  const trimmed = value.replace(/\r?\n$|\r$/, '');
+  const trimmed = value.replace(/[\r\n]+$/, '');
   return trimmed.length > MAX_SNIPPET_LENGTH ? `${trimmed.slice(0, MAX_SNIPPET_LENGTH)}${CUT_MARK}` : trimmed;
 }
 
