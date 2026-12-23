@@ -31,29 +31,38 @@ is deprecated before it goes, is spec-core's
   only what all of them read as a comment is one, for a rule and for the ids
   `cites` reads (ADR-0006, amended 2026-12-23; the
   [reference](docs/reference/attributes.md#comments---the-note-about-a-deletion-is-not-the-deletion)
-  has the table).
+  has the table). TOML, R, GLSL, HLSL and Zig, whose compilers were not all
+  found, are read the same way.
   Upgrading: a rule that turns red has found text after a character that ends
   the comment for one of the language's compilers. Remove the code. If your
   compiler reads that text as comment, delete the character, or start the text
   with a comment mark of its own; do not turn the character into a line end,
   which makes the text code. U+0085, U+2028 and U+2029 do not show in most
-  editors. Where the match may stay, raise the `expected`, the `max` or the
+  editors. A file that one compiler's reading leaves open, as `-- it<CR>'s`
+  leaves SQL, is named by `cites` and fails it under `--strict`, and an import
+  rule does the same in a language it reads: remove the code or delete the
+  character. Where the match may stay, raise the `expected`, the `max` or the
   baseline entry that did not count it. An extension your configuration maps to
   `hash`, `c-like` or `sql-like` is read as a language whose compilers
   disagree, so `{ ".tfvars": "hash" }` can turn red where HCL reads a comment.
 - **A JavaScript string continued over a CRLF is read to its end.** A `//` in
   its second line hid the code after it, and an import after it was not read.
-  The same goes for a regular expression after a no-break space, a BOM, a form
-  feed, a vertical tab, U+2028 or U+2029, whose `//` opened a comment. The
-  value of a continued string no longer holds the line end, so a path written
-  over two lines is held to the rules it names.
+  A `//` in a regular expression after a no-break space, a BOM, a form feed, a
+  vertical tab, U+2028 or U+2029 hid the code after it from the text rules
+  alone: an import there was read. The value of a continued string no longer
+  holds the line end, so a path written over two lines is held to the rules it
+  names.
   Upgrading: what a rule finds there was hidden before. Remove it, or raise the
   number that did not count it.
-- **An apostrophe in a C# directive hides no `using`.** That of `#region it's`
-  opened a character literal that ran to the next apostrophe, and an import
-  rule passed over the `using` between. The file has the note that a string
-  was never closed, as one with a single such apostrophe already had, and an
-  import rule over it fails under `--strict`.
+- **An apostrophe in a C# directive no longer hides every `using` down to the
+  next apostrophe.** That of `#region it's` opened a character literal that ran
+  that far, and an import rule passed over the `using` between. The literal ends
+  with its line now, or with the next line where a backslash ends the directive.
+  The text of a directive and what `#if` leaves out are still read as code, so
+  where a `/*` or a `"` stands there between two apostrophes, 0.38.0 could find
+  the code after it and this release misses it (ADR-0006, known limits). The
+  file has the note that a string was never closed, as one with a single such
+  apostrophe already had, and an import rule over it fails under `--strict`.
   Upgrading: write the text of the directive without the apostrophe.
 - **A `#` comment is a comment in a script whose `#!` line runs `php`**, as in
   a `.php` file since 0.36.0.

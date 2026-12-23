@@ -164,7 +164,8 @@ export function tokenize(source: string): TokenizeResult {
   // doubled the time this takes. Moved on in the loop itself: in a function
   // that each token called, it made one run in two a quarter slower.
   const starts = lineStarts(source);
-  // Past every token, so that the walk below ends at a number on the last line.
+  // For speed: without this entry the walk below reads past the table's end on
+  // the last line, and gives the same answer.
   starts.push(source.length + 1);
   let line = 1;
   // Brace depth at each open `${`, so the matching `}` returns to the template.

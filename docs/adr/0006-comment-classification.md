@@ -680,6 +680,12 @@ has three, 197%.
 - Misread as before: a heredoc in a shell or Ruby script, a `//` comment of C
   continued by a backslash, a YAML block scalar, a Unicode escape for LF in a
   Java comment, an HTML-like comment in JavaScript, and Lua's long brackets.
+- The text of a C# directive, and what `#if` leaves out, is read as code. A
+  `/*` there makes a comment of what follows, up to the next `*/`, and a `"`
+  hides a `using` from an import rule, up to the next `"`. An apostrophe hides
+  a `using` on the next line where a backslash ends its own. 0.38.0 misread
+  all three too, but took a `/*` or a `"` between two apostrophes for part of a
+  character literal, and could find the code after it.
 
 <!-- @assert-count target="src/comments.ts" symbol="\n" expected="11" reason="an LF is named in the table of line ends, where a CRLF is told from a lone CR, for the #! line and in Lean's character literal, and nowhere else" -->
 <!-- @assert-count target="src/comments.ts" symbol="\r" expected="9" reason="a CR is named in the table of line ends and where a CRLF is told from one, and nowhere else" -->
