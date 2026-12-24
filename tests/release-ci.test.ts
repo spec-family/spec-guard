@@ -1,8 +1,8 @@
 /**
  * A release publishes only a commit that main's CI passed on, every leg.
  *
- * A pull request runs three of the matrix's twelve legs (spec-core's ADR-0008,
- * amended 2026-11-12), and a tag push runs no CI. A push to main runs all
+ * A pull request runs four of the matrix's twelve legs (spec-core's ADR-0008,
+ * amended 2026-12-24), and a tag push runs no CI. A push to main runs all
  * twelve, and no later push ends that run, so the release's `ci` job reads
  * main's run of the commit it publishes rather than running the matrix again,
  * and nothing is packed or staged unless that run passed (ADR-0019, amended
@@ -89,8 +89,8 @@ function legs(event: string): string[] {
 }
 
 describe("the matrix's legs", () => {
-  it('are three for a pull request: the floor and the current release on the gates\' image, and the floor on Windows', () => {
-    expect(legs('pull_request')).toEqual(['ubuntu-24.04, node 22', 'ubuntu-24.04, node 26', 'windows-2025-vs2026, node 22']);
+  it('are four for a pull request: the floor and the current release on the gates\' image, and the floor on Windows and on macOS', () => {
+    expect(legs('pull_request')).toEqual(['ubuntu-24.04, node 22', 'ubuntu-24.04, node 26', 'windows-2025, node 22', 'macos-26, node 22']);
   });
 
   // A push to main runs them all, and so does a run by hand: the release
