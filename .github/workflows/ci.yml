@@ -35,22 +35,21 @@ jobs:
         # 22 is the floor package.json promises, 24 the active LTS, 26 the
         # current release and the next LTS: a break there is news before it is
         # an incident.
-        # Each image by the label that is its alone, never `-latest`, which
-        # GitHub moves (tests/runner-images.test.ts). Windows and macOS are what
-        # their `-latest` gave on 2026-10-07. Both Ubuntu images, because
-        # `ubuntu-latest` hands a user's job either from 2026-10-19 and the
-        # suite runs the image's bash. spec-core's ADR-0008 has the steps
-        # that move one.
-        os: [ubuntu-24.04, ubuntu-26.04, windows-2025-vs2026, macos-26]
+        # Each image by a label that names its system's release, never
+        # `-latest`, which GitHub moves (tests/runner-images.test.ts). Windows
+        # and macOS are what their `-latest` gave on 2026-10-07. Both Ubuntu
+        # images, because `ubuntu-latest` hands a user's job either from
+        # 2026-10-19 and the suite runs the image's bash. spec-core's ADR-0008
+        # has the steps that move one.
+        os: [ubuntu-24.04, ubuntu-26.04, windows-2025, macos-26]
         node: ['22', '24', '26']
-        # A pull request runs three of the twelve legs: the floor and the current
-        # release on the gates' image, and the floor on Windows. macOS, whose
-        # hosted runners GitHub could not always supply (2026-11-12), runs on
-        # main only. A push to main and a manual run run them all, and the
-        # release reads main's run of the commit it stages, so every leg
-        # still passes before a version is staged.
-        # spec-core's ADR-0008, amended 2026-11-12, says why.
-        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-26.04"},{"node":"24"},{"os":"windows-2025-vs2026","node":"26"},{"os":"macos-26"}]' || '[]') }}
+        # A pull request runs four of the twelve legs: the floor and the current
+        # release on the gates' image, and the floor on Windows and on macOS.
+        # A push to main and a manual run run them all, and the release reads
+        # main's run of the commit it stages, so every leg still passes before a
+        # version is staged. spec-core's ADR-0008, amended 2026-11-12 and
+        # 2026-12-24, says why, and when the macOS leg goes again.
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-26.04"},{"node":"24"},{"os":"windows-2025","node":"26"},{"os":"macos-26","node":"26"}]' || '[]') }}
 
     steps:
       # Pinned to a commit, with the tag beside it, because a tag can be moved

@@ -21,11 +21,12 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '..');
 
 /**
- * The labels that each name one image, read from the table in
- * actions/runner-images on 2026-10-07. `windows-2025` is not among them: it
- * is the label that moved to the Visual Studio 2026 image in June.
+ * The labels a job may ask for, each naming one release of a system, read
+ * from the table in actions/runner-images on 2026-10-07. `windows-2025` took
+ * the place of `windows-2025-vs2026` on 2026-12-24: GitHub is retiring the
+ * longer label (actions/runner-images issue 15373).
  */
-const IMAGES: readonly string[] = ['ubuntu-24.04', 'ubuntu-26.04', 'windows-2025-vs2026', 'macos-26'];
+const IMAGES: readonly string[] = ['ubuntu-24.04', 'ubuntu-26.04', 'windows-2025', 'macos-26'];
 
 /**
  * Where every job but the suite's matrix runs: the image the mutation runs' timings
@@ -100,8 +101,8 @@ describe('the image a job runs on', () => {
   });
 
   it.each([
-    // The label that moved in June 2026, and an image nothing here was measured on.
-    ['    runs-on: windows-2025', 1],
+    // The label GitHub is retiring, and an image nothing here was measured on.
+    ['    runs-on: windows-2025-vs2026', 1],
     ['    runs-on: ubuntu-22.04', 1],
     ['    runs-on: [self-hosted, linux]', 2],
     // An expression other than the matrix's names nothing this file can read.
@@ -112,7 +113,7 @@ describe('the image a job runs on', () => {
 
   it.each([
     ['    runs-on: ubuntu-24.04', 1],
-    ['        os: [ubuntu-24.04, ubuntu-26.04, windows-2025-vs2026, macos-26]', 4],
+    ['        os: [ubuntu-24.04, ubuntu-26.04, windows-2025, macos-26]', 4],
     ['    runs-on: ubuntu-24.04 # what ubuntu-latest was until 2026-10-19', 1],
   ])('is in order as %j names it', (text, count) => {
     expect(faults(text)).toEqual(Array.from({ length: count }, () => null));
