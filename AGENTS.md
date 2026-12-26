@@ -162,9 +162,12 @@ Versions follow spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md):
 before 1.0, a minor for anything that can turn a passing run red or change what
 a script reads, a patch for what reports less, crashes, performance and
-documentation. A change a user can see gets a `CHANGELOG.md` entry under
-`## Unreleased`, a sentence or two with an `Upgrading:` line under **Changed**,
-and an ADR amendment where the ADR records the behaviour.
+documentation. A security fix is the exception: a patch of the latest minor,
+even where a run that passed then fails, whose entry ends with an `Upgrading:`
+line that says what can now fail. A change a user can see gets a
+`CHANGELOG.md` entry under `## Unreleased`, a sentence or two with an
+`Upgrading:` line under **Changed**, and an ADR amendment where the ADR records
+the behaviour.
 
 A release ([ADR-0019](docs/adr/0019-releases-are-staged-by-ci.md)):
 

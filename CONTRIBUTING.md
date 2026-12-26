@@ -224,6 +224,9 @@ a run: a minor for anything that can turn a passing run red or change what a
 script reads, a patch for what reports less, crashes, performance and
 documentation (spec-core's
 [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md)).
+A security fix is the exception: it goes out as a patch of the latest minor even
+where a run that passed then fails, and its entry ends with an `Upgrading:` line
+that says what can now fail.
 
 1. **Merge the pull requests** the release carries, each with its `CHANGELOG.md`
    entries under `## Unreleased`.
