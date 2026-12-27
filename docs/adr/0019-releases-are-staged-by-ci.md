@@ -38,7 +38,7 @@ its secrets. `prepublishOnly` refuses `npm publish` anywhere but GitHub Actions.
 
 Releases are batched: one per round of work, carrying everything the round
 merged. The version is decided by spec-core's
-[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md):
+[ADR-0009](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0009-versions-before-1-0.md):
 a minor for anything that can turn a passing run red or change what a script
 reads, a patch for what reports less, crashes, performance and documentation.
 
@@ -208,7 +208,7 @@ a dry run goes, which is not as far as signing or uploading.
 published from the repository `spec-family/spec-guard`: that day the family
 moved to a GitHub organization and an npm scope of its own, and its versions
 go on under the new names (spec-core's
-[ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md#names),
+[ADR-0005](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0005-the-family-contract.md#names),
 amended 2026-10-26). 0.1.0 to 0.29.0 were published as
 `@descent-vtt/spec-guard` from `DescentVTT/spec-guard`, and keep that name
 on the registry. The new package has a trusted publisher of its own on
@@ -372,7 +372,7 @@ commit's mutants through `mutation.yml` and spec-core's workflow, after
 `check`, since the run installs and runs the commit's code, and `verify`
 needs it: nothing is packed from a commit with an undetected mutant
 `mutation-baseline.json` does not hold (spec-core's
-[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[ADR-0010](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0010-the-family-mutation-gate.md);
 [ADR-0003](0003-mutation-testing.md), amended 2026-12-06).
 
 "Before the tag: main's full sweep" above waited for a sweep that main no

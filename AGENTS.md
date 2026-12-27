@@ -2,8 +2,12 @@
 
 Working agreements for this repository. Short on purpose: the ADRs in
 `docs/adr/` carry the reasoning, `CONTRIBUTING.md` carries the map, and
-spec-core's [ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)
-is the contract every spec-* tool keeps.
+spec-core's rules on
+[how a tool runs](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-runs.md),
+[what it writes](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-output.md),
+[documents and their status](https://github.com/spec-family/spec-core/blob/main/docs/rules/document-status.md) and
+[names, documents and releases](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md)
+are the contract every spec-* tool keeps.
 
 spec-guard holds a codebase to what its Markdown says about it: the claims
 specs, ADRs, READMEs and agent instructions make about the code become
@@ -68,7 +72,7 @@ executes: say so in the pull request.
 
 **Mutation testing runs only in GitHub Actions**, through the family's gate
 (spec-core's
-[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[rules for the mutation gate](https://github.com/spec-family/spec-core/blob/main/docs/rules/mutation-gate.md);
 [ADR-0003](docs/adr/0003-mutation-testing.md), amended 2026-12-06). A pull
 request runs the mutants of the lines it changes (the `mutation` job in
 `ci.yml`, which `all green` requires) and fails on one that no test detects
@@ -77,7 +81,8 @@ hit counter, a mutant that looped, is caught.
 A stop on time alone is no verdict yet: the shard reruns it alone, with
 every limit four times wider (`MUTATION_LIMIT_FACTOR`, which
 `vitest.mutation.config.ts` multiplies its bounds by), and the rerun's
-result is the mutant's (spec-core's ADR-0010, 2026-12-12).
+result is the mutant's (spec-core's
+[stops-on-time-are-rerun](https://github.com/spec-family/spec-core/blob/main/docs/rules/mutation-gate.md#stops-on-time-are-rerun)).
 Every mutant runs weekly and
 before each release (`mutation.yml`) against `mutation-baseline.json`, and
 fails on one the record does not hold. Do not run Stryker locally. For new or
@@ -105,9 +110,9 @@ second added to the suite is a second for each of those in every run.
 Vitest is on 5. ADR-0003 held it on 4 while Stryker's runner ran no test
 against a mutant on 5, and its amendment of 2026-11-09 lifts the hold:
 Stryker 10.1.1 reads vitest 5, and this repository's full sweep on 5 met
-spec-core's
-[ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md)
-conditions. The order keeps its own record of the file that failed last
+the conditions that spec-core had set for it
+([ADR-0008 as it was then](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0008-toolchain.md#amended-2026-10-07-vitest-is-held-on-4-until-strykers-runner-reads-5)).
+The order keeps its own record of the file that failed last
 (`lastRun`), as vitest 5's cache does not, and the workers of a run share
 it through a file in the sandbox, as they shared vitest 4's cache.
 
@@ -120,16 +125,17 @@ bare `npx <name>`: before `npm ci` that fetches whatever the registry has
 under the name. `.npmrc` has npm stop there instead, and `tests/npm.test.ts`
 holds both. One of the family's own tools takes its package's full name
 (spec-core's
-[ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md#names),
-Names).
+[full-package-names](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#full-package-names)).
 
 Every job names the image it runs on, never a `-latest` label, which GitHub
 moves: the suite's matrix runs Ubuntu 24.04 and 26.04, and coverage, the
 mutation runs and the release stay on `ubuntu-24.04`, where their numbers were
 measured. `tests/runner-images.test.ts` fails a label that names no image
-and a gate that leaves its own, and spec-core's
-[ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md)
-has the labels and the steps that move an image.
+and a gate that leaves its own. spec-core's
+[runner-images-named](https://github.com/spec-family/spec-core/blob/main/docs/rules/tests-and-toolchain.md#runner-images-named)
+has the labels, and
+[image-moves-on-purpose](https://github.com/spec-family/spec-core/blob/main/docs/rules/tests-and-toolchain.md#image-moves-on-purpose)
+the steps that move one in the matrix.
 
 ## Testing
 
@@ -159,7 +165,7 @@ has the labels and the steps that move an image.
 ## Versions and releases
 
 Versions follow spec-core's
-[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md):
+[version-says-what-changes](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#version-says-what-changes):
 before 1.0, a minor for anything that can turn a passing run red or change what
 a script reads, a patch for what reports less, crashes, performance and
 documentation. A security fix is the exception: a patch of the latest minor,

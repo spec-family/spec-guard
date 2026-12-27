@@ -2338,7 +2338,7 @@ spec-harness, which sweep a pull request in full. Two things changed.
   and every other.
 
 Lifting the pin is the family's decision and has one procedure, in
-[spec-core's ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md)
+[spec-core's ADR-0008](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0008-toolchain.md)
 (amended 2026-10-07): the runner's fixed release and vitest 5 together, on
 spec-core first, accepted on its sweep and on a count of covered mutants
 that ran no test, never on a version number. That ADR also records what
@@ -3017,7 +3017,7 @@ test's suites and name with ` > ` where it finds vitest 5 or later, which is
 what #6210 asked for. Pull request 85 brought both packages to 10.1.1 here
 (the amendment of 2026-11-08). spec-core took vitest 5 first, by the
 procedure in its
-[ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md)
+[ADR-0008](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0008-toolchain.md)
 (amended 2026-11-08 and 2026-11-09), and this is that procedure's step 4
 here.
 
@@ -3170,9 +3170,9 @@ none, where on vitest 4 it read the cache file every worker rewrote after
 each run. Static mutants run last in each shard, after the timeouts, so
 mostly on such workers. spec-core found it in an experiment and took the
 fix first (its
-[ADR-0007](https://github.com/spec-family/spec-core/blob/main/docs/adr/0007-verification.md),
+[ADR-0007](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0007-verification.md),
 the entry of 2026-11-12, and
-[ADR-0008](https://github.com/spec-family/spec-core/blob/main/docs/adr/0008-toolchain.md),
+[ADR-0008](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0008-toolchain.md),
 amended 2026-11-12): its static mutants' tests before their kills came to
 23,734 to 29,259 in main's seven sweeps with the record in memory alone,
 against 11,731 to 17,936 on vitest 4, and with the record shared 17,664 in
@@ -3228,7 +3228,7 @@ the branch with `full`:
 
 The sweeps and their `break` are gone. spec-guard runs the family's gate,
 which spec-core's
-[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md)
+[ADR-0010](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0010-the-family-mutation-gate.md)
 records for the five repositories. A score gates the whole tree, so a pull
 request that left new survivors passed while the total stayed above 97: in
 round 29 this repository had 25 new ones before a release.
@@ -3305,7 +3305,7 @@ these take its place.
 ## Amended 2026-12-12: a stop on time alone is rerun before it counts
 
 spec-core's
-[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md)
+[ADR-0010](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0010-the-family-mutation-gate.md)
 (2026-12-12) takes dev-method 1.8.0's rule. A mutant that a full run or a
 pull request's gate ends on Stryker's clock is no verdict yet. Each shard
 reruns it alone, in the same instrumented code, with every limit four
