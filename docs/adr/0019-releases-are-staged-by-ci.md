@@ -42,6 +42,12 @@ merged. The version is decided by spec-core's
 a minor for anything that can turn a passing run red or change what a script
 reads, a patch for what reports less, crashes, performance and documentation.
 
+*Amended 2026-12-24.* A security fix is the exception, as ADR-0009 of
+spec-core has it since that day: it goes out as a patch of the latest minor even
+where a run that passed then fails, and its entry ends with an `Upgrading:` line
+that says what can now fail. So a patch can turn a passing run red for a
+security fix, and for nothing else.
+
 ### Before the tag: main's full sweep
 
 A pull request's mutation run is incremental, and a verdict built on a cache is
