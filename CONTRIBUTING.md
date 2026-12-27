@@ -29,7 +29,7 @@ CI also runs two commands against the build:
 
 ```bash
 node ./bin/spec-guard.js prove  # every rule in this repository's specs is shown a violation of itself
-node ./bin/spec-guard.js cites  # every ADR a comment in the code cites exists and is in force
+npm run cites                   # every ADR a comment in our own code cites exists and is in force
 ```
 
 The test suite runs every assertion case against **both** engines and asserts

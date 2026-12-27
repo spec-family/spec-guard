@@ -63,7 +63,7 @@ npm test           # vitest
 npm run build      # tsc -> dist/, which the selfcheck runs
 npm run selfcheck  # spec-guard executes this repository's own specs
 node ./bin/spec-guard.js prove  # CI: every rule is seen to fail
-node ./bin/spec-guard.js cites  # CI: every ADR the code's comments cite is in force
+npm run cites      # CI: every ADR our own code's comments cite is in force
 ```
 
 The selfcheck reads the specs `package.json` names, `docs/**/*.md` and
