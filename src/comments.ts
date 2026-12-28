@@ -672,7 +672,7 @@ const BY_NAME = new Map<string, CommentSyntax>();
  * The first two share a failure mode - a mutation inside the callback, or a row
  * emptied to `[]`, makes this module throw while it is loading, and a mutant
  * that stops a module loading produces no test results at all, which the
- * mutation runner reads as "no test killed it". Twenty such mutants have sat in
+ * mutation runner then read as "no test killed it". Twenty such mutants sat in
  * this table across the two earlier shapes, looking like untested code while
  * the suite caught every one of them.
  *

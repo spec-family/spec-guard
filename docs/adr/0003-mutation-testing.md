@@ -795,7 +795,15 @@ fifty-six are killed**. `scripts/mutation-regex.mjs` writes each into the real
 file, refuses to count one whose literal does not appear exactly once, and
 restores the source.
 
-<!-- @assert-present file="scripts/mutation-regex.mjs" reason="static mutants are verified by hand, not by a sweep; this is the hand" -->
+*Amended 2026-12-28*: a static mutant's verdict is the gate's now, as every
+mutant's is, and does not wait for a replay by hand. The gate runs on GitHub's
+runners and not on a machine in use, and it lists a kill on a test's own clock
+as unconfirmed (the amendment of 2026-12-12). Since its 10.1, Stryker reports a
+mutant that stops a test file loading as an error and not as a survivor, and the
+gate fails on an error. The script stays, for whoever changes one of these
+patterns and wants its mutants replayed before the pull request.
+
+<!-- @assert-present file="scripts/mutation-regex.mjs" reason="it replays the regex mutants of the reader of a spec before a pull request; their verdict is the gate's" -->
 
 The eleven were not all missing tests. Two were, in the plain sense: the
 indent and space allowances in the label and heading patterns had no input

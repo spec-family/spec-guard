@@ -101,8 +101,8 @@ that only matters when a second statement follows, a type-only test that marks
 `import A, { B } from 'x'` type-only when loosened, a comment check that opens a
 block comment on `2*3`. All 29 are now tested and all 29 die. All of it is in
 ADR-0003, including a Stryker limitation found on the way: a mutant that stops a
-test file *loading* is reported as survived even though the suite is in fact
-killing it.
+test file *loading* was reported as survived even though the suite was in fact
+killing it. Since its 10.1, Stryker reports such a mutant as an error.
 
 ### How CI runs it
 
@@ -182,9 +182,13 @@ measurement.
 A change's own mutants are checked by hand before its pull request: write each
 likely mutation into the source, run the test files that cover it, watch one
 fail, and restore the source (`git diff` shows only the intended change
-afterwards). A test file that fails to load counts as a survivor. The pull
-request's gate then runs every mutant of the lines it changed, and the weekly
-and pre-release full runs read the rest.
+afterwards). A test file that fails to load is no kill: where no test fails,
+Stryker reports the mutant as an error, and the gate fails on it. Such a mutant
+gets a test that loads the smallest thing that still meets it and fails in its
+body, or a disable with its reason where no test can do that (spec-core's
+[load-failure-gets-a-test](https://github.com/spec-family/spec-core/blob/main/docs/rules/mutation-gate.md#load-failure-gets-a-test)).
+The pull request's gate then runs every mutant of the lines it changed, and the
+weekly and pre-release full runs read the rest.
 
 Two scripts do that replay for a whole class of mutant, each in a copy of the
 tree under `reports/`, so the tree itself is never patched.
@@ -212,7 +216,8 @@ silent about the machinery underneath it, and the excuse that let the tokenizer
 sit at 73% for three releases because "that kind of code carries more equivalent
 mutants" sounded like judgement rather than an unchecked assumption - along with
 the real bugs that chasing the gate uncovered, and a class of mutant the runner
-reports as survived while the suite is in fact killing it.
+reported as survived, until Stryker 10.1, while the suite was in fact killing
+it.
 
 ## Releasing
 
