@@ -8,8 +8,8 @@
  * local sweep of the status reader's patterns once reported 100% over eleven
  * mutants CI then found alive. ADR-0003 has the whole account.
  *
- * So these are not left to a sweep. weapon-regex at mutation level 1 - the
- * generator and the level Stryker's regex mutator uses - produces each mutant;
+ * So these are not left to a local sweep. weapon-regex at mutation level 1, the
+ * generator and the level Stryker's regex mutator uses, produces each mutant;
  * this writes it into a copy of the tree under reports/regex, runs there only
  * the suites that read a spec, and leaves the tree itself as it was. A mutant
  * is killed when a test fails on it: the suite has to pass on the copy first,

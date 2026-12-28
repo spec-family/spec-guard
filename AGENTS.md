@@ -88,7 +88,11 @@ before each release (`mutation.yml`) against `mutation-baseline.json`, and
 fails on one the record does not hold. Do not run Stryker locally. For new or
 changed code, replay its likely mutants by hand: write the mutation into the
 source, run the test files that cover it, watch one fail, restore the source.
-A test file that fails to load counts as a survivor. An equivalent mutant gets
+A test file that fails to load is no kill: where no test fails, Stryker reports
+the mutant as an error, and the gate fails on it. Such a mutant gets a test of
+its own (spec-core's
+[load-failure-gets-a-test](https://github.com/spec-family/spec-core/blob/main/docs/rules/mutation-gate.md#load-failure-gets-a-test)).
+An equivalent mutant gets
 `` // mutation-equivalent next-line <Mutator> `<original>` -> `<replacement>`: <reason> ``
 right above its line, one comment a mutant; a `// Stryker disable next-line
 <Mutator>: <reason>` names one mutator and stands alone right above its line
