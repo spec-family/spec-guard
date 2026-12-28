@@ -185,7 +185,7 @@ fail, and restore the source (`git diff` shows only the intended change
 afterwards). A test file that fails to load is no kill: where no test fails,
 Stryker reports the mutant as an error, and the gate fails on it. Such a mutant
 gets a test that loads the smallest thing that still meets it and fails in its
-body (spec-core's
+body, or a disable with its reason where no test can do that (spec-core's
 [load-failure-gets-a-test](https://github.com/spec-family/spec-core/blob/main/docs/rules/mutation-gate.md#load-failure-gets-a-test)).
 The pull request's gate then runs every mutant of the lines it changed, and the
 weekly and pre-release full runs read the rest.
