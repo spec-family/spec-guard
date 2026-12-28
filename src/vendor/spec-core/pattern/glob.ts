@@ -5,7 +5,7 @@
  * The syntax is the part people type: `*`, `**`, `?`, `[abc]`, `[!a-z]`,
  * `{a,b}`, and `\` to escape. What differs between the tools is not the
  * syntax but what a pattern is matched against, and those differences are
- * deliberate, so each has a name (docs/adr/0003-glob-dialects.md):
+ * deliberate, so each has a name ([[dialect-is-named]]):
  *
  * - `path` - the whole repository-relative path, anchored at the root. A
  *   pattern with no glob syntax names a file, a directory, or either, as the

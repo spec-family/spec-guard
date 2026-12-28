@@ -74,7 +74,7 @@ export function scanMarkdown(source: string): MarkdownScan {
   // reads headings, so those two are made now. The rest is made the first
   // time it is read: most callers read one or two of links, list items and
   // the directives mask, and making all of them for every document was most
-  // of what a spec-guard query spent (ADR-0004).
+  // of what a spec-guard query spent ([[made-when-first-read]]).
   const structure = maskRanges(text, ranges.structure);
   const prose = maskRanges(text, ranges.prose);
   const directives = once(() => maskRanges(text, ranges.directives));
@@ -206,7 +206,7 @@ function scanCore(text: string, index: LineIndex, frontLines: number): Core {
   const count = index.lineCount;
   // The front matter's lines and the body's shapes are made by length, not by
   // a counter: a counter's mutants ran past the end, or never reached it,
-  // and `lineStart` clamps, so nothing stopped them (ADR-0007, 2026-12-07).
+  // and `lineStart` clamps, so nothing stopped them ([[loops-end-under-mutants]]).
   const lines: Mutable<ScannedLine>[] = Array.from({ length: frontLines }, (_, i) => {
     const start = index.lineStart(i + 1);
     const end = index.lineEnd(i + 1);

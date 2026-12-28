@@ -9,9 +9,10 @@ takes no release that can turn a run red. A security fix is the exception: it
 goes out as a patch of the latest minor even where a run that passed then
 fails, and its entry ends with an `Upgrading:` line that says what can now
 fail. Each entry under **Changed** says what to do when upgrading; the
-family's policy, including how a flag or field is deprecated before it goes, is
-spec-core's
-[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
+family's policy is spec-core's
+[version-says-what-changes](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#version-says-what-changes),
+and how a flag or field is deprecated before it goes is in
+[deprecated-before-removed](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#deprecated-before-removed).
 
 ## 0.39.0
 
@@ -638,7 +639,7 @@ is a gap `--strict` fails on, where the run hung before.
   `get_dependents` answers with the document `impact --json` writes, envelope
   and all. Nothing is renamed or removed: round 30 removes `formatVersion`
   (spec-core's
-  [ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md),
+  [ADR-0005](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0005-the-family-contract.md),
   amended 2026-11-12).
 
 - **`--format pretty` is `--format human`**, as spec-graph names the report.
@@ -1534,7 +1535,7 @@ in that one line, and no longer with the whole help after it.
   binary it cannot use to the scanner.
 - **`FORCE_COLOR=0` and `TERM=dumb` turn colour off on a terminal**, as the
   family reads them (spec-core's
-  [ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)).
+  [ADR-0005](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0005-the-family-contract.md)).
   `FORCE_COLOR=0` only declined to force colour, and `TERM` was not read for
   colour, so a terminal that says it draws none was written escapes. Any
   other `FORCE_COLOR` and `--color` still force it, over `TERM=dumb` too.

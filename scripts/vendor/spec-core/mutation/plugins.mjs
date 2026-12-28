@@ -1,5 +1,5 @@
 // The two Stryker plugins of the family's mutation gate, which the vendored configuration
-// (stryker.mjs beside this file) adds to a tool's own (docs/adr/0010-the-family-mutation-gate.md).
+// (stryker.mjs beside this file) adds to a tool's own ([[one-copy-of-the-scripts]]).
 //
 // - The ignorer `mutation-shard` keeps a shard to the mutants its plan dealt it. MUTATION_SHARD_FILE
 //   names the shard's share; without it, as in any other run, it ignores nothing. A mutant it

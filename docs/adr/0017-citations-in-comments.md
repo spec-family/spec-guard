@@ -336,7 +336,7 @@ spec-guard: the pattern "rfcs/*.md" matched no spec file. Remove it from "specs"
   nothing to look for and exits 0, and 1 under `--strict`; so one pattern
   among several that matched none is said, and is 1 under `--strict`. That
   is the family contract's "nothing measured is not clean" (spec-core's
-  [ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)):
+  [ADR-0005](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0005-the-family-contract.md)):
   a check says what it did not inspect, and a strict one refuses. Without
   `--strict` the exit code is what it was.
 - **A strict check fails only where the families are read off the specs.**
@@ -461,7 +461,7 @@ passed, which it is.
 - **Not changed: `--help`.** It says when `cites` exits 1 and says nothing
   of how a report ends or what a format places, here or for any command.
 - **A minor**, by spec-core's
-  [ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md):
+  [ADR-0009](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0009-versions-before-1-0.md):
   no run that passed fails, and a script that reads the report's last line,
   GitHub's commands, or the errors of a GitLab or SARIF document reads
   something else for a strict check that was already exit 1.
@@ -490,7 +490,7 @@ project's configuration is unchanged: it was refused already, and no
 configuration or document of the family holds an id without `{n}`. A
 caller that passed such an id gets the error where it got a scan that never
 ended or read nothing, so this is a minor by spec-core's
-[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
+[ADR-0009](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0009-versions-before-1-0.md).
 `tests/cites.test.ts` holds both refusals.
 
 ## Amended 2026-12-13: records cited by name
@@ -553,7 +553,7 @@ module, for every tool of the family, and `cites` reads through it
   family's entry in `families`, which has no `files`. `schemaVersion`
   stays 2. The version moves on a field removed, renamed or given another
   meaning, as spec-core's
-  [ADR-0005](https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md)
+  [ADR-0005](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0005-the-family-contract.md)
   has it and `CITES_FORMAT_VERSION` in `src/reporter.ts` says, and on
   none added. Each of these is added; `files` is missing only from the
   entry of a headings family, a shape no earlier release wrote, so no
@@ -563,7 +563,7 @@ module, for every tool of the family, and `cites` reads through it
 
 A run that passed can fail after this: a citation that now reads as a name,
 a dated record no longer a number, a `{n}` family left with none. That is a minor by spec-core's
-[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md).
+[ADR-0009](https://github.com/spec-family/spec-core/blob/ad26cd8d38673a1e048352ea93a474b0866b6d7a/docs/adr/0009-versions-before-1-0.md).
 `tests/cites-names.test.ts` holds each rule, and runs spec-core's
 conformance vector through this tool's glue; a disagreement the vector does
 not list for spec-guard, by table, row and comparison, fails it.

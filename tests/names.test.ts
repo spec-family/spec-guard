@@ -15,8 +15,8 @@
  * So every command this repository writes for `npx`, `npm exec` or another
  * package manager's equivalent gives the package's full name, and this file
  * reads the repository for one that does not
- * (spec-core's ADR-0005, Names:
- * https://github.com/spec-family/spec-core/blob/main/docs/adr/0005-the-family-contract.md#names).
+ * (spec-core's full-package-names:
+ * https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#full-package-names).
  */
 
 import { readdirSync, readFileSync } from 'node:fs';

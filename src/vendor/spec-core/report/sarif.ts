@@ -1,6 +1,6 @@
 /**
  * SARIF 2.1.0, which GitHub code scanning reads into alerts and an editor
- * into its problems pane (ADR-0005).
+ * into its problems pane ([[format-versions]]).
  *
  * The four tools each built the log themselves, alike in its frame and apart
  * in its parts: spec-graph alone gave columns and related locations,

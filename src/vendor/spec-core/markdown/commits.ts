@@ -6,7 +6,7 @@
  *
  * Read here because more than one tool holds a document to the commits it
  * names, and two readings of which words name a commit would be two answers
- * (ADR-0004). Whether the commit exists is the caller's to ask of git.
+ * ([[commit-references-marked]]). Whether the commit exists is the caller's to ask of git.
  *
  * Marked, never guessed: the word `commit`, then, on the same line, a subject
  * between quotes or a hash of 7 to 40 hexadecimal digits, bare or as a code

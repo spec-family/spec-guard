@@ -8,7 +8,7 @@
 | Any earlier minor | No: upgrade to the latest |
 
 Before 1.0 a fix is made once, on the latest minor, as the family's versions
-policy ([spec-core ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md))
+policy ([spec-core's version-says-what-changes](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#version-says-what-changes))
 sets out.
 
 ## What a spec can make spec-guard do

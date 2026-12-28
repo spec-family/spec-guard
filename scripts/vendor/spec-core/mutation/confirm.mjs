@@ -1,5 +1,5 @@
-// The confirm pass of a shard of the family's mutation gate (docs/adr/0010-the-family-mutation-gate.md,
-// 2026-12-12; dev-method 1.8.0, mutation-testing part 1). A mutant stopped on time alone, by
+// The confirm pass of a shard of the family's mutation gate ([[stops-on-time-are-rerun]];
+// dev-method 1.8.0, mutation-testing part 1). A mutant stopped on time alone, by
 // Stryker's clock or by a test's own limit, has no verdict until a rerun gives it one: alone, in
 // the same instrumented code, with every limit four times wider.
 //

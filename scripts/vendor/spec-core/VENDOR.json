@@ -1,17 +1,17 @@
 {
   "source": "https://github.com/spec-family/spec-core",
-  "commit": "e512206cadd84129f29681eb08918e5237ad4fda",
+  "commit": "15d6e8d2a5920c3f271f294b757a4b71e6f7b15d",
   "modules": {
     "mutation": {
       "files": {
-        "confirm.mjs": "sha256-329cc52abf8d5aa1e9c4623301b8ba744ae02c3428c17af9effb48fe4abf419b",
+        "confirm.mjs": "sha256-20db1812bf1514f1bf22d455fd6885879c2b22fa21408ccb4d5f45aa3458ea8c",
         "lib.d.mts": "sha256-8da2038ba6e6a5c86df02aeaaed63b82394c8c8035c14f75ecf8838da981f96e",
-        "lib.mjs": "sha256-9e2044c8c19ae27260ac0a716b245f910ca79816bcab09e4d00f90107e720ad9",
-        "plan.mjs": "sha256-2016fec403bd9b48e01818759583a70d7b21931cda830dfa230c466aa69b27e2",
+        "lib.mjs": "sha256-1ef9400d206b48a2a193e165ef4006cb0eb0f48c67f6496de9bf4832f14e211d",
+        "plan.mjs": "sha256-0c5f27ee34e9ea9a68458ec1b6057bd2a9f32c14a9c09cc1ee4c83c4ea6166d5",
         "plugins.d.mts": "sha256-e9105f91bf3e84a1d107b51f448373dc004659f34bc3bc41107d4ab554b329f5",
-        "plugins.mjs": "sha256-560beb0851abc433e961a9b9cc976ea4986c4b6e89e993439c2d9dacaa00951f",
-        "report.mjs": "sha256-529813e3357de4a4add7c6c8537b1de819fece9c3d4e2ada441a70a90423cffb",
-        "stryker.mjs": "sha256-219511efcda64c5348f30de09da812757fe6408edef9be2f4c5a1a02d23e39f1"
+        "plugins.mjs": "sha256-934e4a5fc0967eddb8c1be5e526ee4ba45a7a05e9c95c92f292fd00dc8b49c9e",
+        "report.mjs": "sha256-664c605bc708297f847cd615c05ae744feb1a6085d24f6a362a80298dc103a2b",
+        "stryker.mjs": "sha256-1039a93767ab76cdded2cfce8cb1f370768e85e3cd9ef55b95de52d37af81636"
       }
     }
   }

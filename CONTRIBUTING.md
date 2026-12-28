@@ -29,7 +29,7 @@ CI also runs two commands against the build:
 
 ```bash
 node ./bin/spec-guard.js prove  # every rule in this repository's specs is shown a violation of itself
-node ./bin/spec-guard.js cites  # every ADR a comment in the code cites exists and is in force
+npm run cites                   # every ADR a comment in our own code cites exists and is in force
 ```
 
 The test suite runs every assertion case against **both** engines and asserts
@@ -107,7 +107,7 @@ killing it.
 ### How CI runs it
 
 The gate is the family's (spec-core's
-[ADR-0010](https://github.com/spec-family/spec-core/blob/main/docs/adr/0010-the-family-mutation-gate.md);
+[rules for the mutation gate](https://github.com/spec-family/spec-core/blob/main/docs/rules/mutation-gate.md);
 [ADR-0003](docs/adr/0003-mutation-testing.md), amended 2026-12-06). A pull
 request runs the mutants of the lines it adds or changes, from its merge base,
 through the `mutation` job in `ci.yml`, which `all green` requires. It fails
@@ -223,7 +223,8 @@ batched, one per round of work, and the version says what an upgrade can do to
 a run: a minor for anything that can turn a passing run red or change what a
 script reads, a patch for what reports less, crashes, performance and
 documentation (spec-core's
-[ADR-0009](https://github.com/spec-family/spec-core/blob/main/docs/adr/0009-versions-before-1-0.md)).
+[one-release-a-round](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#one-release-a-round) and
+[version-says-what-changes](https://github.com/spec-family/spec-core/blob/main/docs/rules/tool-releases.md#version-says-what-changes)).
 A security fix is the exception: it goes out as a patch of the latest minor even
 where a run that passed then fails, and its entry ends with an `Upgrading:` line
 that says what can now fail.

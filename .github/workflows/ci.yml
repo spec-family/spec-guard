@@ -94,10 +94,14 @@ jobs:
       - name: Prove every rule in those specs can fail
         run: node ./bin/spec-guard.js prove
 
-      # Every ADR a comment in this repository cites has to exist and be in
-      # force (ADR-0017). The family is read off the ADRs' own titles.
+      # Every ADR a comment in this repository's own code cites has to exist
+      # and be in force (ADR-0017). The family is read off the ADRs' own
+      # titles. The script leaves out the two copies of spec-core's files,
+      # whose comments cite spec-core's decisions and rules. It repeats
+      # package.json's `exclude`, which `--exclude` replaces; the copies are
+      # not in `exclude` itself, since the rules over src read them.
       - name: Check the ADRs the code's comments cite
-        run: node ./bin/spec-guard.js cites
+        run: npm run cites
 
   # Dogfooding the SARIF output: this is the surface that puts a broken
   # architecture rule on the offending line of a pull request, so it should be
@@ -181,7 +185,7 @@ jobs:
   # no mutant on a push, and every mutant weekly (mutation.yml).
   mutation:
     if: github.event_name == 'pull_request'
-    uses: spec-family/spec-core/.github/workflows/mutation.yml@e512206cadd84129f29681eb08918e5237ad4fda # scripts/vendor/spec-core/VENDOR.json
+    uses: spec-family/spec-core/.github/workflows/mutation.yml@15d6e8d2a5920c3f271f294b757a4b71e6f7b15d # scripts/vendor/spec-core/VENDOR.json
     with:
       scope: diff
       base: origin/${{ github.base_ref }}
