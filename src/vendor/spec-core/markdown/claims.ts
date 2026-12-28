@@ -6,7 +6,7 @@
  * Read here because two tools ask the same question of one document: the one
  * that holds a claim to its evidence, and the one that holds a checklist or a
  * ledger to the claims it cites. Two readings of which item says what, and at
- * which maturity, would be two answers (ADR-0004).
+ * which maturity, would be two answers ([[claims-open-an-item]]).
  *
  * The label is a code span, the first thing in the item's text, after a task
  * checkbox where there is one. Anything else that opens an item - prose, a

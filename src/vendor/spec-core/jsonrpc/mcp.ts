@@ -5,7 +5,7 @@
  * get right fits here: framing, the two eras of the protocol, and the methods
  * that serve tools, resources and prompts. The official SDK brings a schema
  * library and a dependency tree to do the same; every spec-* tool promises no
- * runtime dependencies. Moved here from spec-guard (its ADR-0012), where it
+ * runtime dependencies. Moved here from spec-guard (its ADR-0012, https://github.com/spec-family/spec-guard/blob/636338afd3ee167ab53be04b481e769a0d35fe4b/docs/adr/0012-query-and-mcp.md), where it
  * was first written and measured, so that a second server does not relearn it.
  *
  * Two eras, served side by side. Revisions up to 2025-11-25 open with an
@@ -384,7 +384,7 @@ export interface ClientRequesterOptions {
   /**
    * Calls `fire` after `ms`, and returns what cancels it: the caller's
    * `setTimeout` and `clearTimeout`. Passed in, as `serveLines` is passed its
-   * byte source, so that the module reads no clock (ADR-0002).
+   * byte source, so that the module reads no clock ([[pure-functions-only]]).
    */
   readonly timer: (ms: number, fire: () => void) => () => void;
 }

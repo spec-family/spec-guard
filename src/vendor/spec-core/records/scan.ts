@@ -102,7 +102,8 @@ function followsNameCharacter(text: string, at: number): boolean {
  * `|` after them. A prefix ends in a character none of those is, so no text
  * is read past the next prefix, and the whole scan is as long as its input.
  * After a text that is no shape the scan goes on from the prefix's start
- * plus one, so `[[[x-y]]]` cites `x-y`; after a span, from its end.
+ * plus one, so a name in three brackets is cited as one in two is; after a
+ * span, from its end.
  */
 export function scanNameCitations(text: string, template: NameTemplate): NameScan[] {
   const { prefix, suffix } = template;

@@ -1,7 +1,7 @@
 /**
  * GitLab Code Quality: a JSON array of issues, which a merge request shows
  * beside the lines they are on, and tells new from resolved by their
- * fingerprints (ADR-0005, amended 2026-09-30).
+ * fingerprints ([[stable-fingerprints]]).
  *
  * A fingerprint is the hash of a finding's identity - its rule, its file or
  * document, and what it is about - and never of its message, hint or line, so

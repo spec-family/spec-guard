@@ -1,4 +1,4 @@
-// The shared parts of the family's mutation gate (docs/adr/0010-the-family-mutation-gate.md): the
+// The shared parts of the family's mutation gate (spec-core's docs/rules/mutation-gate.md): the
 // identity of a Stryker mutant across a listing, a plan and a report; the rules a configuration
 // and a comment are held to; the listing itself; the scope of a run; the pieces and the shards;
 // the ignorer that keeps a shard to its share; the outcomes, the worker crashes a full run's
@@ -100,7 +100,7 @@ export function timeoutKind(m) {
  * They are written here, not read from Stryker's and vitest's files when a report runs, because the
  * report job installs no package (.github/workflows/mutation.yml). tests/mutation-gate.test.ts makes
  * each message from its template as the installed packages hold it, holds these patterns to them,
- * and holds Stryker to 10.1.1 and vitest to 5.1.0, so an upgrade that changes a template fails there.
+ * and holds Stryker to 10.1.1 and vitest to 5.1.2, so an upgrade that changes a template fails there.
  */
 export const WORKER_CRASH_REASONS = Object.freeze({
   'child process':
@@ -128,7 +128,7 @@ export function isWorkerCrash(m) {
 // --------------------------------------------------------------------------------- time stops
 
 // A verdict on time alone is a question, not an answer (dev-method 1.8.0, mutation-testing part 1;
-// docs/adr/0010-the-family-mutation-gate.md, 2026-12-12). A full run ends a few mutants on
+// [[stops-on-time-are-rerun]]). A full run ends a few mutants on
 // Stryker's clock, a different few each run, though each dies within a second when it runs alone:
 // how long a run takes depends on the runner, on the three mutants beside it and on which worker
 // it lands in. So a shard reruns each of its time stops before it reports, alone, in the same
@@ -237,10 +237,13 @@ export function withoutMutants(report, keys) {
  * The shard's report with each confirmed mutant's result taken from the confirm pass, marked with
  * its first result. A mutant the confirm pass left no result for (it was stopped at its step's
  * limit, failed, or left the mutant Pending) keeps its first result, marked `unfinished`: the
- * confirm pass turns a time stop into a verdict or leaves it as it was, and never hides one.
+ * confirm pass turns a time stop into a verdict or leaves it as it was, and never hides one. A
+ * result taken from the confirm pass names its tests as the shard's report lists them.
  */
 export function mergeConfirmed(first, second, set, factor) {
   const rerun = second ? reportMutants(second) : new Map();
+  const tests = second ? confirmedTests(first, second) : undefined;
+  const renamed = (ids) => (Array.isArray(ids) ? ids.map((id) => tests.ids.get(id) ?? id) : ids);
   const wanted = new Map(set.map((s) => [s.key, s]));
   const files = {};
   for (const [name, entry] of Object.entries(first.files ?? {})) {
@@ -252,11 +255,46 @@ export function mergeConfirmed(first, second, set, factor) {
         const firstResult = { status: raw.status, statusReason: raw.statusReason ?? null };
         const again = rerun.get(key)?.raw;
         if (!again || again.status === 'Pending' || again.status === 'Ignored') return { ...raw, confirm: { first: firstResult, factor, outcome: 'unfinished' } };
-        return { ...again, id: raw.id, confirm: { first: firstResult, factor, outcome: 'rerun' } };
+        return { ...again, id: raw.id, coveredBy: renamed(again.coveredBy), killedBy: renamed(again.killedBy), confirm: { first: firstResult, factor, outcome: 'rerun' } };
       }),
     };
   }
-  return { ...first, files };
+  return { ...first, files, ...(tests ? { testFiles: tests.testFiles } : {}) };
+}
+
+/**
+ * The first pass's tests, and for each of the confirm pass's test ids the id that test has among
+ * them. Stryker numbers tests afresh in every run, so one id may stand for two tests in the two
+ * reports; a test is the same by testKey. One the first pass does not list is added under an id no
+ * test has. Two tests with one key are left for the report to refuse, as mergeTests does.
+ */
+function confirmedTests(first, second) {
+  const testFiles = {};
+  const known = new Map();
+  const taken = new Set();
+  for (const [file, entry] of Object.entries(first.testFiles ?? {})) {
+    testFiles[file] = { ...entry, tests: [...(entry.tests ?? [])] };
+    for (const test of testFiles[file].tests) {
+      known.set(testKey(file, test), test.id);
+      taken.add(test.id);
+    }
+  }
+  const ids = new Map();
+  let next = 0;
+  for (const [file, entry] of Object.entries(second.testFiles ?? {})) {
+    for (const test of entry.tests ?? []) {
+      let id = known.get(testKey(file, test));
+      if (id === undefined) {
+        while (taken.has(String(next))) next += 1;
+        id = String(next);
+        taken.add(id);
+        testFiles[file] ??= { ...entry, tests: [] };
+        testFiles[file].tests.push({ ...test, id });
+      }
+      ids.set(test.id, id);
+    }
+  }
+  return { testFiles, ids };
 }
 
 // ---------------------------------------------------------------------------------- locations

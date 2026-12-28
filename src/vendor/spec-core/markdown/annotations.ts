@@ -6,7 +6,7 @@
  * an item's state and name from the directive over it, and spec-brief, which
  * names the claims a round raises by those names. Two readings of which item
  * a comment is about would be two answers. The rule was spec-graph's, and
- * moved here as it stood (ADR-0004).
+ * moved here as it stood ([[annotations-bind-below]]).
  */
 
 import type { ListItem, MarkdownScan, ScannedLine } from './types.js';

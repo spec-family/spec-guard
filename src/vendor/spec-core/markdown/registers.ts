@@ -4,8 +4,8 @@
  *
  * Read here because two tools ask it of one document: spec-graph, which holds
  * a register's rows to a status vocabulary, and spec-brief, which holds a
- * round to the rows it waits on. The reading was spec-graph's (its ADR-0009)
- * and moved here as it stood (ADR-0004).
+ * round to the rows it waits on. The reading was spec-graph's (its ADR-0009, https://github.com/spec-family/spec-graph/blob/604ab925e10f5edeb223942e1c845f8ed056370a/docs/adr/0009-a-specification-is-a-region.md)
+ * and moved here as it stood ([[register-rows-by-key]]).
  */
 
 import type { MarkdownScan, Table, TableCell, TableRow } from './types.js';

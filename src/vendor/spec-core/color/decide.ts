@@ -1,7 +1,7 @@
 /**
  * Whether a report is drawn in colour, and whether its marks are drawn in
- * ASCII, as every tool of the family decides both (ADR-0005, amended
- * 2026-10-09, 2026-10-11 and 2026-10-12).
+ * ASCII, as every tool of the family decides both
+ * ([[colour-variables]] and [[marks-asked-one-way]]).
  *
  * Pure: the caller reads the process - its environment, whether the stream
  * is a terminal, the platform - and passes what it read, with what its

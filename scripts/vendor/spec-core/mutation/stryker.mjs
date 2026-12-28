@@ -1,7 +1,7 @@
 // The Stryker configuration every run of the family's mutation gate uses: the tool's own
 // stryker.config.mjs, in the directory Stryker runs in, the tool's root, with what the gate needs
 // on top
-// (docs/adr/0010-the-family-mutation-gate.md):
+// ([[one-copy-of-the-scripts]]):
 //
 // - the two plugins beside this file, the shard ignorer and the plan reporter, and the ignorer
 //   alone (the tool's configuration may name none, which the plan checks);

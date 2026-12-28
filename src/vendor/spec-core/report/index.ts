@@ -1,6 +1,6 @@
 /**
  * Findings in the formats a forge reads beside a change: GitHub's workflow
- * commands, GitLab's Code Quality and SARIF 2.1.0 (ADR-0005). Each builds
+ * commands, GitLab's Code Quality and SARIF 2.1.0 ([[format-versions]]). Each builds
  * what a tool writes and leaves the writing, and any hash, to the tool.
  */
 

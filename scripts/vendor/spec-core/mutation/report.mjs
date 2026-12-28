@@ -1,4 +1,4 @@
-// The report of a mutation run of the family's gate (docs/adr/0010-the-family-mutation-gate.md). It
+// The report of a mutation run of the family's gate ([[report-counts-each-once]]). It
 // merges the shards' Stryker reports, checks that together they hold every mutant of the plan
 // exactly once, each from the shard the plan dealt it to, and reports the outcomes by file.
 //
@@ -236,9 +236,12 @@ const unexplained = all.Survived + all.NoCoverage;
 // A mutant that ended in an error has no verdict: a vitest worker that crashed or a suite that failed
 // to load reports its mutants so, and those that would have survived would pass unseen. The diff gate
 // fails on every one; a mutant whose run must end so is recorded beside its line with a reasoned
-// disable. A worker's crash, as isWorkerCrash reads Stryker's reason, is one a full run's baseline may
-// hold, as kind `crash`, where a crash or clock entry of its key stands for it.
-const erred = outcomes.filter((m) => m.status === 'RuntimeError' || m.status === 'CompileError');
+// disable. A mutant that a shard's report leaves Pending has no verdict either; one that no shard
+// reports is a problem of the run, named above. A worker's crash, as isWorkerCrash reads Stryker's
+// reason, is one a full run's baseline may hold, as kind `crash`, where a crash or clock entry of
+// its key stands for it.
+const reported = (m) => byPlace.has(`${mutantKey(m)} in shard ${m.shard}`);
+const erred = outcomes.filter((m) => m.status === 'RuntimeError' || m.status === 'CompileError' || (m.status === 'Pending' && reported(m)));
 const crashes = erred.filter(isWorkerCrash);
 
 // The baseline: the undetected mutants a full run knows of, and the worker crashes among them.
@@ -300,7 +303,7 @@ Object.assign(summary, {
   clockTimeouts: clock.map((m) => ({ mutant: describe(m), reason: m.reason ?? null })),
   errors: erred.map((m) => ({ status: m.status, mutant: describe(m), reason: m.reason ?? null })),
   // Held or not where a baseline was read, and null where none was, as in a diff run.
-  crashes: crashes.map((m) => ({ mutant: describe(m), reason: m.reason, held: against ? heldBy.has(m) : null })),
+  crashes: crashes.map((m) => ({ mutant: describe(m), reason: m.reason, held: against?.present ? heldBy.has(m) : null })),
   refutedComments: refuted,
   unconfirmedTimeStops: unconfirmed.map((m) => ({ mutant: describe(m), reason: firstLine(m.reason), ...(m.unconfirmedUnder ? { comment: m.unconfirmedUnder } : {}) })),
   ignoredWithReason: excused.map((m) => ({ mutant: describe(m), reason: m.reason })),
@@ -315,7 +318,7 @@ lines.push(
   '',
   'Mutants whose worker process died under them twice, as Stryker reports it. Each is an error with no verdict, and fails the diff gate; a full run holds one where its baseline has a `crash` or `clock` entry of its key.',
   '',
-  ...listed(crashes, (m) => `${!against ? 'no baseline read' : heldBy.has(m) ? `held by a ${heldBy.get(m)} entry` : 'not held'}: ${describe(m)}\n    ${firstLine(m.reason)}`),
+  ...listed(crashes, (m) => `${!against?.present ? 'no baseline read' : heldBy.has(m) ? `held by a ${heldBy.get(m)} entry` : 'not held'}: ${describe(m)}\n    ${firstLine(m.reason)}`),
   '',
 );
 lines.push('### Mutants a comment ignores, with its reason', '', ...listed(excused, (m) => `${describe(m)}\n    ${m.reason}`), '');

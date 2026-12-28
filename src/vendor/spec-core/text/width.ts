@@ -32,10 +32,11 @@
  * (EastAsianWidth-16.0.0.txt), the unassigned ones its `@missing` lines
  * make Wide included, as the first and last of each run, in order.
  *
- * 16.0 is the version both supported lines have: Node 22.16.0 reports
- * `process.versions.unicode` 16.0, and Node 24.18.1 17.0, which Node 22 does
- * not ship. A character is counted as the older line knows it; one 17.0
- * added counts one, as it does on a host that cannot name it.
+ * The table is 16.0's whichever version the runtime has
+ * ([[terminal-width-table]]): Node 22.16.0 reports 16.0 as its
+ * `process.versions.unicode`, and later releases of Node 22 and of Node 24
+ * report 17.0. So a character that is Wide only since 17.0 counts one on each
+ * of them.
  */
 const WIDE: readonly number[] = [
   0x1100, 0x115f, 0x231a, 0x231b, 0x2329, 0x232a, 0x23e9, 0x23ec, 0x23f0, 0x23f0, 0x23f3, 0x23f3,

@@ -2,7 +2,7 @@
  * A regular-expression matcher that cannot backtrack.
  *
  * Written for spec-graph, whose `~=` selector used to hand a user-supplied
- * string to `RegExp` and wait (spec-graph ADR-0017), and moved here so that
+ * string to `RegExp` and wait (spec-graph ADR-0017, https://github.com/spec-family/spec-graph/blob/604ab925e10f5edeb223942e1c845f8ed056370a/docs/adr/0017-a-predicate-must-finish.md), and moved here so that
  * every tool that accepts a pattern from configuration or from a document can
  * run it unattended in CI without a pattern deciding how long CI takes.
  *
@@ -210,7 +210,7 @@ function within(ranges: readonly Range[], code: number): boolean {
  *
  * Written down because the first version of this function widened the set, and
  * the differential test against `RegExp` is what said otherwise. Reading the
- * clause was not enough; running it was. See spec-graph ADR-0017.
+ * clause was not enough; running it was. See spec-graph ADR-0017, https://github.com/spec-family/spec-graph/blob/604ab925e10f5edeb223942e1c845f8ed056370a/docs/adr/0017-a-predicate-must-finish.md.
  */
 function isWordChar(code: number): boolean {
   return within(WORD, code);

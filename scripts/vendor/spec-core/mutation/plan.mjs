@@ -1,4 +1,4 @@
-// The plan of a mutation run of the family's gate (docs/adr/0010-the-family-mutation-gate.md), in
+// The plan of a mutation run of the family's gate ([[plan-holds-every-mutant]]), in
 // two steps around Stryker's dry run.
 //
 //   node plan.mjs scope --scope full|diff|list [--base REF] [--mutate PATTERNS] --out DIR
